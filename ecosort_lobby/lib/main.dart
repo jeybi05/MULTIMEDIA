@@ -1,0 +1,40 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import 'data/local_sorting_progress.dart';
+import 'expedition/expedition_app.dart';
+import 'expedition/local_expedition.dart';
+import 'settings/data/local_settings_repository.dart';
+import 'settings/services/settings_controller.dart';
+
+Future<void> main() async {
+  final binding = WidgetsFlutterBinding.ensureInitialized();
+  await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
+  await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+  const newPlayer = bool.fromEnvironment('ECOSORT_NEW_PLAYER');
+  final settings = SettingsController(
+    LocalSettingsRepository(const AndroidSettingsStorage()),
+  );
+  binding.deferFirstFrame();
+  runApp(
+    ExpeditionApp(
+      releaseFirstFrame: binding.allowFirstFrame,
+      settings: settings,
+      controller: ExpeditionController(
+        storage: const AndroidExpeditionStorage(
+          newPlayer ? 'new-player' : 'standard',
+        ),
+        campaignStorage: AndroidSortingProgressStorage.new,
+        loadSettings: () async {
+          await settings.load();
+          if (settings.lastError case final String error) {
+            throw StateError(error);
+          }
+        },
+        flushSettings: settings.flushPending,
+        legacyId: newPlayer ? 'new-player' : 'demo-player',
+        guestPrefix: newPlayer ? 'guest-n-' : 'guest-d-',
+      ),
+    ),
+  );
+}

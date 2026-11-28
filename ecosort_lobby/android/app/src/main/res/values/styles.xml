@@ -1,0 +1,11 @@
+<resources>
+    <color name="outpost_background">#0D3442</color>
+    <style name="LaunchTheme" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@drawable/launch_background</item>
+        <item name="android:statusBarColor">@color/outpost_background</item>
+        <item name="android:navigationBarColor">@color/outpost_background</item>
+    </style>
+    <style name="NormalTheme" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/outpost_background</item>
+    </style>
+</resources>

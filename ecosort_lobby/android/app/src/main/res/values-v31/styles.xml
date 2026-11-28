@@ -1,0 +1,9 @@
+<resources>
+    <style name="LaunchTheme" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowSplashScreenBackground">@color/outpost_background</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ecosort_splash_badge</item>
+        <item name="android:windowBackground">@color/outpost_background</item>
+        <item name="android:statusBarColor">@color/outpost_background</item>
+        <item name="android:navigationBarColor">@color/outpost_background</item>
+    </style>
+</resources>

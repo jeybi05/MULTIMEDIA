@@ -1,0 +1,50 @@
+name: ecosort
+description: An original coastal restoration game lobby for Android.
+publish_to: 'none'
+version: 0.1.0+1
+
+environment:
+  sdk: ^3.13.7
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
+  shaders:
+    - lib/expedition/shaders/splash_water.frag
+    - lib/expedition/shaders/splash_mascot.frag
+  assets:
+    - assets/branding/
+    - assets/mascot/
+    - assets/art/auth/
+    - assets/art/
+    - assets/art/stations/
+    - assets/art/tutorial/
+    - assets/art/arena/
+    - assets/art/campaign/
+    - assets/art/waste/
+    - assets/art/maze/
+    - assets/art/quiz/
+    - assets/art/guide/
+    - assets/art/leaderboard/
+    - assets/art/profile/
+    - assets/art/home/
+    - assets/art/gear/
+    - assets/audio/
+    - assets/fonts/Outfit-OFL.txt
+    - assets/fonts/BarlowCondensed-OFL.txt
+  fonts:
+    - family: Outfit
+      fonts:
+        - asset: assets/fonts/Outfit.ttf
+    - family: Barlow Condensed
+      fonts:
+        - asset: assets/fonts/BarlowCondensed-Bold.ttf
+          weight: 700
