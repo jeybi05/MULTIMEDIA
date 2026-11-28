@@ -35,6 +35,8 @@ dependencies:
   # Use with the CupertinoIcons class for iOS style icons.
   cupertino_icons: ^1.0.8
   device_preview: ^3.0.0
+  http: ^1.6.0
+  web: ^1.1.1
   url_launcher: ^6.3.3
 
 dev_dependencies:
@@ -61,6 +63,9 @@ flutter:
   assets:
     - assets/images/
     - assets/expedition/
+    - assets/expedition/games/
+    - assets/expedition/games/stages/
+    - assets/expedition/games/waste/
 
   # To add assets to your application, add an assets section, like this:
   # assets:

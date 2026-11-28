@@ -1,820 +1,770 @@
 part of '../../main.dart';
 
-class _Level {
-  const _Level({
-    required this.stage,
-    required this.title,
-    required this.description,
-    required this.gameMode,
-    required this.difficulty,
-    required this.challengeCount,
-    required this.unlockPoints,
-    required this.status,
-  });
-
-  final String stage;
-  final String title;
-  final String description;
-  final String gameMode;
-  final String difficulty;
-  final int challengeCount;
-  final int? unlockPoints;
-  final String status;
-}
-
 extension _LevelManagementPage on _AdminDashboardState {
-  Widget _levelManagementModule(bool compact) {
-    final query = _levelQuery.trim().toLowerCase();
-    final levels = _levels.where((level) {
-      final matchesQuery =
-          query.isEmpty ||
-          '${level.title} ${level.description}'.toLowerCase().contains(query);
-      final matchesGameMode =
-          _levelGameModeFilter == 'All Game Modes' ||
-          level.gameMode == _levelGameModeFilter;
-      final matchesDifficulty =
-          _levelDifficultyFilter == 'All Difficulties' ||
-          level.difficulty == _levelDifficultyFilter;
-      final matchesStatus =
-          _levelStatusFilter == 'All Statuses' ||
-          level.status == _levelStatusFilter;
-      return matchesQuery &&
-          matchesGameMode &&
-          matchesDifficulty &&
-          matchesStatus;
-    }).toList();
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _levelManagementHeader(compact),
-        const SizedBox(height: 22),
-        _levelFilterBar(),
-        const SizedBox(height: 18),
-        _levelTable(levels),
-      ],
-    );
-  }
-
-  Widget _levelManagementHeader(bool compact) {
-    final heading = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Row(
+  Widget _levelManagementModule(String? section) {
+    return FutureBuilder<_CampaignStore?>(
+      future: _campaignRequest ??= _loadCampaign(),
+      builder: (context, result) {
+        if (result.connectionState == ConnectionState.waiting) {
+          return const LinearProgressIndicator(
+            semanticsLabel: 'Loading campaign',
+          );
+        }
+        final store = result.data;
+        if (store == null) {
+          return const Text('The campaign catalog is unavailable.');
+        }
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 16,
           children: [
-            Icon(Icons.circle, size: 6, color: _accent),
-            SizedBox(width: 6),
-            Text(
-              'CONTENT · LEVEL PROGRESSION',
-              style: TextStyle(
-                color: _accent,
-                fontSize: 10,
-                fontWeight: FontWeight.w700,
-                letterSpacing: .6,
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 8),
-        const Text(
-          'Build a steady learning climb.',
-          style: TextStyle(fontSize: 25, fontWeight: FontWeight.w700),
-        ),
-        const SizedBox(height: 5),
-        const Text(
-          'Sequence game challenges so students progress smoothly from basic item recognition to confident waste disposal decisions.',
-          style: TextStyle(color: _muted, fontSize: 11),
-        ),
-      ],
-    );
-    final addButton = FilledButton.icon(
-      onPressed: () => _editLevel(),
-      icon: const Icon(Icons.add_rounded, size: 15),
-      label: const Text('Add New Level'),
-      style: FilledButton.styleFrom(
-        backgroundColor: _accent,
-        foregroundColor: Colors.white,
-        padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 11),
-        textStyle: const TextStyle(fontSize: 10, fontWeight: FontWeight.w600),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
-      ),
-    );
-    return LayoutBuilder(
-      builder: (context, constraints) => constraints.maxWidth < 650
-          ? Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [heading, const SizedBox(height: 12), addButton],
-            )
-          : Row(
-              children: [
-                Expanded(child: heading),
-                if (!compact || constraints.maxWidth > 420) addButton,
-              ],
-            ),
-    );
-  }
-
-  Widget _levelFilterBar() {
-    final search = TextField(
-      key: const ValueKey('level-search'),
-      onChanged: (value) => _levelQueryInput = value,
-      onSubmitted: (_) => _applyLevelFilters(),
-      decoration: InputDecoration(
-        hintText: 'Search level name or description...',
-        hintStyle: const TextStyle(fontSize: 10, color: _muted),
-        prefixIcon: const Icon(Icons.search_rounded, size: 16),
-        prefixIconConstraints: const BoxConstraints(minWidth: 32),
-        contentPadding: const EdgeInsets.symmetric(vertical: 10),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(4),
-          borderSide: const BorderSide(color: _border),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(4),
-          borderSide: const BorderSide(color: _border),
-        ),
-      ),
-    );
-    final gameModes = _LevelFilterDropdown(
-      key: const ValueKey('level-mode-filter'),
-      value: _levelGameModeSelection,
-      items: const [
-        'All Game Modes',
-        'Waste Catcher',
-        'Eco Quiz',
-        'Waste Match',
-      ],
-      onChanged: (value) => _update(() => _levelGameModeSelection = value),
-    );
-    final difficulties = _LevelFilterDropdown(
-      key: const ValueKey('level-difficulty-filter'),
-      value: _levelDifficultySelection,
-      items: const ['All Difficulties', 'Easy', 'Medium', 'Hard'],
-      onChanged: (value) => _update(() => _levelDifficultySelection = value),
-    );
-    final statuses = _LevelFilterDropdown(
-      key: const ValueKey('level-status-filter'),
-      value: _levelStatusSelection,
-      items: const ['All Statuses', 'Published', 'Archived'],
-      onChanged: (value) => _update(() => _levelStatusSelection = value),
-    );
-    final filterButton = FilledButton(
-      onPressed: _applyLevelFilters,
-      style: FilledButton.styleFrom(
-        backgroundColor: _accent,
-        foregroundColor: Colors.white,
-        padding: const EdgeInsets.symmetric(vertical: 11),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(5)),
-      ),
-      child: const Text(
-        'Filter',
-        style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700),
-      ),
-    );
-
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(11),
-      decoration: BoxDecoration(
-        color: _surface,
-        border: Border.all(color: _border),
-        borderRadius: BorderRadius.circular(10),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x080D3B20),
-            blurRadius: 8,
-            offset: Offset(0, 2),
-          ),
-        ],
-      ),
-      child: LayoutBuilder(
-        builder: (context, constraints) => constraints.maxWidth < 1000
-            ? Column(
-                children: [
-                  Row(
-                    children: [
-                      Expanded(flex: 3, child: search),
-                      const SizedBox(width: 7),
-                      Expanded(flex: 2, child: gameModes),
-                    ],
-                  ),
-                  const SizedBox(height: 7),
-                  Row(
-                    children: [
-                      Expanded(child: difficulties),
-                      const SizedBox(width: 7),
-                      Expanded(child: statuses),
-                      const SizedBox(width: 7),
-                      SizedBox(width: 92, child: filterButton),
-                    ],
-                  ),
-                ],
-              )
-            : Row(
-                children: [
-                  Expanded(flex: 4, child: search),
-                  const SizedBox(width: 7),
-                  Expanded(flex: 3, child: gameModes),
-                  const SizedBox(width: 7),
-                  Expanded(flex: 2, child: difficulties),
-                  const SizedBox(width: 7),
-                  Expanded(flex: 2, child: statuses),
-                  const SizedBox(width: 7),
-                  SizedBox(width: 92, child: filterButton),
-                ],
-              ),
-      ),
-    );
-  }
-
-  Widget _levelTable(List<_Level> levels) {
-    return Container(
-      width: double.infinity,
-      decoration: BoxDecoration(
-        color: _surface,
-        border: Border.all(color: _border),
-        borderRadius: BorderRadius.circular(10),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x080D3B20),
-            blurRadius: 8,
-            offset: Offset(0, 2),
-          ),
-        ],
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(10),
-        child: SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: SizedBox(
-            width: 1250,
-            child: Column(
-              children: [
-                const _LevelTableHeader(),
-                for (final level in levels)
-                  _LevelTableRow(
-                    level: level,
-                    onEdit: () => _editLevel(level),
-                    onDelete: () => _deleteLevel(level),
-                  ),
-                if (levels.isEmpty)
-                  const Padding(
-                    padding: EdgeInsets.all(24),
-                    child: Text(
-                      'No levels match the selected filters.',
-                      style: TextStyle(color: _muted, fontSize: 12),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  void _applyLevelFilters() {
-    _update(() {
-      _levelQuery = _levelQueryInput;
-      _levelGameModeFilter = _levelGameModeSelection;
-      _levelDifficultyFilter = _levelDifficultySelection;
-      _levelStatusFilter = _levelStatusSelection;
-    });
-  }
-
-  String _nextLevelStage() {
-    var highest = 0;
-    for (final level in _levels) {
-      final value = int.tryParse(level.stage.replaceAll('Level ', ''));
-      if (value != null && value > highest) highest = value;
-    }
-    return 'Level ${(highest + 1).toString().padLeft(2, '0')}';
-  }
-
-  Future<void> _editLevel([_Level? existing]) async {
-    var title = existing?.title ?? '';
-    var description = existing?.description ?? '';
-    var challenges = '${existing?.challengeCount ?? 8}';
-    var unlockPoints = '${existing?.unlockPoints ?? 600}';
-    var gameMode = existing?.gameMode ?? 'Waste Catcher';
-    var difficulty = existing?.difficulty ?? 'Easy';
-    var status = existing?.status ?? 'Published';
-    var startsUnlocked = existing?.unlockPoints == null;
-    var validationMessage = '';
-
-    final result = await showDialog<_Level>(
-      context: context,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (context, setDialogState) => AlertDialog(
-          title: Text(existing == null ? 'Add New Level' : 'Edit Level'),
-          content: SizedBox(
-            width: 460,
-            child: SingleChildScrollView(
+            _PlayerBanner(
               child: Column(
-                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: 8,
                 children: [
-                  TextFormField(
-                    key: const ValueKey('level-title'),
-                    initialValue: title,
-                    onChanged: (value) => title = value,
-                    decoration: const InputDecoration(labelText: 'Level title'),
-                  ),
-                  const SizedBox(height: 8),
-                  TextFormField(
-                    key: const ValueKey('level-description'),
-                    initialValue: description,
-                    onChanged: (value) => description = value,
-                    minLines: 2,
-                    maxLines: 3,
-                    decoration: const InputDecoration(
-                      labelText: 'Description',
-                      alignLabelWithHint: true,
+                  const Text(
+                    'Campaign management',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 28,
+                      fontWeight: FontWeight.w800,
                     ),
                   ),
-                  const SizedBox(height: 8),
-                  DropdownButtonFormField<String>(
-                    initialValue: gameMode,
-                    decoration: const InputDecoration(labelText: 'Game mode'),
-                    items: const [
-                      DropdownMenuItem(
-                        value: 'Waste Catcher',
-                        child: Text('Waste Catcher'),
-                      ),
-                      DropdownMenuItem(
-                        value: 'Eco Quiz',
-                        child: Text('Eco Quiz'),
-                      ),
-                      DropdownMenuItem(
-                        value: 'Waste Match',
-                        child: Text('Waste Match'),
-                      ),
-                    ],
-                    onChanged: (value) {
-                      if (value != null) {
-                        setDialogState(() => gameMode = value);
-                      }
-                    },
+                  Text(
+                    '${store.stages.length} stages · ${store.levels.length} levels · ${store.levels.fold(0, (sum, level) => sum + level.maxStars)} maximum stars',
+                    style: const TextStyle(color: _adminRailText),
                   ),
-                  const SizedBox(height: 8),
-                  DropdownButtonFormField<String>(
-                    initialValue: difficulty,
-                    decoration: const InputDecoration(labelText: 'Difficulty'),
-                    items: const [
-                      DropdownMenuItem(value: 'Easy', child: Text('Easy')),
-                      DropdownMenuItem(value: 'Medium', child: Text('Medium')),
-                      DropdownMenuItem(value: 'Hard', child: Text('Hard')),
-                    ],
-                    onChanged: (value) {
-                      if (value != null) {
-                        setDialogState(() => difficulty = value);
-                      }
-                    },
-                  ),
-                  const SizedBox(height: 8),
-                  TextFormField(
-                    key: const ValueKey('level-challenges'),
-                    initialValue: challenges,
-                    onChanged: (value) => challenges = value,
-                    keyboardType: TextInputType.number,
-                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                    decoration: const InputDecoration(
-                      labelText: 'Challenges (items / cards)',
+                  if (_gameService == null)
+                    const Text(
+                      'Demo changes stay in this console session.',
+                      style: TextStyle(color: _adminRailText),
                     ),
-                  ),
-                  CheckboxListTile(
-                    contentPadding: EdgeInsets.zero,
-                    value: startsUnlocked,
-                    title: const Text(
-                      'Available without a score requirement',
-                      style: TextStyle(fontSize: 12),
+                  if (_gameService != null)
+                    TextButton.icon(
+                      style: TextButton.styleFrom(
+                        foregroundColor: Colors.white,
+                      ),
+                      onPressed: _campaignOperations.isEmpty
+                          ? () => _update(() {
+                              _gameRemote.clear();
+                              _gameOverviewRequest = null;
+                              _campaignRequest = _loadCampaign();
+                            })
+                          : null,
+                      icon: const Icon(Icons.refresh_rounded),
+                      label: const Text('Refresh campaign'),
                     ),
-                    onChanged: (value) =>
-                        setDialogState(() => startsUnlocked = value ?? false),
+                ],
+              ),
+            ),
+            _campaignSummary(store),
+            if (section == 'Stages')
+              _campaignStages(store)
+            else if (section == 'Unlock Requirements')
+              _campaignUnlocks(store)
+            else
+              _CampaignLevelList(
+                store: store,
+                onAction: (level, action) =>
+                    _openCampaignAction(store, level, action),
+              ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _campaignSummary(_CampaignStore store) => Wrap(
+    spacing: 10,
+    runSpacing: 10,
+    children: [
+      for (final game in _ManagedGame.values)
+        _PlayerSurface(
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 5,
+              children: [
+                Text(
+                  game.nameOnMenu,
+                  style: TextStyle(
+                    color: game.color,
+                    fontWeight: FontWeight.w800,
                   ),
-                  if (!startsUnlocked)
-                    TextFormField(
-                      initialValue: unlockPoints,
-                      onChanged: (value) => unlockPoints = value,
-                      keyboardType: TextInputType.number,
-                      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                      decoration: const InputDecoration(
-                        labelText: 'Unlock score requirement',
-                        suffixText: 'pts',
-                      ),
-                    ),
-                  const SizedBox(height: 8),
-                  DropdownButtonFormField<String>(
-                    initialValue: status,
-                    decoration: const InputDecoration(labelText: 'Status'),
-                    items: const [
-                      DropdownMenuItem(
-                        value: 'Published',
-                        child: Text('Published'),
-                      ),
-                      DropdownMenuItem(
-                        value: 'Archived',
-                        child: Text('Archived'),
-                      ),
-                    ],
-                    onChanged: (value) {
-                      if (value != null) {
-                        setDialogState(() => status = value);
-                      }
-                    },
-                  ),
-                  if (validationMessage.isNotEmpty) ...[
-                    const SizedBox(height: 8),
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: Text(
-                        validationMessage,
-                        style: const TextStyle(
-                          color: Color(0xFFB3261E),
-                          fontSize: 12,
+                ),
+                Text(
+                  '${store.stages.where((stage) => stage.game == game).length} stages · '
+                  '${store.levels.where((level) => level.game == game).length} levels · '
+                  '${store.levels.where((level) => level.game == game).fold(0, (sum, level) => sum + level.maxStars)} maximum stars',
+                ),
+              ],
+            ),
+          ),
+        ),
+    ],
+  );
+
+  Widget _campaignStages(_CampaignStore store) {
+    final stages = store.stages.toList()
+      ..sort((a, b) {
+        final byGame = a.game.index.compareTo(b.game.index);
+        return byGame == 0
+            ? (a.values['order'] as int).compareTo(b.values['order'] as int)
+            : byGame;
+      });
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final columns = constraints.maxWidth >= 1000
+            ? 3
+            : constraints.maxWidth >= 580
+            ? 2
+            : 1;
+        const gap = 14.0;
+        final width = (constraints.maxWidth - gap * (columns - 1)) / columns;
+        return Wrap(
+          spacing: gap,
+          runSpacing: gap,
+          children: [
+            for (final stage in stages)
+              SizedBox(
+                width: width,
+                child: _PlayerSurface(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _CampaignArt(path: stage.values['banner'].toString()),
+                      Padding(
+                        padding: const EdgeInsets.all(14),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          spacing: 7,
+                          children: [
+                            Text(
+                              stage.game.nameOnMenu,
+                              style: const TextStyle(
+                                color: _adminRailSelected,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            Text(
+                              stage.name,
+                              style: const TextStyle(
+                                color: _adminRail,
+                                fontSize: 18,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                            Text(
+                              '${stage.id} · Order ${stage.values['order']} · ${stage.published ? 'Published' : 'Unpublished'}',
+                            ),
+                            if (stage.values['description']
+                                case final String description
+                                when description.isNotEmpty)
+                              Text(description),
+                            Text(
+                              'Levels: ${store.levels.where((level) => level.current['stageId'] == stage.id).map((level) => level.number).join(', ')}',
+                            ),
+                            Text(
+                              _campaignUnlockText(
+                                store,
+                                stage.values['prerequisiteIds'],
+                              ),
+                              style: const TextStyle(color: _muted),
+                            ),
+                            OutlinedButton.icon(
+                              onPressed:
+                                  stage.canEdit &&
+                                      !_campaignOperations.contains(stage.id)
+                                  ? () => _editCampaignStage(store, stage)
+                                  : null,
+                              icon: const Icon(Icons.edit_outlined, size: 16),
+                              label: const Text('Edit stage'),
+                            ),
+                          ],
                         ),
                       ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              onPressed: () {
-                final challengeCount = int.tryParse(challenges);
-                final requiredScore = startsUnlocked
-                    ? null
-                    : int.tryParse(unlockPoints);
-                if (title.trim().isEmpty ||
-                    description.trim().isEmpty ||
-                    challengeCount == null ||
-                    challengeCount <= 0 ||
-                    (!startsUnlocked &&
-                        (requiredScore == null || requiredScore <= 0))) {
-                  setDialogState(
-                    () => validationMessage = 'Enter a title, description, and valid positive counts.',
-                  );
-                  return;
-                }
-                Navigator.pop(
-                  dialogContext,
-                  _Level(
-                    stage: existing?.stage ?? _nextLevelStage(),
-                    title: title.trim(),
-                    description: description.trim(),
-                    gameMode: gameMode,
-                    difficulty: difficulty,
-                    challengeCount: challengeCount,
-                    unlockPoints: requiredScore,
-                    status: status,
+                    ],
                   ),
-                );
-              },
-              child: Text(existing == null ? 'Create Level' : 'Save Changes'),
-            ),
+                ),
+              ),
           ],
-        ),
-      ),
+        );
+      },
     );
-
-    if (!mounted || result == null) return;
-
-    if (existing == null) {
-      _update(() => _levels.add(result));
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('${result.title} added.')));
-      return;
-    }
-
-    final index = _levels.indexWhere((level) => level.stage == existing.stage);
-    if (index == -1) return;
-    _update(() => _levels[index] = result);
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text('${result.title} updated.')));
   }
 
-  Future<void> _deleteLevel(_Level level) async {
-    final confirmed = await showDialog<bool>(
+  Widget _campaignUnlocks(_CampaignStore store) => _PlayerSurface(
+    child: Column(
+      children: [
+        for (final stage in store.stages)
+          ExpansionTile(
+            title: Text(stage.name),
+            subtitle: Text(
+              '${stage.game.nameOnMenu} · ${_campaignUnlockText(store, stage.values['prerequisiteIds'])}',
+            ),
+            children: [
+              for (final level in store.levels.where(
+                (level) => level.current['stageId'] == stage.id,
+              ))
+                ListTile(
+                  title: Text(
+                    'Level ${level.number} · ${level.current['title']}',
+                  ),
+                  subtitle: Text(
+                    _campaignUnlockText(
+                      store,
+                      level.current['prerequisiteIds'],
+                    ),
+                  ),
+                ),
+            ],
+          ),
+      ],
+    ),
+  );
+
+  Future<void> _editCampaignStage(
+    _CampaignStore store,
+    _CampaignStageRecord stage,
+  ) async {
+    final values = await showDialog<_GameJson>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Delete level?'),
-        content: Text('This will remove "${level.title}" from the level list.'),
+      builder: (context) => _CampaignStageEditor(store: store, stage: stage),
+    );
+    if (!mounted || values == null || !_campaignOperations.add(stage.id)) {
+      return;
+    }
+    _update(() {});
+    try {
+      final saved = await _writeCampaign(stage.game, {
+        'stages': {stage.id: values},
+      });
+      if (!mounted) return;
+      if (saved) _update(() => stage.values = values);
+      _campaignMessage(
+        saved ? 'Stage details saved.' : 'The stage update could not be saved.',
+      );
+    } finally {
+      if (mounted) _update(() => _campaignOperations.remove(stage.id));
+    }
+  }
+
+  Future<void> _openCampaignAction(
+    _CampaignStore store,
+    _CampaignLevelRecord level,
+    _CampaignAction action,
+  ) async {
+    if (action == _CampaignAction.preview) {
+      await _showCampaignPreview(context, store, level, level.working);
+      return;
+    }
+    if (action == _CampaignAction.history) {
+      await _showCampaignHistory(context, store, level);
+      return;
+    }
+    if (action == _CampaignAction.validate) {
+      final errors = await _validateCampaignLevel(store, level, level.working);
+      if (mounted) await _showCampaignValidation(context, errors);
+      return;
+    }
+    if (!level.canEdit || _campaignOperations.contains(level.id)) return;
+    if (action == _CampaignAction.edit) {
+      final result = await showDialog<(_GameJson, bool)>(
+        context: context,
+        builder: (context) => _CampaignEditor(store: store, level: level),
+      );
+      if (mounted && result != null) {
+        await _commitCampaignLevel(
+          store,
+          level,
+          result.$2 ? _CampaignAction.publish : _CampaignAction.draft,
+          result.$1,
+        );
+      }
+      return;
+    }
+    if (action == _CampaignAction.duplicate) {
+      await _duplicateCampaignLevel(store, level);
+      return;
+    }
+    await _commitCampaignLevel(store, level, action, level.working);
+  }
+
+  Future<void> _duplicateCampaignLevel(
+    _CampaignStore store,
+    _CampaignLevelRecord source,
+  ) async {
+    final candidates = store.levels
+        .where(
+          (target) =>
+              target.game == source.game &&
+              target.id != source.id &&
+              target.draft == null &&
+              target.canEdit &&
+              !_campaignOperations.contains(target.id),
+        )
+        .toList();
+    if (candidates.isEmpty) {
+      _campaignMessage('No other campaign slot is available for a draft copy.');
+      return;
+    }
+    var target = candidates.first;
+    final choice = await showDialog<_CampaignLevelRecord>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Duplicate into an existing slot'),
+        content: SizedBox(
+          width: 400,
+          child: DropdownButtonFormField<_CampaignLevelRecord>(
+            initialValue: target,
+            isExpanded: true,
+            decoration: const InputDecoration(labelText: 'Target level'),
+            items: [
+              for (final level in candidates)
+                DropdownMenuItem(
+                  value: level,
+                  child: Text(
+                    '${level.number}. ${level.title}',
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+            ],
+            onChanged: (value) {
+              if (value != null) target = value;
+            },
+          ),
+        ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
+            onPressed: () => Navigator.of(context).pop(),
             child: const Text('Cancel'),
           ),
           FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            style: FilledButton.styleFrom(
-              backgroundColor: const Color(0xFFB3261E),
-            ),
-            child: const Text('Delete'),
+            onPressed: () => Navigator.of(context).pop(target),
+            child: const Text('Copy as draft'),
           ),
         ],
       ),
     );
-    if (!mounted || confirmed != true) return;
-    _update(
-      () => _levels.removeWhere((candidate) => candidate.stage == level.stage),
-    );
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text('${level.title} deleted.')));
+    if (!mounted || choice == null || choice.draft != null) return;
+    await _commitCampaignLevel(store, choice, _CampaignAction.draft, {
+      ...source.working,
+      'stageId': choice.current['stageId'],
+      'maxStars': choice.maxStars,
+      'prerequisiteIds': choice.current['prerequisiteIds'],
+    });
   }
-}
 
-class _LevelFilterDropdown extends StatelessWidget {
-  const _LevelFilterDropdown({
-    super.key,
-    required this.value,
-    required this.items,
-    required this.onChanged,
-  });
-
-  final String value;
-  final List<String> items;
-  final ValueChanged<String> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      height: 36,
-      padding: const EdgeInsets.symmetric(horizontal: 8),
-      decoration: BoxDecoration(
-        border: Border.all(color: _border),
-        borderRadius: BorderRadius.circular(4),
-      ),
-      child: DropdownButtonHideUnderline(
-        child: DropdownButton<String>(
-          value: value,
-          isExpanded: true,
-          style: const TextStyle(color: Color(0xFF526159), fontSize: 10),
-          items: [
-            for (final item in items)
-              DropdownMenuItem(value: item, child: Text(item)),
-          ],
-          onChanged: (selected) {
-            if (selected != null) onChanged(selected);
+  Future<void> _commitCampaignLevel(
+    _CampaignStore store,
+    _CampaignLevelRecord level,
+    _CampaignAction action,
+    _GameJson candidate,
+  ) async {
+    if (!_campaignOperations.add(level.id)) return;
+    _update(() {});
+    try {
+      final publish = action == _CampaignAction.publish;
+      final saveDraft = action == _CampaignAction.draft;
+      if (publish) {
+        final errors = await _validateCampaignLevel(store, level, candidate);
+        if (!mounted) return;
+        if (errors.isNotEmpty) {
+          await _showCampaignValidation(context, errors);
+          return;
+        }
+      }
+      final status = switch (action) {
+        _CampaignAction.archive => 'Archived',
+        _CampaignAction.unpublish => 'Unpublished',
+        _CampaignAction.publish => 'Published',
+        _ => level.status,
+      };
+      final nextVersion = saveDraft ? level.version : level.version + 1;
+      final snapshot = publish ? candidate : level.current;
+      final history = {
+        'version': nextVersion,
+        'status': status,
+        'snapshot': snapshot,
+      };
+      final saved = await _writeCampaign(level.game, {
+        'levels': {
+          level.id: {
+            'expectedVersion': level.version,
+            'expectedDraft': level.draft,
+            if (saveDraft) ...{
+              'draft': candidate,
+            } else ...{
+              'published': status == 'Published',
+              'status': status,
+              'version': nextVersion,
+              'historyEntry': history,
+              if (publish) ...{
+                'campaign': snapshot,
+                'settings': snapshot['settings'],
+                'draft': null,
+              },
+            },
           },
-        ),
-      ),
+        },
+      });
+      if (!mounted) return;
+      if (!saved) {
+        _campaignMessage(
+          'The level update could not be saved. Reload the campaign before retrying conflicting changes.',
+        );
+        return;
+      }
+      _update(() {
+        if (saveDraft) {
+          level.draft = candidate;
+        } else {
+          level.status = status;
+          level.version = nextVersion;
+          level.history.insert(0, history);
+          if (publish) {
+            level.current = snapshot;
+            level.draft = null;
+            if (_gameService == null) {
+              _gameLevelEdits[(level.game, level.id)] = _gameObject(
+                snapshot['settings'],
+              );
+            }
+          }
+          if (_gameService == null) {
+            _campaignPublication[(level.game, level.id)] =
+                status == 'Published';
+          }
+        }
+      });
+      _campaignMessage(
+        saveDraft
+            ? 'Draft saved for ${level.id}.'
+            : '$status · ${level.id} · Version $nextVersion',
+      );
+    } finally {
+      if (mounted) _update(() => _campaignOperations.remove(level.id));
+    }
+  }
+
+  void _campaignMessage(String message) {
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
+  }
+}
+
+enum _CampaignAction {
+  edit('Edit level'),
+  draft('Create draft'),
+  duplicate('Duplicate level'),
+  preview('Preview'),
+  validate('Validate'),
+  publish('Publish'),
+  unpublish('Unpublish'),
+  archive('Archive'),
+  history('Version history');
+
+  const _CampaignAction(this.label);
+  final String label;
+}
+
+String _campaignUnlockText(_CampaignStore store, Object? ids) {
+  final prerequisites = _campaignIds(ids);
+  return prerequisites.isEmpty
+      ? 'No prerequisites'
+      : 'Complete ${prerequisites.map((id) => store.level(id)?.current['title'] ?? id).join(', ')}';
+}
+
+class _CampaignArt extends StatelessWidget {
+  const _CampaignArt({required this.path});
+  final String path;
+
+  @override
+  Widget build(BuildContext context) {
+    const fallback = ColoredBox(
+      color: _adminRail,
+      child: Center(child: Icon(Icons.image_outlined, color: _adminRailText)),
+    );
+    return AspectRatio(
+      aspectRatio: 2.2,
+      child: !_campaignArtworkSyntax(path)
+          ? fallback
+          : path.startsWith('assets/')
+          ? Image.asset(
+              path,
+              fit: BoxFit.cover,
+              errorBuilder: (_, _, _) => fallback,
+            )
+          : Image.network(
+              path,
+              fit: BoxFit.cover,
+              errorBuilder: (_, _, _) => fallback,
+            ),
     );
   }
 }
 
-class _LevelTableHeader extends StatelessWidget {
-  const _LevelTableHeader();
+class _CampaignLevelList extends StatefulWidget {
+  const _CampaignLevelList({required this.store, required this.onAction});
+  final _CampaignStore store;
+  final void Function(_CampaignLevelRecord, _CampaignAction) onAction;
 
   @override
-  Widget build(BuildContext context) {
-    const textStyle = TextStyle(
-      color: _muted,
-      fontSize: 12,
-      fontWeight: FontWeight.w700,
-      letterSpacing: .4,
-    );
-    return Container(
-      height: 44,
-      padding: const EdgeInsets.symmetric(horizontal: 14),
-      decoration: const BoxDecoration(
-        color: Color(0xFFF7F9F7),
-        border: Border(bottom: BorderSide(color: _border)),
-      ),
-      child: const Row(
-        children: [
-          SizedBox(width: 88, child: Text('STAGE', style: textStyle)),
-          SizedBox(width: 490, child: Text('LEVEL TITLE', style: textStyle)),
-          SizedBox(width: 110, child: Text('GAME MODE', style: textStyle)),
-          SizedBox(width: 92, child: Text('DIFFICULTY', style: textStyle)),
-          SizedBox(width: 120, child: Text('CHALLENGES', style: textStyle)),
-          SizedBox(
-            width: 140,
-            child: Text('UNLOCK REQUIREMENT', style: textStyle),
-          ),
-          SizedBox(width: 110, child: Text('STATUS', style: textStyle)),
-          SizedBox(width: 70, child: Text('ACTIONS', style: textStyle)),
-        ],
-      ),
-    );
-  }
+  State<_CampaignLevelList> createState() => _CampaignLevelListState();
 }
 
-class _LevelTableRow extends StatelessWidget {
-  const _LevelTableRow({
-    required this.level,
-    required this.onEdit,
-    required this.onDelete,
-  });
-
-  final _Level level;
-  final VoidCallback onEdit;
-  final VoidCallback onDelete;
+class _CampaignLevelListState extends State<_CampaignLevelList> {
+  static const _pageSize = 12;
+  String _search = '';
+  _ManagedGame? _game;
+  String _status = 'All statuses';
+  int _page = 0;
 
   @override
   Widget build(BuildContext context) {
-    final modeColor = switch (level.gameMode) {
-      'Waste Catcher' => const Color(0xFF21894F),
-      'Eco Quiz' => const Color(0xFF4382E8),
-      _ => const Color(0xFFF39A20),
-    };
-    final archived = level.status == 'Archived';
-    return Container(
-      height: 70,
-      padding: const EdgeInsets.symmetric(horizontal: 14),
-      decoration: const BoxDecoration(
-        border: Border(bottom: BorderSide(color: _border)),
-      ),
-      child: Row(
+    final store = widget.store;
+    final records = store.levels.where((level) {
+      final text =
+          '${level.id} ${level.title} ${store.stage(level.stageId)?.name} ${level.settings['difficulty']}';
+      return (_game == null || _game == level.game) &&
+          (_status == 'All statuses' ||
+              (_status == 'Draft'
+                  ? level.draft != null
+                  : level.status == _status)) &&
+          text.toLowerCase().contains(_search);
+    }).toList();
+    final pages = records.isEmpty
+        ? 1
+        : (records.length + _pageSize - 1) ~/ _pageSize;
+    final page = _page.clamp(0, pages - 1);
+    final visible = records.skip(page * _pageSize).take(_pageSize);
+    return _PlayerSurface(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          SizedBox(
-            width: 88,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-              decoration: BoxDecoration(
-                color: const Color(0xFFF7F9FA),
-                border: Border.all(color: _border),
-                borderRadius: BorderRadius.circular(4),
-              ),
-              child: Text(
-                level.stage,
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
+          Padding(
+            padding: const EdgeInsets.all(14),
+            child: Wrap(
+              spacing: 10,
+              runSpacing: 10,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                SizedBox(
+                  width: 300,
+                  child: TextField(
+                    key: const ValueKey('level-search'),
+                    decoration: const InputDecoration(
+                      labelText: 'Search levels',
+                      prefixIcon: Icon(Icons.search_rounded),
+                      border: OutlineInputBorder(),
+                      isDense: true,
+                    ),
+                    onChanged: (value) => setState(() {
+                      _search = value.trim().toLowerCase();
+                      _page = 0;
+                    }),
+                  ),
                 ),
-              ),
+                SizedBox(
+                  width: 190,
+                  child: DropdownButtonFormField<String>(
+                    initialValue: _game?.name ?? '',
+                    decoration: const InputDecoration(
+                      labelText: 'Game',
+                      border: OutlineInputBorder(),
+                      isDense: true,
+                    ),
+                    isExpanded: true,
+                    items: [
+                      const DropdownMenuItem(
+                        value: '',
+                        child: Text('All games'),
+                      ),
+                      for (final game in _ManagedGame.values)
+                        DropdownMenuItem(
+                          value: game.name,
+                          child: Text(game.nameOnMenu),
+                        ),
+                    ],
+                    onChanged: (value) => setState(() {
+                      _game = value == null || value.isEmpty
+                          ? null
+                          : _ManagedGame.values.byName(value);
+                      _page = 0;
+                    }),
+                  ),
+                ),
+                SizedBox(
+                  width: 160,
+                  child: DropdownButtonFormField<String>(
+                    initialValue: _status,
+                    decoration: const InputDecoration(
+                      labelText: 'Publication',
+                      border: OutlineInputBorder(),
+                      isDense: true,
+                    ),
+                    isExpanded: true,
+                    items: [
+                      for (final option in [
+                        'All statuses',
+                        'Draft',
+                        'Published',
+                        'Unpublished',
+                        'Archived',
+                      ])
+                        DropdownMenuItem(value: option, child: Text(option)),
+                    ],
+                    onChanged: (value) {
+                      if (value != null) {
+                        setState(() {
+                          _status = value;
+                          _page = 0;
+                        });
+                      }
+                    },
+                  ),
+                ),
+              ],
             ),
           ),
-          SizedBox(
-            width: 490,
-            child: Padding(
-              padding: const EdgeInsets.only(left: 14, right: 12),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    level.title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
+          if (records.isEmpty)
+            const Padding(
+              padding: EdgeInsets.all(16),
+              child: Text('No levels match these filters.'),
+            )
+          else
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: DataTable(
+                headingRowColor: const WidgetStatePropertyAll(_expeditionMint),
+                columns: [
+                  for (final label in [
+                    'Level ID',
+                    'No.',
+                    'Name',
+                    'Actions',
+                    'Stage',
+                    'Game',
+                    'Difficulty',
+                    'Content count',
+                    'Publication',
+                    'Version',
+                    'Completion rate',
+                  ])
+                    DataColumn(label: Text(label)),
+                ],
+                rows: [
+                  for (final level in visible)
+                    DataRow(
+                      key: ValueKey(level.id),
+                      cells: [
+                        DataCell(Text(level.id)),
+                        DataCell(Text('${level.number}')),
+                        DataCell(
+                          TextButton(
+                            key: ValueKey('campaign-open-${level.id}'),
+                            onPressed: () => widget.onAction(
+                              level,
+                              level.canEdit
+                                  ? _CampaignAction.edit
+                                  : _CampaignAction.preview,
+                            ),
+                            child: Text(level.title),
+                          ),
+                        ),
+                        DataCell(
+                          PopupMenuButton<_CampaignAction>(
+                            key: ValueKey('campaign-actions-${level.id}'),
+                            tooltip: 'Actions for ${level.title}',
+                            onSelected: (action) =>
+                                widget.onAction(level, action),
+                            itemBuilder: (context) => [
+                              for (final action in _CampaignAction.values)
+                                if ((level.canEdit ||
+                                        action == _CampaignAction.preview ||
+                                        action == _CampaignAction.history ||
+                                        action == _CampaignAction.validate) &&
+                                    (action != _CampaignAction.draft ||
+                                        level.draft == null) &&
+                                    (action != _CampaignAction.unpublish ||
+                                        level.status == 'Published') &&
+                                    (action != _CampaignAction.archive ||
+                                        level.status != 'Archived') &&
+                                    (action != _CampaignAction.publish ||
+                                        level.draft != null ||
+                                        level.status != 'Published'))
+                                  PopupMenuItem(
+                                    value: action,
+                                    child: Text(action.label),
+                                  ),
+                            ],
+                          ),
+                        ),
+                        DataCell(Text(store.stage(level.stageId)?.name ?? '—')),
+                        DataCell(Text(level.game.nameOnMenu)),
+                        DataCell(
+                          Text(level.settings['difficulty']?.toString() ?? '—'),
+                        ),
+                        DataCell(
+                          Text(
+                            '${_gameList(level.settings[level.game == _ManagedGame.quiz ? 'slots' : 'itemIds']).length}',
+                          ),
+                        ),
+                        DataCell(
+                          Text(
+                            level.draft == null
+                                ? level.status
+                                : '${level.status} · Draft',
+                          ),
+                        ),
+                        DataCell(Text('v${level.version}')),
+                        DataCell(
+                          Text(
+                            level.completionRate == null
+                                ? '—'
+                                : '${level.completionRate}%',
+                          ),
+                        ),
+                      ],
                     ),
-                  ),
-                  const SizedBox(height: 3),
-                  Text(
-                    level.description,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: _muted, fontSize: 12),
-                  ),
                 ],
               ),
             ),
-          ),
-          SizedBox(
-            width: 110,
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-                decoration: BoxDecoration(
-                  color: modeColor.withValues(alpha: .1),
-                  borderRadius: BorderRadius.circular(5),
-                ),
-                child: Text(
-                  level.gameMode,
-                  style: TextStyle(
-                    color: modeColor,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-            ),
-          ),
-          SizedBox(
-            width: 92,
-            child: Text(level.difficulty, style: const TextStyle(fontSize: 13)),
-          ),
-          SizedBox(
-            width: 120,
-            child: Text(
-              '${level.challengeCount} items / cards',
-              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
-            ),
-          ),
-          SizedBox(
-            width: 140,
-            child: Row(
+          const Divider(height: 1, color: _border),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                Icon(
-                  level.unlockPoints == null
-                      ? Icons.lock_open_rounded
-                      : Icons.lock_rounded,
-                  size: 11,
-                  color: level.unlockPoints == null
-                      ? _accent
-                      : const Color(0xFFE0A800),
-                ),
-                const SizedBox(width: 5),
-                Text(
-                  level.unlockPoints == null
-                      ? 'Unlocked'
-                      : '${level.unlockPoints} pts',
-                  style: TextStyle(
-                    color: level.unlockPoints == null ? _accent : _muted,
-                    fontSize: 13,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          SizedBox(
-            width: 110,
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-                decoration: BoxDecoration(
-                  color: archived
-                      ? const Color(0xFFFFE9E9)
-                      : const Color(0xFFE7F4E9),
-                  borderRadius: BorderRadius.circular(5),
-                ),
-                child: Text(
-                  level.status,
-                  style: TextStyle(
-                    color: archived ? const Color(0xFFD94B54) : _accent,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-            ),
-          ),
-          SizedBox(
-            width: 70,
-            child: Row(
-              children: [
-                _LevelActionButton(
-                  tooltip: 'Edit ${level.title}',
-                  icon: Icons.edit_outlined,
-                  onPressed: onEdit,
-                ),
-                _LevelActionButton(
-                  tooltip: 'Delete ${level.title}',
-                  icon: Icons.delete_outline_rounded,
-                  color: const Color(0xFFD94B54),
-                  onPressed: onDelete,
+                Text('${records.length} levels'),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    IconButton(
+                      tooltip: 'Previous levels page',
+                      onPressed: page == 0
+                          ? null
+                          : () => setState(() => _page = page - 1),
+                      icon: const Icon(Icons.chevron_left_rounded),
+                    ),
+                    Text('Page ${page + 1} of $pages'),
+                    IconButton(
+                      tooltip: 'Next levels page',
+                      onPressed: page + 1 == pages
+                          ? null
+                          : () => setState(() => _page = page + 1),
+                      icon: const Icon(Icons.chevron_right_rounded),
+                    ),
+                  ],
                 ),
               ],
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _LevelActionButton extends StatelessWidget {
-  const _LevelActionButton({
-    required this.tooltip,
-    required this.icon,
-    required this.onPressed,
-    this.color = _muted,
-  });
-
-  final String tooltip;
-  final IconData icon;
-  final VoidCallback onPressed;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      width: 27,
-      height: 27,
-      child: IconButton(
-        tooltip: tooltip,
-        onPressed: onPressed,
-        padding: EdgeInsets.zero,
-        iconSize: 13,
-        color: color,
-        visualDensity: VisualDensity.compact,
-        style: IconButton.styleFrom(
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(3),
-            side: BorderSide(color: color.withValues(alpha: .5)),
-          ),
-        ),
-        icon: Icon(icon),
       ),
     );
   }

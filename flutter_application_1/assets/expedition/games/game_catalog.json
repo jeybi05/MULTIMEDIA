@@ -1,0 +1,4289 @@
+{
+  "games": {
+    "catcher": {
+      "general": {
+        "title": "Waste Catcher",
+        "description": "Sort falling items into four waste categories.",
+        "instructions": "Drag each item to the correct bin before it reaches the bottom.",
+        "displayOrder": 1,
+        "thumbnail": "assets/expedition/games/catcher.jpg",
+        "banner": "assets/expedition/games/catcher.jpg",
+        "learningObjectives": [
+          "Recognize the four waste classifications.",
+          "Sort accurately under time pressure."
+        ],
+        "available": true,
+        "maintenanceMessage": ""
+      },
+      "levels": [
+        {
+          "id": "wc-sorting-basics",
+          "title": "Sorting Basics",
+          "published": true,
+          "stage": 1,
+          "settings": {
+            "difficulty": "Beginner",
+            "correctPoints": 100,
+            "incorrectPenalty": 25,
+            "missedPenalty": 15,
+            "comboMultipliers": {},
+            "scoreFloor": 0,
+            "seconds": 60,
+            "lives": 5,
+            "fallingSpeed": 0.145,
+            "spawnIntervalMs": 2300,
+            "itemIds": [
+              "banana",
+              "bottle",
+              "tissue",
+              "battery",
+              "apple",
+              "aluminum",
+              "wrapper",
+              "phone"
+            ],
+            "minimumProcessed": 8,
+            "minimumAccuracy": 60.0,
+            "targetScore": 600
+          }
+        },
+        {
+          "id": "wc-recycling-rush",
+          "title": "Recycling Rush",
+          "published": true,
+          "stage": 1,
+          "settings": {
+            "difficulty": "Easy",
+            "correctPoints": 100,
+            "incorrectPenalty": 25,
+            "missedPenalty": 15,
+            "comboMultipliers": {
+              "3": 1.2,
+              "5": 1.5,
+              "10": 2.0
+            },
+            "scoreFloor": 0,
+            "seconds": 60,
+            "lives": 5,
+            "fallingSpeed": 0.15,
+            "spawnIntervalMs": 2050,
+            "itemIds": [
+              "banana",
+              "bottle",
+              "tissue",
+              "battery",
+              "apple",
+              "aluminum",
+              "wrapper",
+              "phone",
+              "orange",
+              "cardboard",
+              "mask",
+              "charger",
+              "eggshell",
+              "paper-bag"
+            ],
+            "minimumProcessed": 10,
+            "minimumAccuracy": 65.0,
+            "targetScore": 800
+          }
+        },
+        {
+          "id": "wc-waste-challenge",
+          "title": "Waste Challenge",
+          "published": true,
+          "stage": 1,
+          "settings": {
+            "difficulty": "Normal",
+            "correctPoints": 100,
+            "incorrectPenalty": 25,
+            "missedPenalty": 15,
+            "comboMultipliers": {
+              "3": 1.2,
+              "5": 1.5,
+              "10": 2.0
+            },
+            "scoreFloor": 0,
+            "seconds": 60,
+            "lives": 5,
+            "fallingSpeed": 0.163,
+            "spawnIntervalMs": 1850,
+            "itemIds": [
+              "banana",
+              "bottle",
+              "tissue",
+              "battery",
+              "apple",
+              "aluminum",
+              "wrapper",
+              "phone",
+              "orange",
+              "cardboard",
+              "mask",
+              "charger",
+              "eggshell",
+              "paper-bag"
+            ],
+            "minimumProcessed": 12,
+            "minimumAccuracy": 65.0,
+            "targetScore": 950
+          }
+        },
+        {
+          "id": "wc-sorting-under-pressure",
+          "title": "Sorting Under Pressure",
+          "published": true,
+          "stage": 1,
+          "settings": {
+            "difficulty": "Hard",
+            "correctPoints": 100,
+            "incorrectPenalty": 25,
+            "missedPenalty": 15,
+            "comboMultipliers": {
+              "3": 1.2,
+              "5": 1.5,
+              "10": 2.0
+            },
+            "scoreFloor": 0,
+            "seconds": 60,
+            "lives": 5,
+            "fallingSpeed": 0.173,
+            "spawnIntervalMs": 1710,
+            "itemIds": [
+              "banana",
+              "bottle",
+              "tissue",
+              "battery",
+              "apple",
+              "aluminum",
+              "wrapper",
+              "phone",
+              "orange",
+              "cardboard",
+              "mask",
+              "charger",
+              "eggshell",
+              "paper-bag",
+              "rind",
+              "branch",
+              "leaf",
+              "glass-bottle",
+              "rigid-tub",
+              "sachet",
+              "cable",
+              "bulb"
+            ],
+            "minimumProcessed": 14,
+            "minimumAccuracy": 70.0,
+            "targetScore": 1100
+          }
+        },
+        {
+          "id": "wc-eco-sorting-master",
+          "title": "Eco Sorting Master",
+          "published": true,
+          "stage": 1,
+          "settings": {
+            "difficulty": "Expert",
+            "correctPoints": 100,
+            "incorrectPenalty": 25,
+            "missedPenalty": 15,
+            "comboMultipliers": {
+              "3": 1.2,
+              "5": 1.5,
+              "10": 2.0
+            },
+            "scoreFloor": 0,
+            "seconds": 60,
+            "lives": 5,
+            "fallingSpeed": 0.183,
+            "spawnIntervalMs": 1650,
+            "itemIds": [
+              "banana",
+              "bottle",
+              "tissue",
+              "battery",
+              "apple",
+              "orange",
+              "vegetables",
+              "leaf",
+              "grass",
+              "eggshell",
+              "rind",
+              "tea",
+              "branch",
+              "aluminum",
+              "cardboard",
+              "newspaper",
+              "office-paper",
+              "glass-bottle",
+              "jar",
+              "steel",
+              "rigid-tub",
+              "paper-bag",
+              "diaper",
+              "wrapper",
+              "dirty-pouch",
+              "pad",
+              "sachet",
+              "mask",
+              "foil-pouch",
+              "cup",
+              "foam",
+              "phone",
+              "tube",
+              "cable",
+              "power-bank",
+              "circuit",
+              "charger",
+              "bulb",
+              "remote",
+              "chemical"
+            ],
+            "minimumProcessed": 16,
+            "minimumAccuracy": 70.0,
+            "targetScore": 1250
+          }
+        },
+        {
+          "id": "wc-shoreline-sweep",
+          "title": "Shoreline Sweep",
+          "published": true,
+          "stage": 2,
+          "settings": {
+            "difficulty": "Intermediate",
+            "correctPoints": 100,
+            "incorrectPenalty": 25,
+            "missedPenalty": 15,
+            "comboMultipliers": {
+              "3": 1.2,
+              "5": 1.5,
+              "10": 2.0
+            },
+            "scoreFloor": 0,
+            "seconds": 75,
+            "lives": 5,
+            "fallingSpeed": 0.192,
+            "spawnIntervalMs": 1590,
+            "itemIds": [
+              "banana",
+              "bottle",
+              "tissue",
+              "battery",
+              "apple",
+              "aluminum",
+              "wrapper",
+              "phone",
+              "orange",
+              "cardboard",
+              "mask",
+              "charger",
+              "eggshell",
+              "paper-bag",
+              "rind",
+              "branch",
+              "leaf",
+              "glass-bottle",
+              "rigid-tub",
+              "sachet",
+              "cable",
+              "bulb"
+            ],
+            "minimumProcessed": 17,
+            "minimumAccuracy": 70.0,
+            "targetScore": 1350
+          }
+        },
+        {
+          "id": "wc-plastic-patrol",
+          "title": "Plastic Patrol",
+          "published": true,
+          "stage": 2,
+          "settings": {
+            "difficulty": "Intermediate",
+            "correctPoints": 100,
+            "incorrectPenalty": 25,
+            "missedPenalty": 15,
+            "comboMultipliers": {
+              "3": 1.2,
+              "5": 1.5,
+              "10": 2.0
+            },
+            "scoreFloor": 0,
+            "seconds": 75,
+            "lives": 5,
+            "fallingSpeed": 0.201,
+            "spawnIntervalMs": 1520,
+            "itemIds": [
+              "banana",
+              "bottle",
+              "rigid-tub",
+              "dirty-pouch",
+              "sachet",
+              "wrapper",
+              "foil-pouch",
+              "mask",
+              "battery",
+              "aluminum"
+            ],
+            "minimumProcessed": 18,
+            "minimumAccuracy": 70.0,
+            "targetScore": 1450
+          }
+        },
+        {
+          "id": "wc-organic-overload",
+          "title": "Organic Overload",
+          "published": true,
+          "stage": 2,
+          "settings": {
+            "difficulty": "Intermediate",
+            "correctPoints": 100,
+            "incorrectPenalty": 25,
+            "missedPenalty": 15,
+            "comboMultipliers": {
+              "3": 1.2,
+              "5": 1.5,
+              "10": 2.0
+            },
+            "scoreFloor": 0,
+            "seconds": 75,
+            "lives": 5,
+            "fallingSpeed": 0.21,
+            "spawnIntervalMs": 1450,
+            "itemIds": [
+              "banana",
+              "apple",
+              "orange",
+              "vegetables",
+              "leaf",
+              "grass",
+              "eggshell",
+              "rind",
+              "tea",
+              "branch",
+              "tissue",
+              "cardboard",
+              "bottle",
+              "battery"
+            ],
+            "minimumProcessed": 20,
+            "minimumAccuracy": 75.0,
+            "targetScore": 1650
+          }
+        },
+        {
+          "id": "wc-harbor-cleanup",
+          "title": "Harbor Cleanup",
+          "published": true,
+          "stage": 2,
+          "settings": {
+            "difficulty": "Intermediate",
+            "correctPoints": 100,
+            "incorrectPenalty": 25,
+            "missedPenalty": 15,
+            "comboMultipliers": {
+              "3": 1.2,
+              "5": 1.5,
+              "10": 2.0
+            },
+            "scoreFloor": 0,
+            "seconds": 75,
+            "lives": 5,
+            "fallingSpeed": 0.219,
+            "spawnIntervalMs": 1390,
+            "itemIds": [
+              "banana",
+              "bottle",
+              "tissue",
+              "battery",
+              "apple",
+              "aluminum",
+              "wrapper",
+              "phone",
+              "orange",
+              "cardboard",
+              "mask",
+              "charger",
+              "eggshell",
+              "paper-bag",
+              "rind",
+              "branch",
+              "leaf",
+              "glass-bottle",
+              "rigid-tub",
+              "sachet",
+              "cable",
+              "bulb"
+            ],
+            "minimumProcessed": 21,
+            "minimumAccuracy": 75.0,
+            "targetScore": 1750
+          }
+        },
+        {
+          "id": "wc-coastal-champion",
+          "title": "Coastal Champion",
+          "published": true,
+          "stage": 2,
+          "settings": {
+            "difficulty": "Intermediate",
+            "correctPoints": 100,
+            "incorrectPenalty": 25,
+            "missedPenalty": 15,
+            "comboMultipliers": {
+              "3": 1.2,
+              "5": 1.5,
+              "10": 2.0
+            },
+            "scoreFloor": 0,
+            "seconds": 75,
+            "lives": 5,
+            "fallingSpeed": 0.226,
+            "spawnIntervalMs": 1330,
+            "itemIds": [
+              "banana",
+              "bottle",
+              "tissue",
+              "battery",
+              "apple",
+              "orange",
+              "vegetables",
+              "leaf",
+              "grass",
+              "eggshell",
+              "rind",
+              "tea",
+              "branch",
+              "aluminum",
+              "cardboard",
+              "newspaper",
+              "office-paper",
+              "glass-bottle",
+              "jar",
+              "steel",
+              "rigid-tub",
+              "paper-bag",
+              "diaper",
+              "wrapper",
+              "dirty-pouch",
+              "pad",
+              "sachet",
+              "mask",
+              "foil-pouch",
+              "cup",
+              "foam",
+              "phone",
+              "tube",
+              "cable",
+              "power-bank",
+              "circuit",
+              "charger",
+              "bulb",
+              "remote",
+              "chemical"
+            ],
+            "minimumProcessed": 23,
+            "minimumAccuracy": 75.0,
+            "targetScore": 1900
+          }
+        },
+        {
+          "id": "wc-conveyor-chaos",
+          "title": "Conveyor Chaos",
+          "published": true,
+          "stage": 3,
+          "settings": {
+            "difficulty": "Advanced",
+            "correctPoints": 100,
+            "incorrectPenalty": 25,
+            "missedPenalty": 15,
+            "comboMultipliers": {
+              "3": 1.2,
+              "5": 1.5,
+              "10": 2.0
+            },
+            "scoreFloor": 0,
+            "seconds": 90,
+            "lives": 4,
+            "fallingSpeed": 0.233,
+            "spawnIntervalMs": 1270,
+            "itemIds": [
+              "banana",
+              "bottle",
+              "tissue",
+              "battery",
+              "apple",
+              "orange",
+              "vegetables",
+              "leaf",
+              "grass",
+              "eggshell",
+              "rind",
+              "tea",
+              "branch",
+              "aluminum",
+              "cardboard",
+              "newspaper",
+              "office-paper",
+              "glass-bottle",
+              "jar",
+              "steel",
+              "rigid-tub",
+              "paper-bag",
+              "diaper",
+              "wrapper",
+              "dirty-pouch",
+              "pad",
+              "sachet",
+              "mask",
+              "foil-pouch",
+              "cup",
+              "foam",
+              "phone",
+              "tube",
+              "cable",
+              "power-bank",
+              "circuit",
+              "charger",
+              "bulb",
+              "remote",
+              "chemical"
+            ],
+            "minimumProcessed": 24,
+            "minimumAccuracy": 75.0,
+            "targetScore": 2000
+          }
+        },
+        {
+          "id": "wc-residual-rush",
+          "title": "Residual Rush",
+          "published": true,
+          "stage": 3,
+          "settings": {
+            "difficulty": "Advanced",
+            "correctPoints": 100,
+            "incorrectPenalty": 25,
+            "missedPenalty": 15,
+            "comboMultipliers": {
+              "3": 1.2,
+              "5": 1.5,
+              "10": 2.0
+            },
+            "scoreFloor": 0,
+            "seconds": 90,
+            "lives": 4,
+            "fallingSpeed": 0.24,
+            "spawnIntervalMs": 1210,
+            "itemIds": [
+              "diaper",
+              "wrapper",
+              "dirty-pouch",
+              "pad",
+              "sachet",
+              "mask",
+              "foil-pouch",
+              "cup",
+              "foam",
+              "tissue",
+              "bottle",
+              "office-paper",
+              "banana",
+              "remote"
+            ],
+            "minimumProcessed": 26,
+            "minimumAccuracy": 80.0,
+            "targetScore": 2200
+          }
+        },
+        {
+          "id": "wc-special-waste-alert",
+          "title": "Special Waste Alert",
+          "published": true,
+          "stage": 3,
+          "settings": {
+            "difficulty": "Advanced",
+            "correctPoints": 100,
+            "incorrectPenalty": 25,
+            "missedPenalty": 15,
+            "comboMultipliers": {
+              "3": 1.2,
+              "5": 1.5,
+              "10": 2.0
+            },
+            "scoreFloor": 0,
+            "seconds": 90,
+            "lives": 4,
+            "fallingSpeed": 0.247,
+            "spawnIntervalMs": 1150,
+            "itemIds": [
+              "battery",
+              "phone",
+              "tube",
+              "cable",
+              "power-bank",
+              "circuit",
+              "charger",
+              "bulb",
+              "remote",
+              "chemical",
+              "aluminum",
+              "cardboard",
+              "tissue",
+              "apple"
+            ],
+            "minimumProcessed": 27,
+            "minimumAccuracy": 80.0,
+            "targetScore": 2300
+          }
+        },
+        {
+          "id": "wc-recycling-frenzy",
+          "title": "Recycling Frenzy",
+          "published": true,
+          "stage": 3,
+          "settings": {
+            "difficulty": "Advanced",
+            "correctPoints": 100,
+            "incorrectPenalty": 25,
+            "missedPenalty": 15,
+            "comboMultipliers": {
+              "3": 1.2,
+              "5": 1.5,
+              "10": 2.0
+            },
+            "scoreFloor": 0,
+            "seconds": 90,
+            "lives": 4,
+            "fallingSpeed": 0.255,
+            "spawnIntervalMs": 1100,
+            "itemIds": [
+              "bottle",
+              "aluminum",
+              "cardboard",
+              "newspaper",
+              "office-paper",
+              "glass-bottle",
+              "jar",
+              "steel",
+              "rigid-tub",
+              "paper-bag",
+              "dirty-pouch",
+              "foil-pouch",
+              "cup",
+              "apple",
+              "remote"
+            ],
+            "minimumProcessed": 29,
+            "minimumAccuracy": 80.0,
+            "targetScore": 2500
+          }
+        },
+        {
+          "id": "wc-industrial-expert",
+          "title": "Industrial Expert",
+          "published": true,
+          "stage": 3,
+          "settings": {
+            "difficulty": "Advanced",
+            "correctPoints": 100,
+            "incorrectPenalty": 25,
+            "missedPenalty": 15,
+            "comboMultipliers": {
+              "3": 1.2,
+              "5": 1.5,
+              "10": 2.0
+            },
+            "scoreFloor": 0,
+            "seconds": 90,
+            "lives": 4,
+            "fallingSpeed": 0.263,
+            "spawnIntervalMs": 1050,
+            "itemIds": [
+              "banana",
+              "bottle",
+              "tissue",
+              "battery",
+              "apple",
+              "orange",
+              "vegetables",
+              "leaf",
+              "grass",
+              "eggshell",
+              "rind",
+              "tea",
+              "branch",
+              "aluminum",
+              "cardboard",
+              "newspaper",
+              "office-paper",
+              "glass-bottle",
+              "jar",
+              "steel",
+              "rigid-tub",
+              "paper-bag",
+              "diaper",
+              "wrapper",
+              "dirty-pouch",
+              "pad",
+              "sachet",
+              "mask",
+              "foil-pouch",
+              "cup",
+              "foam",
+              "phone",
+              "tube",
+              "cable",
+              "power-bank",
+              "circuit",
+              "charger",
+              "bulb",
+              "remote",
+              "chemical"
+            ],
+            "minimumProcessed": 30,
+            "minimumAccuracy": 85.0,
+            "targetScore": 2650
+          }
+        },
+        {
+          "id": "wc-rapid-recovery",
+          "title": "Rapid Recovery",
+          "published": true,
+          "stage": 4,
+          "settings": {
+            "difficulty": "Expert",
+            "correctPoints": 100,
+            "incorrectPenalty": 25,
+            "missedPenalty": 15,
+            "comboMultipliers": {
+              "3": 1.2,
+              "5": 1.5,
+              "10": 2.0
+            },
+            "scoreFloor": 0,
+            "seconds": 90,
+            "lives": 3,
+            "fallingSpeed": 0.269,
+            "spawnIntervalMs": 1000,
+            "itemIds": [
+              "banana",
+              "bottle",
+              "tissue",
+              "battery",
+              "apple",
+              "orange",
+              "vegetables",
+              "leaf",
+              "grass",
+              "eggshell",
+              "rind",
+              "tea",
+              "branch",
+              "aluminum",
+              "cardboard",
+              "newspaper",
+              "office-paper",
+              "glass-bottle",
+              "jar",
+              "steel",
+              "rigid-tub",
+              "paper-bag",
+              "diaper",
+              "wrapper",
+              "dirty-pouch",
+              "pad",
+              "sachet",
+              "mask",
+              "foil-pouch",
+              "cup",
+              "foam",
+              "phone",
+              "tube",
+              "cable",
+              "power-bank",
+              "circuit",
+              "charger",
+              "bulb",
+              "remote",
+              "chemical"
+            ],
+            "minimumProcessed": 31,
+            "minimumAccuracy": 85.0,
+            "targetScore": 2700
+          }
+        },
+        {
+          "id": "wc-zero-waste-mission",
+          "title": "Zero Waste Mission",
+          "published": true,
+          "stage": 4,
+          "settings": {
+            "difficulty": "Expert",
+            "correctPoints": 100,
+            "incorrectPenalty": 25,
+            "missedPenalty": 15,
+            "comboMultipliers": {
+              "3": 1.2,
+              "5": 1.5,
+              "10": 2.0
+            },
+            "scoreFloor": 0,
+            "seconds": 90,
+            "lives": 3,
+            "fallingSpeed": 0.276,
+            "spawnIntervalMs": 960,
+            "itemIds": [
+              "banana",
+              "bottle",
+              "tissue",
+              "battery",
+              "apple",
+              "orange",
+              "vegetables",
+              "leaf",
+              "grass",
+              "eggshell",
+              "rind",
+              "tea",
+              "branch",
+              "aluminum",
+              "cardboard",
+              "newspaper",
+              "office-paper",
+              "glass-bottle",
+              "jar",
+              "steel",
+              "rigid-tub",
+              "paper-bag",
+              "diaper",
+              "wrapper",
+              "dirty-pouch",
+              "pad",
+              "sachet",
+              "mask",
+              "foil-pouch",
+              "cup",
+              "foam",
+              "phone",
+              "tube",
+              "cable",
+              "power-bank",
+              "circuit",
+              "charger",
+              "bulb",
+              "remote",
+              "chemical"
+            ],
+            "minimumProcessed": 32,
+            "minimumAccuracy": 85.0,
+            "targetScore": 2800
+          }
+        },
+        {
+          "id": "wc-sorting-storm",
+          "title": "Sorting Storm",
+          "published": true,
+          "stage": 4,
+          "settings": {
+            "difficulty": "Expert",
+            "correctPoints": 100,
+            "incorrectPenalty": 25,
+            "missedPenalty": 15,
+            "comboMultipliers": {
+              "3": 1.2,
+              "5": 1.5,
+              "10": 2.0
+            },
+            "scoreFloor": 0,
+            "seconds": 90,
+            "lives": 3,
+            "fallingSpeed": 0.283,
+            "spawnIntervalMs": 920,
+            "itemIds": [
+              "banana",
+              "bottle",
+              "tissue",
+              "battery",
+              "apple",
+              "orange",
+              "vegetables",
+              "leaf",
+              "grass",
+              "eggshell",
+              "rind",
+              "tea",
+              "branch",
+              "aluminum",
+              "cardboard",
+              "newspaper",
+              "office-paper",
+              "glass-bottle",
+              "jar",
+              "steel",
+              "rigid-tub",
+              "paper-bag",
+              "diaper",
+              "wrapper",
+              "dirty-pouch",
+              "pad",
+              "sachet",
+              "mask",
+              "foil-pouch",
+              "cup",
+              "foam",
+              "phone",
+              "tube",
+              "cable",
+              "power-bank",
+              "circuit",
+              "charger",
+              "bulb",
+              "remote",
+              "chemical"
+            ],
+            "minimumProcessed": 34,
+            "minimumAccuracy": 85.0,
+            "targetScore": 3000
+          }
+        },
+        {
+          "id": "wc-ultimate-cleanup",
+          "title": "Ultimate Cleanup",
+          "published": true,
+          "stage": 4,
+          "settings": {
+            "difficulty": "Expert",
+            "correctPoints": 100,
+            "incorrectPenalty": 25,
+            "missedPenalty": 15,
+            "comboMultipliers": {
+              "3": 1.2,
+              "5": 1.5,
+              "10": 2.0
+            },
+            "scoreFloor": 0,
+            "seconds": 90,
+            "lives": 3,
+            "fallingSpeed": 0.291,
+            "spawnIntervalMs": 880,
+            "itemIds": [
+              "banana",
+              "bottle",
+              "tissue",
+              "battery",
+              "apple",
+              "orange",
+              "vegetables",
+              "leaf",
+              "grass",
+              "eggshell",
+              "rind",
+              "tea",
+              "branch",
+              "aluminum",
+              "cardboard",
+              "newspaper",
+              "office-paper",
+              "glass-bottle",
+              "jar",
+              "steel",
+              "rigid-tub",
+              "paper-bag",
+              "diaper",
+              "wrapper",
+              "dirty-pouch",
+              "pad",
+              "sachet",
+              "mask",
+              "foil-pouch",
+              "cup",
+              "foam",
+              "phone",
+              "tube",
+              "cable",
+              "power-bank",
+              "circuit",
+              "charger",
+              "bulb",
+              "remote",
+              "chemical"
+            ],
+            "minimumProcessed": 36,
+            "minimumAccuracy": 90.0,
+            "targetScore": 3200
+          }
+        },
+        {
+          "id": "wc-guardian-of-tideglass",
+          "title": "Guardian of Tideglass",
+          "published": true,
+          "stage": 4,
+          "settings": {
+            "difficulty": "Expert",
+            "correctPoints": 100,
+            "incorrectPenalty": 25,
+            "missedPenalty": 15,
+            "comboMultipliers": {
+              "3": 1.2,
+              "5": 1.5,
+              "10": 2.0
+            },
+            "scoreFloor": 0,
+            "seconds": 90,
+            "lives": 3,
+            "fallingSpeed": 0.3,
+            "spawnIntervalMs": 850,
+            "itemIds": [
+              "banana",
+              "bottle",
+              "tissue",
+              "battery",
+              "apple",
+              "orange",
+              "vegetables",
+              "leaf",
+              "grass",
+              "eggshell",
+              "rind",
+              "tea",
+              "branch",
+              "aluminum",
+              "cardboard",
+              "newspaper",
+              "office-paper",
+              "glass-bottle",
+              "jar",
+              "steel",
+              "rigid-tub",
+              "paper-bag",
+              "diaper",
+              "wrapper",
+              "dirty-pouch",
+              "pad",
+              "sachet",
+              "mask",
+              "foil-pouch",
+              "cup",
+              "foam",
+              "phone",
+              "tube",
+              "cable",
+              "power-bank",
+              "circuit",
+              "charger",
+              "bulb",
+              "remote",
+              "chemical"
+            ],
+            "minimumProcessed": 38,
+            "minimumAccuracy": 90.0,
+            "targetScore": 3400
+          }
+        }
+      ]
+    },
+    "maze": {
+      "general": {
+        "title": "Maze Waste Sorting",
+        "description": "Trace paths to five material-specific destinations across the campaign.",
+        "instructions": "Hold an item and guide it along a corridor to its material bay.",
+        "displayOrder": 2,
+        "thumbnail": "assets/expedition/games/maze.jpg",
+        "banner": "assets/expedition/games/maze.jpg",
+        "learningObjectives": [
+          "Recognize paper, organic material, plastic, glass, and metal.",
+          "Navigate a valid path to the correct destination."
+        ],
+        "available": true,
+        "maintenanceMessage": ""
+      },
+      "levels": [
+        {
+          "id": "maze-l1",
+          "title": "First Garden Path",
+          "published": true,
+          "stage": 1,
+          "settings": {
+            "difficulty": "Beginner",
+            "correctPoints": 100,
+            "incorrectPenalty": 25,
+            "missedPenalty": 15,
+            "comboMultipliers": {},
+            "templateId": "maze-l1",
+            "materials": [
+              "paper",
+              "organic"
+            ],
+            "itemIds": [
+              "banana",
+              "apple",
+              "orange",
+              "vegetables",
+              "leaf",
+              "grass",
+              "eggshell",
+              "rind",
+              "tea",
+              "branch",
+              "cardboard",
+              "newspaper",
+              "office-paper",
+              "paper-bag"
+            ],
+            "requiredMatches": 2,
+            "seconds": 60,
+            "minimumAccuracy": 65,
+            "targetScore": 150,
+            "theme": "maze-garden"
+          }
+        },
+        {
+          "id": "maze-l2",
+          "title": "Material Discovery",
+          "published": true,
+          "stage": 1,
+          "settings": {
+            "difficulty": "Beginner",
+            "correctPoints": 100,
+            "incorrectPenalty": 25,
+            "missedPenalty": 15,
+            "comboMultipliers": {},
+            "templateId": "maze-l2",
+            "materials": [
+              "paper",
+              "organic",
+              "plastic"
+            ],
+            "itemIds": [
+              "banana",
+              "bottle",
+              "apple",
+              "orange",
+              "vegetables",
+              "leaf",
+              "grass",
+              "eggshell",
+              "rind",
+              "tea",
+              "branch",
+              "cardboard",
+              "newspaper",
+              "office-paper",
+              "rigid-tub",
+              "paper-bag"
+            ],
+            "requiredMatches": 3,
+            "seconds": 75,
+            "minimumAccuracy": 65,
+            "targetScore": 250,
+            "theme": "maze-garden"
+          }
+        },
+        {
+          "id": "maze-l3",
+          "title": "Recycling Crossroads",
+          "published": true,
+          "stage": 1,
+          "settings": {
+            "difficulty": "Beginner",
+            "correctPoints": 100,
+            "incorrectPenalty": 25,
+            "missedPenalty": 15,
+            "comboMultipliers": {},
+            "templateId": "maze-l3",
+            "materials": [
+              "paper",
+              "organic",
+              "plastic",
+              "glass"
+            ],
+            "itemIds": [
+              "banana",
+              "bottle",
+              "apple",
+              "orange",
+              "vegetables",
+              "leaf",
+              "grass",
+              "eggshell",
+              "rind",
+              "tea",
+              "branch",
+              "cardboard",
+              "newspaper",
+              "office-paper",
+              "glass-bottle",
+              "jar",
+              "rigid-tub",
+              "paper-bag"
+            ],
+            "requiredMatches": 4,
+            "seconds": 90,
+            "minimumAccuracy": 65,
+            "targetScore": 350,
+            "theme": "maze-garden"
+          }
+        },
+        {
+          "id": "maze-l4",
+          "title": "Five-Way Garden",
+          "published": true,
+          "stage": 1,
+          "settings": {
+            "difficulty": "Beginner",
+            "correctPoints": 100,
+            "incorrectPenalty": 25,
+            "missedPenalty": 15,
+            "comboMultipliers": {
+              "3": 1.2,
+              "5": 1.5,
+              "10": 2.0
+            },
+            "templateId": "maze-l4",
+            "materials": [
+              "paper",
+              "organic",
+              "plastic",
+              "glass",
+              "metal"
+            ],
+            "itemIds": [
+              "banana",
+              "bottle",
+              "apple",
+              "orange",
+              "vegetables",
+              "leaf",
+              "grass",
+              "eggshell",
+              "rind",
+              "tea",
+              "branch",
+              "aluminum",
+              "cardboard",
+              "newspaper",
+              "office-paper",
+              "glass-bottle",
+              "jar",
+              "steel",
+              "rigid-tub",
+              "paper-bag"
+            ],
+            "requiredMatches": 5,
+            "seconds": 105,
+            "minimumAccuracy": 65,
+            "targetScore": 450,
+            "theme": "maze-garden"
+          }
+        },
+        {
+          "id": "maze-l5",
+          "title": "Botanical Challenge",
+          "published": true,
+          "stage": 1,
+          "settings": {
+            "difficulty": "Beginner",
+            "correctPoints": 100,
+            "incorrectPenalty": 25,
+            "missedPenalty": 15,
+            "comboMultipliers": {
+              "3": 1.2,
+              "5": 1.5,
+              "10": 2.0
+            },
+            "templateId": "maze-l5",
+            "materials": [
+              "paper",
+              "organic",
+              "plastic",
+              "glass",
+              "metal"
+            ],
+            "itemIds": [
+              "banana",
+              "bottle",
+              "apple",
+              "orange",
+              "vegetables",
+              "leaf",
+              "grass",
+              "eggshell",
+              "rind",
+              "tea",
+              "branch",
+              "aluminum",
+              "cardboard",
+              "newspaper",
+              "office-paper",
+              "glass-bottle",
+              "jar",
+              "steel",
+              "rigid-tub",
+              "paper-bag"
+            ],
+            "requiredMatches": 6,
+            "seconds": 120,
+            "minimumAccuracy": 65,
+            "targetScore": 550,
+            "theme": "maze-garden"
+          }
+        },
+        {
+          "id": "maze-l6",
+          "title": "Coastal Routes",
+          "published": true,
+          "stage": 2,
+          "settings": {
+            "difficulty": "Intermediate",
+            "correctPoints": 100,
+            "incorrectPenalty": 25,
+            "missedPenalty": 15,
+            "comboMultipliers": {
+              "3": 1.2,
+              "5": 1.5,
+              "10": 2.0
+            },
+            "templateId": "maze-l6",
+            "materials": [
+              "paper",
+              "organic",
+              "plastic",
+              "glass",
+              "metal"
+            ],
+            "itemIds": [
+              "banana",
+              "bottle",
+              "apple",
+              "orange",
+              "vegetables",
+              "leaf",
+              "grass",
+              "eggshell",
+              "rind",
+              "tea",
+              "branch",
+              "aluminum",
+              "cardboard",
+              "newspaper",
+              "office-paper",
+              "glass-bottle",
+              "jar",
+              "steel",
+              "rigid-tub",
+              "paper-bag"
+            ],
+            "requiredMatches": 6,
+            "seconds": 118,
+            "minimumAccuracy": 70,
+            "targetScore": 550,
+            "theme": "maze-coast"
+          }
+        },
+        {
+          "id": "maze-l7",
+          "title": "Seaside Sorting",
+          "published": true,
+          "stage": 2,
+          "settings": {
+            "difficulty": "Intermediate",
+            "correctPoints": 100,
+            "incorrectPenalty": 25,
+            "missedPenalty": 15,
+            "comboMultipliers": {
+              "3": 1.2,
+              "5": 1.5,
+              "10": 2.0
+            },
+            "templateId": "maze-l7",
+            "materials": [
+              "paper",
+              "organic",
+              "plastic",
+              "glass",
+              "metal"
+            ],
+            "itemIds": [
+              "banana",
+              "bottle",
+              "apple",
+              "orange",
+              "vegetables",
+              "leaf",
+              "grass",
+              "eggshell",
+              "rind",
+              "tea",
+              "branch",
+              "aluminum",
+              "cardboard",
+              "newspaper",
+              "office-paper",
+              "glass-bottle",
+              "jar",
+              "steel",
+              "rigid-tub",
+              "paper-bag"
+            ],
+            "requiredMatches": 6,
+            "seconds": 123,
+            "minimumAccuracy": 70,
+            "targetScore": 550,
+            "theme": "maze-coast"
+          }
+        },
+        {
+          "id": "maze-l8",
+          "title": "Lagoon Crossroads",
+          "published": true,
+          "stage": 2,
+          "settings": {
+            "difficulty": "Intermediate",
+            "correctPoints": 100,
+            "incorrectPenalty": 25,
+            "missedPenalty": 15,
+            "comboMultipliers": {
+              "3": 1.2,
+              "5": 1.5,
+              "10": 2.0
+            },
+            "templateId": "maze-l8",
+            "materials": [
+              "paper",
+              "organic",
+              "plastic",
+              "glass",
+              "metal"
+            ],
+            "itemIds": [
+              "banana",
+              "bottle",
+              "apple",
+              "orange",
+              "vegetables",
+              "leaf",
+              "grass",
+              "eggshell",
+              "rind",
+              "tea",
+              "branch",
+              "aluminum",
+              "cardboard",
+              "newspaper",
+              "office-paper",
+              "glass-bottle",
+              "jar",
+              "steel",
+              "rigid-tub",
+              "paper-bag"
+            ],
+            "requiredMatches": 6,
+            "seconds": 128,
+            "minimumAccuracy": 70,
+            "targetScore": 550,
+            "theme": "maze-coast"
+          }
+        },
+        {
+          "id": "maze-l9",
+          "title": "Mangrove Pathways",
+          "published": true,
+          "stage": 2,
+          "settings": {
+            "difficulty": "Intermediate",
+            "correctPoints": 100,
+            "incorrectPenalty": 25,
+            "missedPenalty": 15,
+            "comboMultipliers": {
+              "3": 1.2,
+              "5": 1.5,
+              "10": 2.0
+            },
+            "templateId": "maze-l9",
+            "materials": [
+              "paper",
+              "organic",
+              "plastic",
+              "glass",
+              "metal"
+            ],
+            "itemIds": [
+              "banana",
+              "bottle",
+              "apple",
+              "orange",
+              "vegetables",
+              "leaf",
+              "grass",
+              "eggshell",
+              "rind",
+              "tea",
+              "branch",
+              "aluminum",
+              "cardboard",
+              "newspaper",
+              "office-paper",
+              "glass-bottle",
+              "jar",
+              "steel",
+              "rigid-tub",
+              "paper-bag"
+            ],
+            "requiredMatches": 6,
+            "seconds": 133,
+            "minimumAccuracy": 70,
+            "targetScore": 550,
+            "theme": "maze-coast"
+          }
+        },
+        {
+          "id": "maze-l10",
+          "title": "Coastal Labyrinth",
+          "published": true,
+          "stage": 2,
+          "settings": {
+            "difficulty": "Intermediate",
+            "correctPoints": 100,
+            "incorrectPenalty": 25,
+            "missedPenalty": 15,
+            "comboMultipliers": {
+              "3": 1.2,
+              "5": 1.5,
+              "10": 2.0
+            },
+            "templateId": "maze-l10",
+            "materials": [
+              "paper",
+              "organic",
+              "plastic",
+              "glass",
+              "metal"
+            ],
+            "itemIds": [
+              "banana",
+              "bottle",
+              "apple",
+              "orange",
+              "vegetables",
+              "leaf",
+              "grass",
+              "eggshell",
+              "rind",
+              "tea",
+              "branch",
+              "aluminum",
+              "cardboard",
+              "newspaper",
+              "office-paper",
+              "glass-bottle",
+              "jar",
+              "steel",
+              "rigid-tub",
+              "paper-bag"
+            ],
+            "requiredMatches": 7,
+            "seconds": 151,
+            "minimumAccuracy": 70,
+            "targetScore": 650,
+            "theme": "maze-coast"
+          }
+        },
+        {
+          "id": "maze-l11",
+          "title": "Research Entrance",
+          "published": true,
+          "stage": 3,
+          "settings": {
+            "difficulty": "Advanced",
+            "correctPoints": 100,
+            "incorrectPenalty": 25,
+            "missedPenalty": 15,
+            "comboMultipliers": {
+              "3": 1.2,
+              "5": 1.5,
+              "10": 2.0
+            },
+            "templateId": "maze-l11",
+            "materials": [
+              "paper",
+              "organic",
+              "plastic",
+              "glass",
+              "metal"
+            ],
+            "itemIds": [
+              "banana",
+              "bottle",
+              "apple",
+              "orange",
+              "vegetables",
+              "leaf",
+              "grass",
+              "eggshell",
+              "rind",
+              "tea",
+              "branch",
+              "aluminum",
+              "cardboard",
+              "newspaper",
+              "office-paper",
+              "glass-bottle",
+              "jar",
+              "steel",
+              "rigid-tub",
+              "paper-bag"
+            ],
+            "requiredMatches": 7,
+            "seconds": 152,
+            "minimumAccuracy": 75,
+            "targetScore": 650,
+            "theme": "maze-research"
+          }
+        },
+        {
+          "id": "maze-l12",
+          "title": "Greenhouse Junction",
+          "published": true,
+          "stage": 3,
+          "settings": {
+            "difficulty": "Advanced",
+            "correctPoints": 100,
+            "incorrectPenalty": 25,
+            "missedPenalty": 15,
+            "comboMultipliers": {
+              "3": 1.2,
+              "5": 1.5,
+              "10": 2.0
+            },
+            "templateId": "maze-l12",
+            "materials": [
+              "paper",
+              "organic",
+              "plastic",
+              "glass",
+              "metal"
+            ],
+            "itemIds": [
+              "banana",
+              "bottle",
+              "apple",
+              "orange",
+              "vegetables",
+              "leaf",
+              "grass",
+              "eggshell",
+              "rind",
+              "tea",
+              "branch",
+              "aluminum",
+              "cardboard",
+              "newspaper",
+              "office-paper",
+              "glass-bottle",
+              "jar",
+              "steel",
+              "rigid-tub",
+              "paper-bag"
+            ],
+            "requiredMatches": 7,
+            "seconds": 157,
+            "minimumAccuracy": 75,
+            "targetScore": 650,
+            "theme": "maze-research"
+          }
+        },
+        {
+          "id": "maze-l13",
+          "title": "Material Investigation",
+          "published": true,
+          "stage": 3,
+          "settings": {
+            "difficulty": "Advanced",
+            "correctPoints": 100,
+            "incorrectPenalty": 25,
+            "missedPenalty": 15,
+            "comboMultipliers": {
+              "3": 1.2,
+              "5": 1.5,
+              "10": 2.0
+            },
+            "templateId": "maze-l13",
+            "materials": [
+              "paper",
+              "organic",
+              "plastic",
+              "glass",
+              "metal"
+            ],
+            "itemIds": [
+              "banana",
+              "bottle",
+              "apple",
+              "orange",
+              "vegetables",
+              "leaf",
+              "grass",
+              "eggshell",
+              "rind",
+              "tea",
+              "branch",
+              "aluminum",
+              "cardboard",
+              "newspaper",
+              "office-paper",
+              "glass-bottle",
+              "jar",
+              "steel",
+              "rigid-tub",
+              "paper-bag"
+            ],
+            "requiredMatches": 7,
+            "seconds": 162,
+            "minimumAccuracy": 75,
+            "targetScore": 650,
+            "theme": "maze-research"
+          }
+        },
+        {
+          "id": "maze-l14",
+          "title": "Botanical Network",
+          "published": true,
+          "stage": 3,
+          "settings": {
+            "difficulty": "Advanced",
+            "correctPoints": 100,
+            "incorrectPenalty": 25,
+            "missedPenalty": 15,
+            "comboMultipliers": {
+              "3": 1.2,
+              "5": 1.5,
+              "10": 2.0
+            },
+            "templateId": "maze-l14",
+            "materials": [
+              "paper",
+              "organic",
+              "plastic",
+              "glass",
+              "metal"
+            ],
+            "itemIds": [
+              "banana",
+              "bottle",
+              "apple",
+              "orange",
+              "vegetables",
+              "leaf",
+              "grass",
+              "eggshell",
+              "rind",
+              "tea",
+              "branch",
+              "aluminum",
+              "cardboard",
+              "newspaper",
+              "office-paper",
+              "glass-bottle",
+              "jar",
+              "steel",
+              "rigid-tub",
+              "paper-bag"
+            ],
+            "requiredMatches": 7,
+            "seconds": 167,
+            "minimumAccuracy": 75,
+            "targetScore": 650,
+            "theme": "maze-research"
+          }
+        },
+        {
+          "id": "maze-l15",
+          "title": "Research Challenge",
+          "published": true,
+          "stage": 3,
+          "settings": {
+            "difficulty": "Advanced",
+            "correctPoints": 100,
+            "incorrectPenalty": 25,
+            "missedPenalty": 15,
+            "comboMultipliers": {
+              "3": 1.2,
+              "5": 1.5,
+              "10": 2.0
+            },
+            "templateId": "maze-l15",
+            "materials": [
+              "paper",
+              "organic",
+              "plastic",
+              "glass",
+              "metal"
+            ],
+            "itemIds": [
+              "banana",
+              "bottle",
+              "apple",
+              "orange",
+              "vegetables",
+              "leaf",
+              "grass",
+              "eggshell",
+              "rind",
+              "tea",
+              "branch",
+              "aluminum",
+              "cardboard",
+              "newspaper",
+              "office-paper",
+              "glass-bottle",
+              "jar",
+              "steel",
+              "rigid-tub",
+              "paper-bag"
+            ],
+            "requiredMatches": 8,
+            "seconds": 188,
+            "minimumAccuracy": 75,
+            "targetScore": 750,
+            "theme": "maze-research"
+          }
+        },
+        {
+          "id": "maze-l16",
+          "title": "Master Garden",
+          "published": true,
+          "stage": 4,
+          "settings": {
+            "difficulty": "Expert",
+            "correctPoints": 100,
+            "incorrectPenalty": 25,
+            "missedPenalty": 15,
+            "comboMultipliers": {
+              "3": 1.2,
+              "5": 1.5,
+              "10": 2.0
+            },
+            "templateId": "maze-l16",
+            "materials": [
+              "paper",
+              "organic",
+              "plastic",
+              "glass",
+              "metal"
+            ],
+            "itemIds": [
+              "banana",
+              "bottle",
+              "apple",
+              "orange",
+              "vegetables",
+              "leaf",
+              "grass",
+              "eggshell",
+              "rind",
+              "tea",
+              "branch",
+              "aluminum",
+              "cardboard",
+              "newspaper",
+              "office-paper",
+              "glass-bottle",
+              "jar",
+              "steel",
+              "rigid-tub",
+              "paper-bag"
+            ],
+            "requiredMatches": 8,
+            "seconds": 192,
+            "minimumAccuracy": 80,
+            "targetScore": 750,
+            "theme": "maze-mastery"
+          }
+        },
+        {
+          "id": "maze-l17",
+          "title": "Hidden Pathways",
+          "published": true,
+          "stage": 4,
+          "settings": {
+            "difficulty": "Expert",
+            "correctPoints": 100,
+            "incorrectPenalty": 25,
+            "missedPenalty": 15,
+            "comboMultipliers": {
+              "3": 1.2,
+              "5": 1.5,
+              "10": 2.0
+            },
+            "templateId": "maze-l17",
+            "materials": [
+              "paper",
+              "organic",
+              "plastic",
+              "glass",
+              "metal"
+            ],
+            "itemIds": [
+              "banana",
+              "bottle",
+              "apple",
+              "orange",
+              "vegetables",
+              "leaf",
+              "grass",
+              "eggshell",
+              "rind",
+              "tea",
+              "branch",
+              "aluminum",
+              "cardboard",
+              "newspaper",
+              "office-paper",
+              "glass-bottle",
+              "jar",
+              "steel",
+              "rigid-tub",
+              "paper-bag"
+            ],
+            "requiredMatches": 8,
+            "seconds": 197,
+            "minimumAccuracy": 80,
+            "targetScore": 750,
+            "theme": "maze-mastery"
+          }
+        },
+        {
+          "id": "maze-l18",
+          "title": "Eco Navigation Trial",
+          "published": true,
+          "stage": 4,
+          "settings": {
+            "difficulty": "Expert",
+            "correctPoints": 100,
+            "incorrectPenalty": 25,
+            "missedPenalty": 15,
+            "comboMultipliers": {
+              "3": 1.2,
+              "5": 1.5,
+              "10": 2.0
+            },
+            "templateId": "maze-l18",
+            "materials": [
+              "paper",
+              "organic",
+              "plastic",
+              "glass",
+              "metal"
+            ],
+            "itemIds": [
+              "banana",
+              "bottle",
+              "apple",
+              "orange",
+              "vegetables",
+              "leaf",
+              "grass",
+              "eggshell",
+              "rind",
+              "tea",
+              "branch",
+              "aluminum",
+              "cardboard",
+              "newspaper",
+              "office-paper",
+              "glass-bottle",
+              "jar",
+              "steel",
+              "rigid-tub",
+              "paper-bag"
+            ],
+            "requiredMatches": 8,
+            "seconds": 202,
+            "minimumAccuracy": 80,
+            "targetScore": 750,
+            "theme": "maze-mastery"
+          }
+        },
+        {
+          "id": "maze-l19",
+          "title": "Labyrinth Expert",
+          "published": true,
+          "stage": 4,
+          "settings": {
+            "difficulty": "Expert",
+            "correctPoints": 100,
+            "incorrectPenalty": 25,
+            "missedPenalty": 15,
+            "comboMultipliers": {
+              "3": 1.2,
+              "5": 1.5,
+              "10": 2.0
+            },
+            "templateId": "maze-l19",
+            "materials": [
+              "paper",
+              "organic",
+              "plastic",
+              "glass",
+              "metal"
+            ],
+            "itemIds": [
+              "banana",
+              "bottle",
+              "apple",
+              "orange",
+              "vegetables",
+              "leaf",
+              "grass",
+              "eggshell",
+              "rind",
+              "tea",
+              "branch",
+              "aluminum",
+              "cardboard",
+              "newspaper",
+              "office-paper",
+              "glass-bottle",
+              "jar",
+              "steel",
+              "rigid-tub",
+              "paper-bag"
+            ],
+            "requiredMatches": 8,
+            "seconds": 207,
+            "minimumAccuracy": 80,
+            "targetScore": 750,
+            "theme": "maze-mastery"
+          }
+        },
+        {
+          "id": "maze-l20",
+          "title": "Living Maze Master",
+          "published": true,
+          "stage": 4,
+          "settings": {
+            "difficulty": "Expert",
+            "correctPoints": 100,
+            "incorrectPenalty": 25,
+            "missedPenalty": 15,
+            "comboMultipliers": {
+              "3": 1.2,
+              "5": 1.5,
+              "10": 2.0
+            },
+            "templateId": "maze-l20",
+            "materials": [
+              "paper",
+              "organic",
+              "plastic",
+              "glass",
+              "metal"
+            ],
+            "itemIds": [
+              "banana",
+              "bottle",
+              "apple",
+              "orange",
+              "vegetables",
+              "leaf",
+              "grass",
+              "eggshell",
+              "rind",
+              "tea",
+              "branch",
+              "aluminum",
+              "cardboard",
+              "newspaper",
+              "office-paper",
+              "glass-bottle",
+              "jar",
+              "steel",
+              "rigid-tub",
+              "paper-bag"
+            ],
+            "requiredMatches": 9,
+            "seconds": 231,
+            "minimumAccuracy": 80,
+            "targetScore": 850,
+            "theme": "maze-mastery"
+          }
+        }
+      ]
+    },
+    "quiz": {
+      "general": {
+        "title": "Eco Quiz",
+        "description": "Complete research missions using six educational question formats.",
+        "instructions": "Identify, match, or order answers, then review the explanation.",
+        "displayOrder": 3,
+        "thumbnail": "assets/expedition/games/quiz.jpg",
+        "banner": "assets/expedition/games/quiz.jpg",
+        "learningObjectives": [
+          "Recognize waste and recoverable materials.",
+          "Apply sorting and prevention guidance to field scenarios."
+        ],
+        "available": true,
+        "maintenanceMessage": ""
+      },
+      "levels": [
+        {
+          "id": "quiz-l1",
+          "title": "First Research Mission",
+          "published": true,
+          "stage": 1,
+          "settings": {
+            "difficulty": "Beginner",
+            "correctPoints": 100,
+            "incorrectPenalty": 0,
+            "missedPenalty": 15,
+            "comboMultipliers": {},
+            "seconds": null,
+            "minimumCorrect": 3,
+            "minimumAccuracy": 60,
+            "targetScore": 300,
+            "showExplanations": true,
+            "allowReview": true,
+            "slots": [
+              {
+                "kind": "visual",
+                "topic": null,
+                "tag": null
+              },
+              {
+                "kind": "truth",
+                "topic": null,
+                "tag": null
+              },
+              {
+                "kind": "visual",
+                "topic": null,
+                "tag": null
+              },
+              {
+                "kind": "scenario",
+                "topic": null,
+                "tag": null
+              },
+              {
+                "kind": "truth",
+                "topic": null,
+                "tag": null
+              }
+            ]
+          }
+        },
+        {
+          "id": "quiz-l2",
+          "title": "Know Your Waste",
+          "published": true,
+          "stage": 1,
+          "settings": {
+            "difficulty": "Beginner",
+            "correctPoints": 100,
+            "incorrectPenalty": 0,
+            "missedPenalty": 15,
+            "comboMultipliers": {},
+            "seconds": null,
+            "minimumCorrect": 3,
+            "minimumAccuracy": 60,
+            "targetScore": 300,
+            "showExplanations": true,
+            "allowReview": true,
+            "slots": [
+              {
+                "kind": "visual",
+                "topic": null,
+                "tag": null
+              },
+              {
+                "kind": "scenario",
+                "topic": null,
+                "tag": null
+              },
+              {
+                "kind": "visual",
+                "topic": null,
+                "tag": null
+              },
+              {
+                "kind": "truth",
+                "topic": null,
+                "tag": null
+              },
+              {
+                "kind": "matching",
+                "topic": null,
+                "tag": null
+              }
+            ]
+          }
+        },
+        {
+          "id": "quiz-l3",
+          "title": "Four Waste Classifications",
+          "published": true,
+          "stage": 1,
+          "settings": {
+            "difficulty": "Beginner",
+            "correctPoints": 100,
+            "incorrectPenalty": 0,
+            "missedPenalty": 15,
+            "comboMultipliers": {},
+            "seconds": null,
+            "minimumCorrect": 4,
+            "minimumAccuracy": 60,
+            "targetScore": 400,
+            "showExplanations": true,
+            "allowReview": true,
+            "slots": [
+              {
+                "kind": "visual",
+                "topic": null,
+                "tag": null
+              },
+              {
+                "kind": "visual",
+                "topic": null,
+                "tag": null
+              },
+              {
+                "kind": "matching",
+                "topic": null,
+                "tag": null
+              },
+              {
+                "kind": "visual",
+                "topic": null,
+                "tag": null
+              },
+              {
+                "kind": "scenario",
+                "topic": null,
+                "tag": null
+              },
+              {
+                "kind": "truth",
+                "topic": null,
+                "tag": null
+              }
+            ]
+          }
+        },
+        {
+          "id": "quiz-l4",
+          "title": "Everyday Eco Decisions",
+          "published": true,
+          "stage": 1,
+          "settings": {
+            "difficulty": "Beginner",
+            "correctPoints": 100,
+            "incorrectPenalty": 0,
+            "missedPenalty": 15,
+            "comboMultipliers": {
+              "3": 1.2,
+              "5": 1.5
+            },
+            "seconds": 136,
+            "minimumCorrect": 4,
+            "minimumAccuracy": 60,
+            "targetScore": 400,
+            "showExplanations": true,
+            "allowReview": true,
+            "slots": [
+              {
+                "kind": "scenario",
+                "topic": null,
+                "tag": null
+              },
+              {
+                "kind": "truth",
+                "topic": null,
+                "tag": null
+              },
+              {
+                "kind": "scenario",
+                "topic": null,
+                "tag": null
+              },
+              {
+                "kind": "sequence",
+                "topic": null,
+                "tag": null
+              },
+              {
+                "kind": "matching",
+                "topic": null,
+                "tag": null
+              },
+              {
+                "kind": "visual",
+                "topic": null,
+                "tag": null
+              }
+            ]
+          }
+        },
+        {
+          "id": "quiz-l5",
+          "title": "Foundation Assessment",
+          "published": true,
+          "stage": 1,
+          "settings": {
+            "difficulty": "Beginner",
+            "correctPoints": 100,
+            "incorrectPenalty": 0,
+            "missedPenalty": 15,
+            "comboMultipliers": {
+              "3": 1.2,
+              "5": 1.5
+            },
+            "seconds": 136,
+            "minimumCorrect": 4,
+            "minimumAccuracy": 60,
+            "targetScore": 400,
+            "showExplanations": true,
+            "allowReview": true,
+            "slots": [
+              {
+                "kind": "visual",
+                "topic": null,
+                "tag": null
+              },
+              {
+                "kind": "truth",
+                "topic": null,
+                "tag": null
+              },
+              {
+                "kind": "scenario",
+                "topic": null,
+                "tag": null
+              },
+              {
+                "kind": "matching",
+                "topic": null,
+                "tag": null
+              },
+              {
+                "kind": "sequence",
+                "topic": null,
+                "tag": null
+              },
+              {
+                "kind": "scenario",
+                "topic": null,
+                "tag": null
+              }
+            ]
+          }
+        },
+        {
+          "id": "quiz-l6",
+          "title": "Paper Investigation",
+          "published": true,
+          "stage": 2,
+          "settings": {
+            "difficulty": "Intermediate",
+            "correctPoints": 100,
+            "incorrectPenalty": 0,
+            "missedPenalty": 15,
+            "comboMultipliers": {
+              "3": 1.2,
+              "5": 1.5
+            },
+            "seconds": 128,
+            "minimumCorrect": 4,
+            "minimumAccuracy": 66,
+            "targetScore": 400,
+            "showExplanations": true,
+            "allowReview": true,
+            "slots": [
+              {
+                "kind": "material",
+                "topic": null,
+                "tag": "paper"
+              },
+              {
+                "kind": "material",
+                "topic": null,
+                "tag": "paper"
+              },
+              {
+                "kind": "truth",
+                "topic": null,
+                "tag": null
+              },
+              {
+                "kind": "matching",
+                "topic": null,
+                "tag": null
+              },
+              {
+                "kind": "scenario",
+                "topic": null,
+                "tag": null
+              },
+              {
+                "kind": "sequence",
+                "topic": null,
+                "tag": null
+              }
+            ]
+          }
+        },
+        {
+          "id": "quiz-l7",
+          "title": "Organic Discovery",
+          "published": true,
+          "stage": 2,
+          "settings": {
+            "difficulty": "Intermediate",
+            "correctPoints": 100,
+            "incorrectPenalty": 0,
+            "missedPenalty": 15,
+            "comboMultipliers": {
+              "3": 1.2,
+              "5": 1.5
+            },
+            "seconds": 128,
+            "minimumCorrect": 4,
+            "minimumAccuracy": 66,
+            "targetScore": 400,
+            "showExplanations": true,
+            "allowReview": true,
+            "slots": [
+              {
+                "kind": "material",
+                "topic": null,
+                "tag": "organic"
+              },
+              {
+                "kind": "truth",
+                "topic": null,
+                "tag": null
+              },
+              {
+                "kind": "material",
+                "topic": null,
+                "tag": "organic"
+              },
+              {
+                "kind": "scenario",
+                "topic": "organics",
+                "tag": null
+              },
+              {
+                "kind": "sequence",
+                "topic": null,
+                "tag": null
+              },
+              {
+                "kind": "matching",
+                "topic": null,
+                "tag": null
+              }
+            ]
+          }
+        },
+        {
+          "id": "quiz-l8",
+          "title": "Plastic and Glass Analysis",
+          "published": true,
+          "stage": 2,
+          "settings": {
+            "difficulty": "Intermediate",
+            "correctPoints": 100,
+            "incorrectPenalty": 0,
+            "missedPenalty": 15,
+            "comboMultipliers": {
+              "3": 1.2,
+              "5": 1.5
+            },
+            "seconds": 128,
+            "minimumCorrect": 4,
+            "minimumAccuracy": 66,
+            "targetScore": 400,
+            "showExplanations": true,
+            "allowReview": true,
+            "slots": [
+              {
+                "kind": "material",
+                "topic": null,
+                "tag": "plastic"
+              },
+              {
+                "kind": "material",
+                "topic": null,
+                "tag": "glass"
+              },
+              {
+                "kind": "material",
+                "topic": null,
+                "tag": "plastic"
+              },
+              {
+                "kind": "matching",
+                "topic": null,
+                "tag": null
+              },
+              {
+                "kind": "scenario",
+                "topic": null,
+                "tag": null
+              },
+              {
+                "kind": "sequence",
+                "topic": null,
+                "tag": null
+              }
+            ]
+          }
+        },
+        {
+          "id": "quiz-l9",
+          "title": "Metal Recovery",
+          "published": true,
+          "stage": 2,
+          "settings": {
+            "difficulty": "Intermediate",
+            "correctPoints": 100,
+            "incorrectPenalty": 0,
+            "missedPenalty": 15,
+            "comboMultipliers": {
+              "3": 1.2,
+              "5": 1.5
+            },
+            "seconds": 141,
+            "minimumCorrect": 5,
+            "minimumAccuracy": 66,
+            "targetScore": 500,
+            "showExplanations": true,
+            "allowReview": true,
+            "slots": [
+              {
+                "kind": "material",
+                "topic": null,
+                "tag": "metal"
+              },
+              {
+                "kind": "truth",
+                "topic": null,
+                "tag": null
+              },
+              {
+                "kind": "material",
+                "topic": null,
+                "tag": "metal"
+              },
+              {
+                "kind": "matching",
+                "topic": null,
+                "tag": null
+              },
+              {
+                "kind": "scenario",
+                "topic": null,
+                "tag": null
+              },
+              {
+                "kind": "sequence",
+                "topic": null,
+                "tag": null
+              },
+              {
+                "kind": "visual",
+                "topic": null,
+                "tag": null
+              }
+            ]
+          }
+        },
+        {
+          "id": "quiz-l10",
+          "title": "Material Classification Challenge",
+          "published": true,
+          "stage": 2,
+          "settings": {
+            "difficulty": "Intermediate",
+            "correctPoints": 100,
+            "incorrectPenalty": 0,
+            "missedPenalty": 15,
+            "comboMultipliers": {
+              "3": 1.2,
+              "5": 1.5
+            },
+            "seconds": 141,
+            "minimumCorrect": 5,
+            "minimumAccuracy": 66,
+            "targetScore": 500,
+            "showExplanations": true,
+            "allowReview": true,
+            "slots": [
+              {
+                "kind": "material",
+                "topic": null,
+                "tag": null
+              },
+              {
+                "kind": "material",
+                "topic": null,
+                "tag": null
+              },
+              {
+                "kind": "matching",
+                "topic": null,
+                "tag": null
+              },
+              {
+                "kind": "material",
+                "topic": null,
+                "tag": null
+              },
+              {
+                "kind": "scenario",
+                "topic": null,
+                "tag": null
+              },
+              {
+                "kind": "truth",
+                "topic": null,
+                "tag": null
+              },
+              {
+                "kind": "sequence",
+                "topic": null,
+                "tag": null
+              }
+            ]
+          }
+        },
+        {
+          "id": "quiz-l11",
+          "title": "Household Investigation",
+          "published": true,
+          "stage": 3,
+          "settings": {
+            "difficulty": "Advanced",
+            "correctPoints": 100,
+            "incorrectPenalty": 0,
+            "missedPenalty": 15,
+            "comboMultipliers": {
+              "3": 1.2,
+              "5": 1.5
+            },
+            "seconds": 157,
+            "minimumCorrect": 5,
+            "minimumAccuracy": 70,
+            "targetScore": 500,
+            "showExplanations": true,
+            "allowReview": true,
+            "slots": [
+              {
+                "kind": "scenario",
+                "topic": "special",
+                "tag": null
+              },
+              {
+                "kind": "visual",
+                "topic": null,
+                "tag": null
+              },
+              {
+                "kind": "scenario",
+                "topic": null,
+                "tag": null
+              },
+              {
+                "kind": "matching",
+                "topic": null,
+                "tag": null
+              },
+              {
+                "kind": "sequence",
+                "topic": null,
+                "tag": null
+              },
+              {
+                "kind": "truth",
+                "topic": null,
+                "tag": null
+              },
+              {
+                "kind": "scenario",
+                "topic": null,
+                "tag": null
+              }
+            ]
+          }
+        },
+        {
+          "id": "quiz-l12",
+          "title": "School Eco Mission",
+          "published": true,
+          "stage": 3,
+          "settings": {
+            "difficulty": "Advanced",
+            "correctPoints": 100,
+            "incorrectPenalty": 0,
+            "missedPenalty": 15,
+            "comboMultipliers": {
+              "3": 1.2,
+              "5": 1.5
+            },
+            "seconds": 157,
+            "minimumCorrect": 5,
+            "minimumAccuracy": 70,
+            "targetScore": 500,
+            "showExplanations": true,
+            "allowReview": true,
+            "slots": [
+              {
+                "kind": "scenario",
+                "topic": "prevention",
+                "tag": null
+              },
+              {
+                "kind": "truth",
+                "topic": null,
+                "tag": null
+              },
+              {
+                "kind": "scenario",
+                "topic": null,
+                "tag": null
+              },
+              {
+                "kind": "matching",
+                "topic": null,
+                "tag": null
+              },
+              {
+                "kind": "sequence",
+                "topic": null,
+                "tag": null
+              },
+              {
+                "kind": "visual",
+                "topic": null,
+                "tag": null
+              },
+              {
+                "kind": "scenario",
+                "topic": null,
+                "tag": null
+              }
+            ]
+          }
+        },
+        {
+          "id": "quiz-l13",
+          "title": "Community Cleanup",
+          "published": true,
+          "stage": 3,
+          "settings": {
+            "difficulty": "Advanced",
+            "correctPoints": 100,
+            "incorrectPenalty": 0,
+            "missedPenalty": 15,
+            "comboMultipliers": {
+              "3": 1.2,
+              "5": 1.5
+            },
+            "seconds": 157,
+            "minimumCorrect": 5,
+            "minimumAccuracy": 70,
+            "targetScore": 500,
+            "showExplanations": true,
+            "allowReview": true,
+            "slots": [
+              {
+                "kind": "scenario",
+                "topic": "collection",
+                "tag": null
+              },
+              {
+                "kind": "sequence",
+                "topic": null,
+                "tag": null
+              },
+              {
+                "kind": "truth",
+                "topic": null,
+                "tag": null
+              },
+              {
+                "kind": "scenario",
+                "topic": null,
+                "tag": null
+              },
+              {
+                "kind": "matching",
+                "topic": null,
+                "tag": null
+              },
+              {
+                "kind": "visual",
+                "topic": null,
+                "tag": null
+              },
+              {
+                "kind": "scenario",
+                "topic": null,
+                "tag": null
+              }
+            ]
+          }
+        },
+        {
+          "id": "quiz-l14",
+          "title": "Coastal Protection",
+          "published": true,
+          "stage": 3,
+          "settings": {
+            "difficulty": "Advanced",
+            "correctPoints": 100,
+            "incorrectPenalty": 0,
+            "missedPenalty": 15,
+            "comboMultipliers": {
+              "3": 1.2,
+              "5": 1.5
+            },
+            "seconds": 157,
+            "minimumCorrect": 5,
+            "minimumAccuracy": 70,
+            "targetScore": 500,
+            "showExplanations": true,
+            "allowReview": true,
+            "slots": [
+              {
+                "kind": "scenario",
+                "topic": "coast",
+                "tag": null
+              },
+              {
+                "kind": "truth",
+                "topic": null,
+                "tag": null
+              },
+              {
+                "kind": "sequence",
+                "topic": null,
+                "tag": null
+              },
+              {
+                "kind": "scenario",
+                "topic": null,
+                "tag": null
+              },
+              {
+                "kind": "matching",
+                "topic": null,
+                "tag": null
+              },
+              {
+                "kind": "material",
+                "topic": null,
+                "tag": null
+              },
+              {
+                "kind": "scenario",
+                "topic": null,
+                "tag": null
+              }
+            ]
+          }
+        },
+        {
+          "id": "quiz-l15",
+          "title": "Environmental Case Study",
+          "published": true,
+          "stage": 3,
+          "settings": {
+            "difficulty": "Advanced",
+            "correctPoints": 100,
+            "incorrectPenalty": 0,
+            "missedPenalty": 15,
+            "comboMultipliers": {
+              "3": 1.2,
+              "5": 1.5
+            },
+            "seconds": 170,
+            "minimumCorrect": 6,
+            "minimumAccuracy": 70,
+            "targetScore": 600,
+            "showExplanations": true,
+            "allowReview": true,
+            "slots": [
+              {
+                "kind": "scenario",
+                "topic": null,
+                "tag": null
+              },
+              {
+                "kind": "matching",
+                "topic": null,
+                "tag": null
+              },
+              {
+                "kind": "visual",
+                "topic": null,
+                "tag": null
+              },
+              {
+                "kind": "scenario",
+                "topic": null,
+                "tag": null
+              },
+              {
+                "kind": "sequence",
+                "topic": null,
+                "tag": null
+              },
+              {
+                "kind": "truth",
+                "topic": null,
+                "tag": null
+              },
+              {
+                "kind": "material",
+                "topic": null,
+                "tag": null
+              },
+              {
+                "kind": "scenario",
+                "topic": null,
+                "tag": null
+              }
+            ]
+          }
+        },
+        {
+          "id": "quiz-l16",
+          "title": "Advanced Material Analysis",
+          "published": true,
+          "stage": 4,
+          "settings": {
+            "difficulty": "Expert",
+            "correctPoints": 100,
+            "incorrectPenalty": 0,
+            "missedPenalty": 15,
+            "comboMultipliers": {
+              "3": 1.2,
+              "5": 1.5
+            },
+            "seconds": 168,
+            "minimumCorrect": 6,
+            "minimumAccuracy": 75,
+            "targetScore": 600,
+            "showExplanations": true,
+            "allowReview": true,
+            "slots": [
+              {
+                "kind": "material",
+                "topic": null,
+                "tag": null
+              },
+              {
+                "kind": "matching",
+                "topic": null,
+                "tag": null
+              },
+              {
+                "kind": "material",
+                "topic": null,
+                "tag": null
+              },
+              {
+                "kind": "sequence",
+                "topic": null,
+                "tag": null
+              },
+              {
+                "kind": "visual",
+                "topic": null,
+                "tag": null
+              },
+              {
+                "kind": "truth",
+                "topic": null,
+                "tag": null
+              },
+              {
+                "kind": "scenario",
+                "topic": null,
+                "tag": null
+              },
+              {
+                "kind": "matching",
+                "topic": null,
+                "tag": null
+              }
+            ]
+          }
+        },
+        {
+          "id": "quiz-l17",
+          "title": "Research Cross-Examination",
+          "published": true,
+          "stage": 4,
+          "settings": {
+            "difficulty": "Expert",
+            "correctPoints": 100,
+            "incorrectPenalty": 0,
+            "missedPenalty": 15,
+            "comboMultipliers": {
+              "3": 1.2,
+              "5": 1.5
+            },
+            "seconds": 168,
+            "minimumCorrect": 6,
+            "minimumAccuracy": 75,
+            "targetScore": 600,
+            "showExplanations": true,
+            "allowReview": true,
+            "slots": [
+              {
+                "kind": "truth",
+                "topic": null,
+                "tag": null
+              },
+              {
+                "kind": "visual",
+                "topic": null,
+                "tag": null
+              },
+              {
+                "kind": "matching",
+                "topic": null,
+                "tag": null
+              },
+              {
+                "kind": "sequence",
+                "topic": null,
+                "tag": null
+              },
+              {
+                "kind": "scenario",
+                "topic": null,
+                "tag": null
+              },
+              {
+                "kind": "material",
+                "topic": null,
+                "tag": null
+              },
+              {
+                "kind": "truth",
+                "topic": null,
+                "tag": null
+              },
+              {
+                "kind": "matching",
+                "topic": null,
+                "tag": null
+              }
+            ]
+          }
+        },
+        {
+          "id": "quiz-l18",
+          "title": "Environmental Decision Lab",
+          "published": true,
+          "stage": 4,
+          "settings": {
+            "difficulty": "Expert",
+            "correctPoints": 100,
+            "incorrectPenalty": 0,
+            "missedPenalty": 15,
+            "comboMultipliers": {
+              "3": 1.2,
+              "5": 1.5
+            },
+            "seconds": 176,
+            "minimumCorrect": 6,
+            "minimumAccuracy": 75,
+            "targetScore": 600,
+            "showExplanations": true,
+            "allowReview": true,
+            "slots": [
+              {
+                "kind": "scenario",
+                "topic": "prevention",
+                "tag": null
+              },
+              {
+                "kind": "matching",
+                "topic": null,
+                "tag": null
+              },
+              {
+                "kind": "sequence",
+                "topic": null,
+                "tag": null
+              },
+              {
+                "kind": "scenario",
+                "topic": null,
+                "tag": null
+              },
+              {
+                "kind": "material",
+                "topic": null,
+                "tag": null
+              },
+              {
+                "kind": "truth",
+                "topic": null,
+                "tag": null
+              },
+              {
+                "kind": "sequence",
+                "topic": null,
+                "tag": null
+              },
+              {
+                "kind": "visual",
+                "topic": null,
+                "tag": null
+              }
+            ]
+          }
+        },
+        {
+          "id": "quiz-l19",
+          "title": "Eco Research Expert",
+          "published": true,
+          "stage": 4,
+          "settings": {
+            "difficulty": "Expert",
+            "correctPoints": 100,
+            "incorrectPenalty": 0,
+            "missedPenalty": 15,
+            "comboMultipliers": {
+              "3": 1.2,
+              "5": 1.5
+            },
+            "seconds": 203,
+            "minimumCorrect": 7,
+            "minimumAccuracy": 75,
+            "targetScore": 700,
+            "showExplanations": true,
+            "allowReview": true,
+            "slots": [
+              {
+                "kind": "material",
+                "topic": null,
+                "tag": null
+              },
+              {
+                "kind": "scenario",
+                "topic": null,
+                "tag": null
+              },
+              {
+                "kind": "truth",
+                "topic": null,
+                "tag": null
+              },
+              {
+                "kind": "matching",
+                "topic": null,
+                "tag": null
+              },
+              {
+                "kind": "sequence",
+                "topic": null,
+                "tag": null
+              },
+              {
+                "kind": "visual",
+                "topic": null,
+                "tag": null
+              },
+              {
+                "kind": "scenario",
+                "topic": null,
+                "tag": null
+              },
+              {
+                "kind": "matching",
+                "topic": null,
+                "tag": null
+              },
+              {
+                "kind": "sequence",
+                "topic": null,
+                "tag": null
+              }
+            ]
+          }
+        },
+        {
+          "id": "quiz-l20",
+          "title": "Tideglass Research Master",
+          "published": true,
+          "stage": 4,
+          "settings": {
+            "difficulty": "Expert",
+            "correctPoints": 100,
+            "incorrectPenalty": 0,
+            "missedPenalty": 15,
+            "comboMultipliers": {
+              "3": 1.2,
+              "5": 1.5
+            },
+            "seconds": 216,
+            "minimumCorrect": 8,
+            "minimumAccuracy": 75,
+            "targetScore": 800,
+            "showExplanations": true,
+            "allowReview": true,
+            "slots": [
+              {
+                "kind": "visual",
+                "topic": null,
+                "tag": null
+              },
+              {
+                "kind": "material",
+                "topic": null,
+                "tag": null
+              },
+              {
+                "kind": "truth",
+                "topic": null,
+                "tag": null
+              },
+              {
+                "kind": "scenario",
+                "topic": null,
+                "tag": null
+              },
+              {
+                "kind": "matching",
+                "topic": null,
+                "tag": null
+              },
+              {
+                "kind": "sequence",
+                "topic": null,
+                "tag": null
+              },
+              {
+                "kind": "matching",
+                "topic": null,
+                "tag": null
+              },
+              {
+                "kind": "scenario",
+                "topic": null,
+                "tag": null
+              },
+              {
+                "kind": "sequence",
+                "topic": null,
+                "tag": null
+              },
+              {
+                "kind": "material",
+                "topic": null,
+                "tag": null
+              }
+            ]
+          }
+        }
+      ]
+    }
+  },
+  "items": [
+    {
+      "id": "banana",
+      "label": "Banana peel",
+      "material": "organic"
+    },
+    {
+      "id": "bottle",
+      "label": "Clean plastic beverage bottle",
+      "material": "plastic"
+    },
+    {
+      "id": "tissue",
+      "label": "Used tissue",
+      "material": null
+    },
+    {
+      "id": "battery",
+      "label": "Used battery",
+      "material": null
+    },
+    {
+      "id": "apple",
+      "label": "Apple core",
+      "material": "organic"
+    },
+    {
+      "id": "orange",
+      "label": "Orange peel",
+      "material": "organic"
+    },
+    {
+      "id": "vegetables",
+      "label": "Vegetable scraps",
+      "material": "organic"
+    },
+    {
+      "id": "leaf",
+      "label": "Dry leaf",
+      "material": "organic"
+    },
+    {
+      "id": "grass",
+      "label": "Grass clippings",
+      "material": "organic"
+    },
+    {
+      "id": "eggshell",
+      "label": "Eggshells",
+      "material": "organic"
+    },
+    {
+      "id": "rind",
+      "label": "Watermelon rind",
+      "material": "organic"
+    },
+    {
+      "id": "tea",
+      "label": "Loose used tea leaves",
+      "material": "organic"
+    },
+    {
+      "id": "branch",
+      "label": "Small plant cutting",
+      "material": "organic"
+    },
+    {
+      "id": "aluminum",
+      "label": "Clean aluminum can",
+      "material": "metal"
+    },
+    {
+      "id": "cardboard",
+      "label": "Clean cardboard box",
+      "material": "paper"
+    },
+    {
+      "id": "newspaper",
+      "label": "Clean newspaper",
+      "material": "paper"
+    },
+    {
+      "id": "office-paper",
+      "label": "Clean office paper",
+      "material": "paper"
+    },
+    {
+      "id": "glass-bottle",
+      "label": "Clean glass beverage bottle",
+      "material": "glass"
+    },
+    {
+      "id": "jar",
+      "label": "Clean glass jar",
+      "material": "glass"
+    },
+    {
+      "id": "steel",
+      "label": "Clean steel food can",
+      "material": "metal"
+    },
+    {
+      "id": "rigid-tub",
+      "label": "Accepted clean rigid tub",
+      "material": "plastic"
+    },
+    {
+      "id": "paper-bag",
+      "label": "Clean kraft paper bag",
+      "material": "paper"
+    },
+    {
+      "id": "diaper",
+      "label": "Used disposable diaper",
+      "material": null
+    },
+    {
+      "id": "wrapper",
+      "label": "Non-recyclable snack wrapper",
+      "material": null
+    },
+    {
+      "id": "dirty-pouch",
+      "label": "Greasy plastic pouch",
+      "material": null
+    },
+    {
+      "id": "pad",
+      "label": "Used sanitary pad",
+      "material": null
+    },
+    {
+      "id": "sachet",
+      "label": "Laminated sachet",
+      "material": null
+    },
+    {
+      "id": "mask",
+      "label": "Used household face mask",
+      "material": null
+    },
+    {
+      "id": "foil-pouch",
+      "label": "Non-recyclable multilayer pouch",
+      "material": null
+    },
+    {
+      "id": "cup",
+      "label": "Greasy lined paper cup",
+      "material": null
+    },
+    {
+      "id": "foam",
+      "label": "Food-soiled foam tray",
+      "material": null
+    },
+    {
+      "id": "phone",
+      "label": "Discarded mobile phone",
+      "material": null
+    },
+    {
+      "id": "tube",
+      "label": "Used fluorescent tube",
+      "material": null
+    },
+    {
+      "id": "cable",
+      "label": "Discarded charger cable",
+      "material": null
+    },
+    {
+      "id": "power-bank",
+      "label": "Damaged power bank",
+      "material": null
+    },
+    {
+      "id": "circuit",
+      "label": "Discarded circuit board",
+      "material": null
+    },
+    {
+      "id": "charger",
+      "label": "Discarded wall charger",
+      "material": null
+    },
+    {
+      "id": "bulb",
+      "label": "Used compact fluorescent lamp",
+      "material": null
+    },
+    {
+      "id": "remote",
+      "label": "Broken electronic remote",
+      "material": null
+    },
+    {
+      "id": "chemical",
+      "label": "Household chemical container with residue",
+      "material": null
+    }
+  ],
+  "materials": {
+    "paper": "Paper",
+    "organic": "Organic",
+    "plastic": "Plastic",
+    "glass": "Glass",
+    "metal": "Metal"
+  },
+  "quizFormats": {
+    "visual": "Waste identification",
+    "material": "Material recognition",
+    "truth": "True or false",
+    "scenario": "Field scenario",
+    "matching": "Matching",
+    "sequence": "Sequence"
+  },
+  "quizTopics": {
+    "sorting": "Waste segregation",
+    "materials": "Material recovery",
+    "organics": "Organics",
+    "special": "Special waste",
+    "prevention": "Waste prevention",
+    "coast": "Waterways & cleanup",
+    "collection": "Collection systems"
+  },
+  "questions": [
+    {
+      "kind": "visual",
+      "topic": "organics",
+      "tag": "biodegradable",
+      "difficulty": 1
+    },
+    {
+      "kind": "visual",
+      "topic": "materials",
+      "tag": "recyclable",
+      "difficulty": 1
+    },
+    {
+      "kind": "visual",
+      "topic": "sorting",
+      "tag": "residual",
+      "difficulty": 1
+    },
+    {
+      "kind": "visual",
+      "topic": "special",
+      "tag": "special",
+      "difficulty": 1
+    },
+    {
+      "kind": "visual",
+      "topic": "organics",
+      "tag": "biodegradable",
+      "difficulty": 1
+    },
+    {
+      "kind": "visual",
+      "topic": "organics",
+      "tag": "biodegradable",
+      "difficulty": 1
+    },
+    {
+      "kind": "visual",
+      "topic": "organics",
+      "tag": "biodegradable",
+      "difficulty": 1
+    },
+    {
+      "kind": "visual",
+      "topic": "organics",
+      "tag": "biodegradable",
+      "difficulty": 1
+    },
+    {
+      "kind": "visual",
+      "topic": "organics",
+      "tag": "biodegradable",
+      "difficulty": 2
+    },
+    {
+      "kind": "visual",
+      "topic": "organics",
+      "tag": "biodegradable",
+      "difficulty": 2
+    },
+    {
+      "kind": "visual",
+      "topic": "organics",
+      "tag": "biodegradable",
+      "difficulty": 2
+    },
+    {
+      "kind": "visual",
+      "topic": "organics",
+      "tag": "biodegradable",
+      "difficulty": 3
+    },
+    {
+      "kind": "visual",
+      "topic": "organics",
+      "tag": "biodegradable",
+      "difficulty": 3
+    },
+    {
+      "kind": "visual",
+      "topic": "materials",
+      "tag": "recyclable",
+      "difficulty": 1
+    },
+    {
+      "kind": "visual",
+      "topic": "materials",
+      "tag": "recyclable",
+      "difficulty": 1
+    },
+    {
+      "kind": "visual",
+      "topic": "materials",
+      "tag": "recyclable",
+      "difficulty": 1
+    },
+    {
+      "kind": "visual",
+      "topic": "materials",
+      "tag": "recyclable",
+      "difficulty": 1
+    },
+    {
+      "kind": "visual",
+      "topic": "materials",
+      "tag": "recyclable",
+      "difficulty": 2
+    },
+    {
+      "kind": "visual",
+      "topic": "materials",
+      "tag": "recyclable",
+      "difficulty": 2
+    },
+    {
+      "kind": "visual",
+      "topic": "materials",
+      "tag": "recyclable",
+      "difficulty": 2
+    },
+    {
+      "kind": "visual",
+      "topic": "materials",
+      "tag": "recyclable",
+      "difficulty": 3
+    },
+    {
+      "kind": "visual",
+      "topic": "materials",
+      "tag": "recyclable",
+      "difficulty": 3
+    },
+    {
+      "kind": "visual",
+      "topic": "sorting",
+      "tag": "residual",
+      "difficulty": 1
+    },
+    {
+      "kind": "visual",
+      "topic": "sorting",
+      "tag": "residual",
+      "difficulty": 1
+    },
+    {
+      "kind": "visual",
+      "topic": "sorting",
+      "tag": "residual",
+      "difficulty": 1
+    },
+    {
+      "kind": "visual",
+      "topic": "sorting",
+      "tag": "residual",
+      "difficulty": 1
+    },
+    {
+      "kind": "visual",
+      "topic": "sorting",
+      "tag": "residual",
+      "difficulty": 2
+    },
+    {
+      "kind": "visual",
+      "topic": "sorting",
+      "tag": "residual",
+      "difficulty": 2
+    },
+    {
+      "kind": "visual",
+      "topic": "sorting",
+      "tag": "residual",
+      "difficulty": 2
+    },
+    {
+      "kind": "visual",
+      "topic": "sorting",
+      "tag": "residual",
+      "difficulty": 3
+    },
+    {
+      "kind": "visual",
+      "topic": "sorting",
+      "tag": "residual",
+      "difficulty": 3
+    },
+    {
+      "kind": "visual",
+      "topic": "special",
+      "tag": "special",
+      "difficulty": 1
+    },
+    {
+      "kind": "visual",
+      "topic": "special",
+      "tag": "special",
+      "difficulty": 1
+    },
+    {
+      "kind": "visual",
+      "topic": "special",
+      "tag": "special",
+      "difficulty": 1
+    },
+    {
+      "kind": "visual",
+      "topic": "special",
+      "tag": "special",
+      "difficulty": 1
+    },
+    {
+      "kind": "visual",
+      "topic": "special",
+      "tag": "special",
+      "difficulty": 2
+    },
+    {
+      "kind": "visual",
+      "topic": "special",
+      "tag": "special",
+      "difficulty": 2
+    },
+    {
+      "kind": "visual",
+      "topic": "special",
+      "tag": "special",
+      "difficulty": 2
+    },
+    {
+      "kind": "visual",
+      "topic": "special",
+      "tag": "special",
+      "difficulty": 3
+    },
+    {
+      "kind": "visual",
+      "topic": "special",
+      "tag": "special",
+      "difficulty": 3
+    },
+    {
+      "kind": "material",
+      "topic": "organics",
+      "tag": "organic",
+      "difficulty": 1
+    },
+    {
+      "kind": "material",
+      "topic": "materials",
+      "tag": "plastic",
+      "difficulty": 1
+    },
+    {
+      "kind": "material",
+      "topic": "organics",
+      "tag": "organic",
+      "difficulty": 1
+    },
+    {
+      "kind": "material",
+      "topic": "organics",
+      "tag": "organic",
+      "difficulty": 1
+    },
+    {
+      "kind": "material",
+      "topic": "organics",
+      "tag": "organic",
+      "difficulty": 1
+    },
+    {
+      "kind": "material",
+      "topic": "organics",
+      "tag": "organic",
+      "difficulty": 1
+    },
+    {
+      "kind": "material",
+      "topic": "organics",
+      "tag": "organic",
+      "difficulty": 2
+    },
+    {
+      "kind": "material",
+      "topic": "organics",
+      "tag": "organic",
+      "difficulty": 2
+    },
+    {
+      "kind": "material",
+      "topic": "organics",
+      "tag": "organic",
+      "difficulty": 2
+    },
+    {
+      "kind": "material",
+      "topic": "organics",
+      "tag": "organic",
+      "difficulty": 3
+    },
+    {
+      "kind": "material",
+      "topic": "organics",
+      "tag": "organic",
+      "difficulty": 3
+    },
+    {
+      "kind": "material",
+      "topic": "materials",
+      "tag": "metal",
+      "difficulty": 1
+    },
+    {
+      "kind": "material",
+      "topic": "materials",
+      "tag": "paper",
+      "difficulty": 1
+    },
+    {
+      "kind": "material",
+      "topic": "materials",
+      "tag": "paper",
+      "difficulty": 1
+    },
+    {
+      "kind": "material",
+      "topic": "materials",
+      "tag": "paper",
+      "difficulty": 1
+    },
+    {
+      "kind": "material",
+      "topic": "materials",
+      "tag": "glass",
+      "difficulty": 2
+    },
+    {
+      "kind": "material",
+      "topic": "materials",
+      "tag": "glass",
+      "difficulty": 2
+    },
+    {
+      "kind": "material",
+      "topic": "materials",
+      "tag": "metal",
+      "difficulty": 2
+    },
+    {
+      "kind": "material",
+      "topic": "materials",
+      "tag": "plastic",
+      "difficulty": 3
+    },
+    {
+      "kind": "material",
+      "topic": "materials",
+      "tag": "paper",
+      "difficulty": 3
+    },
+    {
+      "kind": "truth",
+      "topic": "sorting",
+      "tag": null,
+      "difficulty": 2
+    },
+    {
+      "kind": "truth",
+      "topic": "sorting",
+      "tag": null,
+      "difficulty": 2
+    },
+    {
+      "kind": "truth",
+      "topic": "materials",
+      "tag": null,
+      "difficulty": 2
+    },
+    {
+      "kind": "truth",
+      "topic": "materials",
+      "tag": null,
+      "difficulty": 2
+    },
+    {
+      "kind": "truth",
+      "topic": "materials",
+      "tag": null,
+      "difficulty": 2
+    },
+    {
+      "kind": "truth",
+      "topic": "materials",
+      "tag": null,
+      "difficulty": 2
+    },
+    {
+      "kind": "truth",
+      "topic": "materials",
+      "tag": null,
+      "difficulty": 2
+    },
+    {
+      "kind": "truth",
+      "topic": "special",
+      "tag": null,
+      "difficulty": 2
+    },
+    {
+      "kind": "truth",
+      "topic": "special",
+      "tag": null,
+      "difficulty": 2
+    },
+    {
+      "kind": "truth",
+      "topic": "special",
+      "tag": null,
+      "difficulty": 2
+    },
+    {
+      "kind": "truth",
+      "topic": "organics",
+      "tag": null,
+      "difficulty": 2
+    },
+    {
+      "kind": "truth",
+      "topic": "organics",
+      "tag": null,
+      "difficulty": 2
+    },
+    {
+      "kind": "truth",
+      "topic": "organics",
+      "tag": null,
+      "difficulty": 2
+    },
+    {
+      "kind": "truth",
+      "topic": "organics",
+      "tag": null,
+      "difficulty": 2
+    },
+    {
+      "kind": "truth",
+      "topic": "prevention",
+      "tag": null,
+      "difficulty": 2
+    },
+    {
+      "kind": "truth",
+      "topic": "prevention",
+      "tag": null,
+      "difficulty": 2
+    },
+    {
+      "kind": "truth",
+      "topic": "coast",
+      "tag": null,
+      "difficulty": 2
+    },
+    {
+      "kind": "truth",
+      "topic": "coast",
+      "tag": null,
+      "difficulty": 2
+    },
+    {
+      "kind": "truth",
+      "topic": "collection",
+      "tag": null,
+      "difficulty": 2
+    },
+    {
+      "kind": "truth",
+      "topic": "collection",
+      "tag": null,
+      "difficulty": 2
+    },
+    {
+      "kind": "scenario",
+      "topic": "sorting",
+      "tag": null,
+      "difficulty": 2
+    },
+    {
+      "kind": "scenario",
+      "topic": "sorting",
+      "tag": null,
+      "difficulty": 2
+    },
+    {
+      "kind": "scenario",
+      "topic": "materials",
+      "tag": null,
+      "difficulty": 2
+    },
+    {
+      "kind": "scenario",
+      "topic": "materials",
+      "tag": null,
+      "difficulty": 2
+    },
+    {
+      "kind": "scenario",
+      "topic": "materials",
+      "tag": null,
+      "difficulty": 2
+    },
+    {
+      "kind": "scenario",
+      "topic": "materials",
+      "tag": null,
+      "difficulty": 2
+    },
+    {
+      "kind": "scenario",
+      "topic": "organics",
+      "tag": null,
+      "difficulty": 2
+    },
+    {
+      "kind": "scenario",
+      "topic": "organics",
+      "tag": null,
+      "difficulty": 2
+    },
+    {
+      "kind": "scenario",
+      "topic": "organics",
+      "tag": null,
+      "difficulty": 2
+    },
+    {
+      "kind": "scenario",
+      "topic": "special",
+      "tag": null,
+      "difficulty": 2
+    },
+    {
+      "kind": "scenario",
+      "topic": "special",
+      "tag": null,
+      "difficulty": 2
+    },
+    {
+      "kind": "scenario",
+      "topic": "special",
+      "tag": null,
+      "difficulty": 2
+    },
+    {
+      "kind": "scenario",
+      "topic": "special",
+      "tag": null,
+      "difficulty": 2
+    },
+    {
+      "kind": "scenario",
+      "topic": "prevention",
+      "tag": null,
+      "difficulty": 2
+    },
+    {
+      "kind": "scenario",
+      "topic": "prevention",
+      "tag": null,
+      "difficulty": 2
+    },
+    {
+      "kind": "scenario",
+      "topic": "prevention",
+      "tag": null,
+      "difficulty": 2
+    },
+    {
+      "kind": "scenario",
+      "topic": "prevention",
+      "tag": null,
+      "difficulty": 2
+    },
+    {
+      "kind": "scenario",
+      "topic": "coast",
+      "tag": null,
+      "difficulty": 2
+    },
+    {
+      "kind": "scenario",
+      "topic": "coast",
+      "tag": null,
+      "difficulty": 2
+    },
+    {
+      "kind": "scenario",
+      "topic": "coast",
+      "tag": null,
+      "difficulty": 2
+    },
+    {
+      "kind": "scenario",
+      "topic": "collection",
+      "tag": null,
+      "difficulty": 2
+    },
+    {
+      "kind": "scenario",
+      "topic": "collection",
+      "tag": null,
+      "difficulty": 2
+    },
+    {
+      "kind": "scenario",
+      "topic": "collection",
+      "tag": null,
+      "difficulty": 2
+    },
+    {
+      "kind": "scenario",
+      "topic": "collection",
+      "tag": null,
+      "difficulty": 2
+    },
+    {
+      "kind": "matching",
+      "topic": "sorting",
+      "tag": null,
+      "difficulty": 2
+    },
+    {
+      "kind": "matching",
+      "topic": "special",
+      "tag": null,
+      "difficulty": 2
+    },
+    {
+      "kind": "matching",
+      "topic": "organics",
+      "tag": null,
+      "difficulty": 2
+    },
+    {
+      "kind": "matching",
+      "topic": "coast",
+      "tag": null,
+      "difficulty": 2
+    },
+    {
+      "kind": "matching",
+      "topic": "materials",
+      "tag": null,
+      "difficulty": 2
+    },
+    {
+      "kind": "matching",
+      "topic": "organics",
+      "tag": null,
+      "difficulty": 2
+    },
+    {
+      "kind": "matching",
+      "topic": "sorting",
+      "tag": null,
+      "difficulty": 2
+    },
+    {
+      "kind": "matching",
+      "topic": "materials",
+      "tag": null,
+      "difficulty": 2
+    },
+    {
+      "kind": "matching",
+      "topic": "materials",
+      "tag": null,
+      "difficulty": 2
+    },
+    {
+      "kind": "matching",
+      "topic": "materials",
+      "tag": null,
+      "difficulty": 2
+    },
+    {
+      "kind": "matching",
+      "topic": "materials",
+      "tag": null,
+      "difficulty": 2
+    },
+    {
+      "kind": "matching",
+      "topic": "materials",
+      "tag": null,
+      "difficulty": 2
+    },
+    {
+      "kind": "sequence",
+      "topic": "prevention",
+      "tag": null,
+      "difficulty": 3
+    },
+    {
+      "kind": "sequence",
+      "topic": "prevention",
+      "tag": null,
+      "difficulty": 3
+    },
+    {
+      "kind": "sequence",
+      "topic": "materials",
+      "tag": null,
+      "difficulty": 3
+    },
+    {
+      "kind": "sequence",
+      "topic": "collection",
+      "tag": null,
+      "difficulty": 3
+    },
+    {
+      "kind": "sequence",
+      "topic": "organics",
+      "tag": null,
+      "difficulty": 3
+    },
+    {
+      "kind": "sequence",
+      "topic": "coast",
+      "tag": null,
+      "difficulty": 3
+    },
+    {
+      "kind": "sequence",
+      "topic": "special",
+      "tag": null,
+      "difficulty": 3
+    },
+    {
+      "kind": "sequence",
+      "topic": "collection",
+      "tag": null,
+      "difficulty": 3
+    },
+    {
+      "kind": "sequence",
+      "topic": "sorting",
+      "tag": null,
+      "difficulty": 3
+    },
+    {
+      "kind": "sequence",
+      "topic": "prevention",
+      "tag": null,
+      "difficulty": 3
+    }
+  ],
+  "mazeThemes": {
+    "maze-garden": "Garden Foundations",
+    "maze-coast": "Coastal Labyrinth",
+    "maze-research": "Research Gardens",
+    "maze-mastery": "Living Maze Mastery"
+  }
+}

@@ -1,0 +1,341 @@
+part of '../../main.dart';
+
+enum _PlayerStatus {
+  active('Active'),
+  suspended('Suspended'),
+  deactivated('Deactivated');
+
+  const _PlayerStatus(this.label);
+  final String label;
+}
+
+enum _PlayerAction {
+  editProfile('Edit Profile', Icons.edit_outlined),
+  suspend('Suspend Account', Icons.pause_circle_outline_rounded),
+  reactivate('Reactivate Account', Icons.play_circle_outline_rounded),
+  recoverPassword('Initiate Password Recovery', Icons.lock_reset_rounded),
+  reviewSessions('Review Suspicious Sessions', Icons.manage_search_rounded),
+  requestCorrection('Request Account Correction', Icons.fact_check_outlined);
+
+  const _PlayerAction(this.label, this.icon);
+  final String label;
+  final IconData icon;
+}
+
+enum _PlayerTab {
+  overview('Overview', ''),
+  progression('Progression', 'XP, rank, stars, and unlocked campaign levels'),
+  gameHistory(
+    'Game History',
+    'Sessions, scores, accuracy, duration, and results',
+  ),
+  performance(
+    'Performance',
+    'Game-specific learning and performance statistics',
+  ),
+  wallet('EcoCoins Wallet', 'Current balance and transaction history'),
+  collection('Collection', 'Owned cosmetics and acquisition dates'),
+  equipment('Equipment', 'Currently equipped cosmetics'),
+  achievements(
+    'Achievements',
+    'Locked, unlocked, claimed, and featured achievements',
+  ),
+  dailyChallenges('Daily Challenges', 'Mission progress and reward claims'),
+  ecoArchive('Eco Archive', 'Discovered specimens and mastery statistics'),
+  accountActivity(
+    'Account Activity',
+    'Authentication and account status history',
+  );
+
+  const _PlayerTab(this.label, this.description);
+  final String label;
+  final String description;
+
+  IconData get icon => switch (this) {
+    overview => Icons.badge_outlined,
+    progression => Icons.trending_up_rounded,
+    gameHistory => Icons.history_rounded,
+    performance => Icons.insights_outlined,
+    wallet => Icons.account_balance_wallet_outlined,
+    collection => Icons.collections_bookmark_outlined,
+    equipment => Icons.checkroom_outlined,
+    achievements => Icons.emoji_events_outlined,
+    dailyChallenges => Icons.event_available_outlined,
+    ecoArchive => Icons.auto_stories_outlined,
+    accountActivity => Icons.security_outlined,
+  };
+}
+
+List<_PlayerAction> _playerActionsFor(_Player player) => [
+  _PlayerAction.editProfile,
+  player.status == _PlayerStatus.active
+      ? _PlayerAction.suspend
+      : _PlayerAction.reactivate,
+  _PlayerAction.recoverPassword,
+  _PlayerAction.reviewSessions,
+  _PlayerAction.requestCorrection,
+];
+
+bool _playerCan(_Player player, _PlayerAction action, {required bool demo}) =>
+    demo
+    ? action == _PlayerAction.editProfile ||
+          action == _PlayerAction.suspend ||
+          action == _PlayerAction.reactivate
+    : player.permissions.contains(action);
+
+class _Player {
+  const _Player({
+    required this.id,
+    required this.name,
+    required this.username,
+    required this.email,
+    required this.status,
+    this.registered,
+    this.lastActive,
+    this.avatarUrl,
+    this.level,
+    this.rank,
+    this.xp,
+    this.stars,
+    this.ecoCoins,
+    this.gamesPlayed,
+    this.bestScore,
+    this.streakDays,
+    this.permissions = const {},
+  });
+
+  final String id;
+  final String name;
+  final String username;
+  final String email;
+  final _PlayerStatus status;
+  final String? registered;
+  final DateTime? lastActive;
+  final String? avatarUrl;
+  final int? level;
+  final String? rank;
+  final int? xp;
+  final int? stars;
+  final int? ecoCoins;
+  final int? gamesPlayed;
+  final int? bestScore;
+  final int? streakDays;
+  final Set<_PlayerAction> permissions;
+
+  factory _Player.fromJson(Object? value) {
+    final row = _playerObject(value);
+    final status = row['status'];
+    return _Player(
+      id: row['id'] as String,
+      name: row['fullName'] as String,
+      username: row['username'] as String,
+      email: row['email'] as String,
+      status: _PlayerStatus.values.byName(status as String),
+      registered: row['registeredAt'] as String?,
+      lastActive: DateTime.tryParse(row['lastActiveAt'] as String? ?? ''),
+      avatarUrl: row['avatarUrl'] as String?,
+      level: row['level'] as int?,
+      rank: row['rank'] as String?,
+      xp: row['xp'] as int?,
+      stars: row['stars'] as int?,
+      ecoCoins: row['ecoCoins'] as int?,
+      gamesPlayed: row['gamesPlayed'] as int?,
+      permissions: {
+        if (row['permissions'] case final List<Object?> actions)
+          for (final action in _PlayerAction.values)
+            if (actions.contains(action.name)) action,
+      },
+    );
+  }
+
+  _Player copyWith({
+    String? name,
+    String? username,
+    String? email,
+    _PlayerStatus? status,
+  }) => _Player(
+    id: id,
+    name: name ?? this.name,
+    username: username ?? this.username,
+    email: email ?? this.email,
+    status: status ?? this.status,
+    registered: registered,
+    lastActive: lastActive,
+    avatarUrl: avatarUrl,
+    level: level,
+    rank: rank,
+    xp: xp,
+    stars: stars,
+    ecoCoins: ecoCoins,
+    gamesPlayed: gamesPlayed,
+    bestScore: bestScore,
+    streakDays: streakDays,
+    permissions: permissions,
+  );
+}
+
+enum _PlayerColumn {
+  id('PLAYER ID', 110),
+  avatar('AVATAR', 72),
+  fullName('FULL NAME', 170),
+  username('USERNAME', 134),
+  email('EMAIL', 238),
+  level('PLAYER LEVEL', 130),
+  xp('XP', 94),
+  stars('STARS', 95),
+  ecoCoins('ECOCOINS', 120),
+  gamesPlayed('GAMES PLAYED', 132),
+  lastActive('LAST ACTIVE', 188),
+  status('ACCOUNT STATUS', 122),
+  actions('ACTIONS', 116);
+
+  const _PlayerColumn(this.label, this.width);
+  final String label;
+  final double width;
+
+  Comparable<dynamic>? value(_Player player) => switch (this) {
+    id => player.id.toLowerCase(),
+    fullName => player.name.toLowerCase(),
+    username => player.username.toLowerCase(),
+    email => player.email.toLowerCase(),
+    level => player.level,
+    xp => player.xp,
+    stars => player.stars,
+    ecoCoins => player.ecoCoins,
+    gamesPlayed => player.gamesPlayed,
+    lastActive => player.lastActive,
+    status => player.status.label,
+    avatar || actions => null,
+  };
+
+  bool get sortable => this != avatar && this != actions;
+}
+
+typedef _PlayerRecord = ({
+  String title,
+  Map<String, Object?> fields,
+  bool flagged,
+});
+typedef _PlayerRoster = ({List<_Player> players, bool canExport});
+typedef _PlayerProfile = ({
+  _Player player,
+  Map<_PlayerTab, List<_PlayerRecord>> sections,
+});
+
+Map<String, Object?> _playerObject(Object? value) =>
+    value is Map<String, Object?>
+    ? value
+    : throw const FormatException('Expected a player JSON object.');
+
+class _PlayerService {
+  const _PlayerService(this.url, this.client);
+
+  final String url;
+  final http.Client? client;
+
+  Uri _uri([String? playerId, String? suffix]) {
+    final base = Uri.base.resolve(url);
+    if (base.host.isEmpty ||
+        (base.scheme != 'http' && base.scheme != 'https')) {
+      throw const FormatException('Expected an HTTP player service URL.');
+    }
+    if (playerId == null) return base;
+    return base.replace(
+      pathSegments: [
+        ...base.pathSegments.where((segment) => segment.isNotEmpty),
+        playerId,
+        ?suffix,
+      ],
+    );
+  }
+
+  Future<Map<String, Object?>> _read(Uri uri) async {
+    final response = await (client?.get ?? http.get)(
+      uri,
+      headers: const {'Accept': 'application/json'},
+    ).timeout(const Duration(seconds: 15));
+    if (response.statusCode != 200) {
+      throw const FormatException('Player records are unavailable.');
+    }
+    return _playerObject(jsonDecode(utf8.decode(response.bodyBytes)));
+  }
+
+  Future<_PlayerRoster?> roster() async {
+    try {
+      final result = await _read(_uri());
+      return (
+        players: (result['players'] as List<Object?>)
+            .map(_Player.fromJson)
+            .toList(),
+        canExport: result['canExport'] == true,
+      );
+    } on Exception {
+      return null;
+    } on TypeError {
+      return null;
+    }
+  }
+
+  Future<_PlayerProfile?> profile(String playerId) async {
+    try {
+      final result = await _read(_uri(playerId));
+      final player = _Player.fromJson(result['player']);
+      if (player.id != playerId) {
+        throw const FormatException('Unexpected player identifier.');
+      }
+      final tabs = _playerObject(
+        result['sections'] ?? const <String, Object?>{},
+      );
+      return (
+        player: player,
+        sections: {
+          for (final tab in _PlayerTab.values)
+            if (tabs[tab.name] case final List<Object?> records)
+              tab: records.map((value) {
+                final row = _playerObject(value);
+                return (
+                  title: row['title'] as String,
+                  fields: _playerObject(row['fields']),
+                  flagged: row['flagged'] == true,
+                );
+              }).toList(),
+        },
+      );
+    } on Exception {
+      return null;
+    } on TypeError {
+      return null;
+    }
+  }
+
+  Future<bool> submit(
+    String playerId,
+    _PlayerAction action,
+    Map<String, String> fields,
+  ) async {
+    try {
+      final edit = action == _PlayerAction.editProfile;
+      final send = edit
+          ? (client?.patch ?? http.patch)
+          : (client?.post ?? http.post);
+      final response = await send(
+        _uri(playerId, edit ? null : 'actions'),
+        headers: const {
+          'Content-Type': 'application/json',
+          'Accept': 'application/json',
+        },
+        body: jsonEncode({if (!edit) 'action': action.name, ...fields}),
+      ).timeout(const Duration(seconds: 15));
+      return response.statusCode >= 200 && response.statusCode < 300;
+    } on Exception {
+      return false;
+    }
+  }
+}
+
+String _playerDate(BuildContext context, DateTime? date) {
+  if (date == null) return '—';
+  final local = date.toLocal();
+  final labels = MaterialLocalizations.of(context);
+  return '${labels.formatShortDate(local)} ${labels.formatTimeOfDay(TimeOfDay.fromDateTime(local))}';
+}

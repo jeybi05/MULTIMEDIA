@@ -1,0 +1,480 @@
+part of '../../main.dart';
+
+extension _WasteEditorActions on _AdminDashboardState {
+  Future<void> _addWasteFromDashboard() async {
+    final library = await _wasteLibrary;
+    final campaign = await (_campaignRequest ??= _loadCampaign());
+    if (!mounted) return;
+    if (library?.canEdit != true) {
+      _wasteMessage('Editing is unavailable for this waste library.');
+      return;
+    }
+    await _editWasteItem(library!, campaign);
+  }
+
+  Future<void> _editWasteItem(
+    _WasteLibrary library,
+    _CampaignStore? campaign, {
+    _WasteItem? item,
+    bool publish = false,
+  }) => showDialog<void>(
+    context: context,
+    builder: (context) => _WasteItemEditor(
+      item: item,
+      campaign: campaign,
+      assigned: _wasteUsage(
+        campaign,
+        item?.id ?? '',
+      )?.map((level) => level.id).toSet(),
+      publish: publish,
+      onSave: (specimen, selected) => _commitWasteItem(
+        library,
+        campaign,
+        specimen,
+        existing: item,
+        selected: selected,
+      ),
+    ),
+  );
+
+  Future<String?> _commitWasteItem(
+    _WasteLibrary library,
+    _CampaignStore? campaign,
+    _WasteItem item, {
+    required _WasteItem? existing,
+    required Set<String>? selected,
+  }) async {
+    String? rejection;
+    if (!library.canEdit || _savingWaste) {
+      rejection = 'The library is read-only or another change is being saved.';
+    } else if (!RegExp(r'^[a-z0-9][a-z0-9_-]{0,63}$').hasMatch(item.id) ||
+        (existing == null && library.items.containsKey(item.id))) {
+      rejection = 'Use a unique, lowercase item ID with letters, numbers, underscores, or hyphens.';
+    } else if (item.name.isEmpty) {
+      rejection = 'Enter an item name.';
+    }
+    if (rejection != null) return rejection;
+
+    if (item.active) {
+      if (item.text('description').isEmpty || item.text('guidance').isEmpty) {
+        return 'Add an educational description and disposal guidance before publishing.';
+      }
+      if (item.values['maze'] == true && !item.maze) {
+        return 'Choose a Maze destination that matches the material and category.';
+      }
+      if (!await _verifyWasteImage(item.text('image'))) {
+        return 'Provide a valid bundled image, verified HTTPS image, or uploaded sprite before publishing.';
+      }
+      if (!mounted) return 'The console was closed.';
+    }
+
+    final usage = _wasteUsage(campaign, item.id);
+    final wanted = selected ?? const <String>{};
+    final assignments = <String, List<String>>{};
+    if (!item.active && usage != null && usage.isNotEmpty) {
+      rejection = 'Remove this item from all assigned levels before unpublishing or archiving.';
+    } else if (item.active && campaign != null && selected != null) {
+      for (final level in campaign.levels) {
+        if (level.game == _ManagedGame.quiz) continue;
+        final rules = _wasteLevelRules(level);
+        final ids = _campaignIds(rules['itemIds']);
+        final includes = ids.contains(item.id);
+        final requested = wanted.contains(level.id);
+        if (!includes && !requested) continue;
+        if (requested && !item.eligible(level.game)) {
+          return '${level.title} requires a valid ${level.game.nameOnMenu} mapping.';
+        }
+        final next = ids.where((id) => id != item.id || requested).toList();
+        if (requested && !includes) next.add(item.id);
+        if (level.status == 'Published' && next.isEmpty) {
+          return '${level.title} needs at least one eligible waste item.';
+        }
+        if (requested &&
+            level.game == _ManagedGame.maze &&
+            !_campaignIds(rules['materials']).contains(item.text('mazeBin'))) {
+          return '${level.title} does not support the ${item.material} destination.';
+        }
+        if (level.game == _ManagedGame.maze && level.status == 'Published') {
+          final nextMaterials = {
+            for (final id in next)
+              if ((id == item.id ? item : library.items[id]) case final entry?)
+                if (entry.active && entry.maze) entry.text('mazeBin'),
+          };
+          if (!_campaignIds(rules['materials']).every(nextMaterials.contains)) {
+            return '${level.title} needs an eligible item for every destination.';
+          }
+        }
+        if (requested != includes) assignments[level.id] = next;
+      }
+    }
+    if (rejection != null) return rejection;
+
+    final savedItem = _WasteItem({
+      ...item.values,
+      'revision': ((existing?.values['revision'] as int?) ?? 0) + 1,
+      'levelIds': wanted.toList()..sort(),
+    });
+    final saved = await _saveWaste(
+      {
+        'items': {
+          item.id: {
+            'expectedRevision': existing?.values['revision'],
+            'record': savedItem.values,
+          },
+        },
+        'levelAssignments': {
+          for (final entry in assignments.entries)
+            entry.key: entry.value.contains(item.id),
+        },
+      },
+      () {
+        library.items[item.id] = savedItem;
+        for (final entry in assignments.entries) {
+          final level = campaign!.level(entry.key)!;
+          final settings = {..._wasteLevelRules(level), 'itemIds': entry.value};
+          _gameLevelEdits[(level.game, level.id)] = settings;
+          level.current = {...level.current, 'settings': settings};
+          level.version++;
+          level.history.insert(0, {
+            'version': level.version,
+            'status': level.status,
+            'snapshot': level.current,
+          });
+        }
+      },
+    );
+    if (!saved) {
+      return 'The change could not be saved. Refresh the library and try again.';
+    }
+    if (mounted) _wasteMessage('${item.name} · ${item.status}');
+    return null;
+  }
+
+  void _wasteMessage(String message) =>
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(message)));
+}
+
+class _WasteItemEditor extends StatefulWidget {
+  const _WasteItemEditor({
+    required this.item,
+    required this.campaign,
+    required this.assigned,
+    required this.publish,
+    required this.onSave,
+  });
+  final _WasteItem? item;
+  final _CampaignStore? campaign;
+  final Set<String>? assigned;
+  final bool publish;
+  final Future<String?> Function(_WasteItem, Set<String>?) onSave;
+
+  @override
+  State<_WasteItemEditor> createState() => _WasteItemEditorState();
+}
+
+class _WasteItemEditorState extends State<_WasteItemEditor> {
+  static const sections = ['Specimen', 'Education', 'Games and visibility'];
+  final _id = TextEditingController();
+  late final _GameJson _draft = {
+    'category': 'recyclable',
+    'material': 'other',
+    'difficulty': 1,
+    'catcher': true,
+    'maze': false,
+    'guide': true,
+    'status': 'Draft',
+    ...?widget.item?.values,
+    if (widget.publish) 'status': 'Published',
+  };
+  late final _assigned = {
+    ...?widget.assigned,
+    if (widget.item?.active != true) ..._campaignIds(_draft['levelIds']),
+  };
+  late final _image = TextEditingController(
+    text: _draft['image']?.toString() ?? '',
+  );
+  var _section = 0;
+  var _busy = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _id.dispose();
+    _image.dispose();
+    super.dispose();
+  }
+
+  Widget _text(String key, String label, {int lines = 1}) => TextFormField(
+    key: ValueKey('waste-item-$key'),
+    initialValue: _draft[key]?.toString() ?? '',
+    onChanged: (value) {
+      _draft[key] = value;
+      if (key == 'name' && widget.item == null && _id.text.isEmpty) {
+        setState(() {});
+      }
+    },
+    maxLines: lines,
+    decoration: InputDecoration(
+      labelText: label,
+      alignLabelWithHint: lines > 1,
+    ),
+  );
+
+  Widget _select<T>(String key, String label, Map<T, String> options) {
+    final selected = options.containsKey(_draft[key]) ? _draft[key] as T : null;
+    return DropdownButtonFormField<T>(
+      key: ValueKey((key, selected)),
+      initialValue: selected,
+      isExpanded: true,
+      decoration: InputDecoration(
+        labelText: label,
+        border: const OutlineInputBorder(),
+      ),
+      items: [
+        for (final entry in options.entries)
+          DropdownMenuItem(value: entry.key, child: Text(entry.value)),
+      ],
+      onChanged: (value) => setState(() => _draft[key] = value),
+    );
+  }
+
+  Future<void> _upload() async {
+    try {
+      final path = await pickWasteImage();
+      if (mounted && path != null) {
+        setState(() {
+          _draft['image'] = path;
+          _image.clear();
+          _error = null;
+        });
+      }
+    } on FormatException catch (error) {
+      if (mounted) setState(() => _error = error.message);
+    }
+  }
+
+  Future<void> _save() async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    final result = await widget.onSave(
+      _WasteItem({
+        ..._draft,
+        'id':
+            widget.item?.id ??
+            (_id.text.trim().isEmpty ? _suggestedId : _id.text.trim()),
+        for (final key in [
+          'name',
+          'description',
+          'notes',
+          'guidance',
+          'reference',
+          'image',
+        ])
+          key: _draft[key]?.toString().trim() ?? '',
+      }),
+      widget.campaign == null ? null : _assigned,
+    );
+    if (!mounted) return;
+    if (result == null) {
+      Navigator.pop(context);
+    } else {
+      setState(() {
+        _busy = false;
+        _error = result;
+      });
+    }
+  }
+
+  String get _suggestedId => (_draft['name']?.toString() ?? '')
+      .toLowerCase()
+      .replaceAll(RegExp(r'[^a-z0-9]+'), '-')
+      .replaceAll(RegExp(r'^-+|-+$'), '');
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: Text(
+      widget.item == null ? 'Add Waste Item' : 'Edit ${widget.item!.name}',
+    ),
+    content: SizedBox(
+      width: 620,
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 15,
+          children: [
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              children: [
+                for (final (index, section) in sections.indexed)
+                  ChoiceChip(
+                    label: Text(section),
+                    selected: _section == index,
+                    onSelected: (_) => setState(() => _section = index),
+                  ),
+              ],
+            ),
+            switch (_section) {
+              0 => _specimen(),
+              1 => _education(),
+              _ => _gameOptions(),
+            },
+            if (_error != null)
+              Text(
+                _error!,
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
+            if (_busy) const LinearProgressIndicator(),
+          ],
+        ),
+      ),
+    ),
+    actions: [
+      TextButton(
+        onPressed: _busy ? null : () => Navigator.pop(context),
+        child: const Text('Cancel'),
+      ),
+      FilledButton(
+        onPressed: _busy ? null : _save,
+        child: Text(widget.publish ? 'Publish item' : 'Save item'),
+      ),
+    ],
+  );
+
+  Widget _specimen() => Column(
+    spacing: 13,
+    children: [
+      _text('name', 'Item name'),
+      TextFormField(
+        key: const ValueKey('waste-item-id'),
+        controller: widget.item == null ? _id : null,
+        initialValue: widget.item?.id,
+        readOnly: widget.item != null,
+        decoration: InputDecoration(
+          labelText: 'Waste item ID',
+          hintText: _suggestedId,
+          helperText: widget.item == null
+              ? 'Leave blank to use the suggested ID.'
+              : 'Permanent item ID',
+        ),
+      ),
+      TextFormField(
+        initialValue: _campaignIds(_draft['aliases']).join(', '),
+        onChanged: (value) => _draft['aliases'] = value
+            .split(',')
+            .map((alias) => alias.trim())
+            .where((alias) => alias.isNotEmpty)
+            .toSet()
+            .toList(),
+        decoration: const InputDecoration(
+          labelText: 'Alternative names',
+          helperText: 'Separate names with commas.',
+        ),
+      ),
+      _select('category', 'Main category', _wasteCategories),
+      _select('material', 'Material type', _wasteMaterials),
+      _select('difficulty', 'Difficulty', _wasteDifficulties),
+      Row(
+        spacing: 12,
+        children: [
+          _WasteThumbnail(path: _draft['image']?.toString() ?? '', size: 68),
+          if (kIsWeb)
+            OutlinedButton.icon(
+              onPressed: _busy ? null : _upload,
+              icon: const Icon(Icons.upload_outlined),
+              label: const Text('Upload image'),
+            ),
+        ],
+      ),
+      TextField(
+        controller: _image,
+        onChanged: (value) => setState(() => _draft['image'] = value),
+        decoration: const InputDecoration(
+          labelText: 'Item image URL or bundled asset path',
+        ),
+      ),
+    ],
+  );
+
+  Widget _education() => Column(
+    spacing: 13,
+    children: [
+      _text('description', 'Educational description', lines: 3),
+      _text('notes', 'Condition notes', lines: 2),
+      _text('guidance', 'Disposal guidance', lines: 3),
+      _text('reference', 'Educational reference'),
+    ],
+  );
+
+  Widget _gameOptions() {
+    final category = _wasteCategories[_draft['category']];
+    final item = _WasteItem(_draft);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 12,
+      children: [
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: const Text('Available in Waste Catcher'),
+          subtitle: Text(
+            'Catcher bin · ${item.catcher ? category : 'Ineligible'}',
+          ),
+          value: item.catcher,
+          onChanged: (value) => setState(() => _draft['catcher'] = value),
+        ),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: const Text('Available in Maze Waste Sorting'),
+          value: _draft['maze'] == true,
+          onChanged: (value) => setState(() => _draft['maze'] = value),
+        ),
+        if (_draft['maze'] == true)
+          _select('mazeBin', 'Maze bin', {..._wasteMaterials}..remove('other')),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: const Text('Show in Eco Archive'),
+          value: _draft['guide'] == true,
+          onChanged: (value) => setState(() => _draft['guide'] = value),
+        ),
+        _select('status', 'Publication status', {
+          for (final value in _wasteStatuses) value: value,
+        }),
+        if (widget.campaign == null)
+          const Text('Campaign level assignments are unavailable.')
+        else
+          for (final game in [_ManagedGame.catcher, _ManagedGame.maze])
+            ExpansionTile(
+              tilePadding: EdgeInsets.zero,
+              title: Text('Assign levels · ${game.nameOnMenu}'),
+              children: [
+                for (final level in widget.campaign!.levels.where(
+                  (level) =>
+                      level.game == game &&
+                      (item.eligible(game) || _assigned.contains(level.id)),
+                ))
+                  CheckboxListTile(
+                    dense: true,
+                    value: _assigned.contains(level.id),
+                    title: Text('${level.number}. ${level.title}'),
+                    subtitle: level.status == 'Published'
+                        ? null
+                        : Text(level.status),
+                    onChanged:
+                        item.eligible(game) || _assigned.contains(level.id)
+                        ? (value) => setState(
+                            () => value == true
+                                ? _assigned.add(level.id)
+                                : _assigned.remove(level.id),
+                          )
+                        : null,
+                  ),
+              ],
+            ),
+      ],
+    );
+  }
+}

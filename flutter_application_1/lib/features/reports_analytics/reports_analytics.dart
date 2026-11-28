@@ -7,11 +7,13 @@ class _ReportsAnalyticsData {
 
 class _MissedWasteItem {
   const _MissedWasteItem({
+    required this.id,
     required this.name,
     required this.attempts,
     required this.mistakes,
   });
 
+  final String id;
   final String name;
   final int attempts;
   final int mistakes;
@@ -100,13 +102,20 @@ extension _ReportsAnalyticsPage on _AdminDashboardState {
         LayoutBuilder(
           builder: (context, constraints) {
             final performance = _gameModePerformance(sessions);
-            final categoryCoverage = _categoryCoverage();
+            final categoryCoverage = FutureBuilder<_WasteLibrary?>(
+              future: _wasteLibrary,
+              builder: (context, snapshot) => snapshot.data != null
+                  ? _categoryCoveragePanel(_categoryCoverage(snapshot.data!))
+                  : snapshot.connectionState == ConnectionState.waiting
+                  ? const LinearProgressIndicator()
+                  : const Text('Category coverage is unavailable.'),
+            );
             if (constraints.maxWidth < 760) {
               return Column(
                 children: [
                   _gameModePerformancePanel(performance),
                   const SizedBox(height: 14),
-                  _categoryCoveragePanel(categoryCoverage),
+                  categoryCoverage,
                 ],
               );
             }
@@ -115,7 +124,7 @@ extension _ReportsAnalyticsPage on _AdminDashboardState {
               children: [
                 Expanded(child: _gameModePerformancePanel(performance)),
                 const SizedBox(width: 14),
-                Expanded(child: _categoryCoveragePanel(categoryCoverage)),
+                Expanded(child: categoryCoverage),
               ],
             );
           },
@@ -307,11 +316,15 @@ extension _ReportsAnalyticsPage on _AdminDashboardState {
   }
 
   List<_ModePerformance> _gameModePerformance(List<_GameSession> sessions) {
+    final modes = {
+      for (final session in sessions) session.mode: _adminRailSelected,
+      for (final game in _ManagedGame.values) game.nameOnMenu: game.color,
+    };
     return [
-      for (final mode in _gameModes)
+      for (final mode in modes.entries)
         () {
           final modeSessions = sessions
-              .where((session) => session.mode == mode.name)
+              .where((session) => session.mode == mode.key)
               .toList();
           final averageScore = modeSessions.isEmpty
               ? 0
@@ -331,21 +344,25 @@ extension _ReportsAnalyticsPage on _AdminDashboardState {
                         modeSessions.length)
                     .round();
           return _ModePerformance(
-            mode: mode.name,
+            mode: mode.key,
             sessions: modeSessions.length,
             averageScore: averageScore,
             accuracy: accuracy,
-            color: mode.color,
+            color: mode.value,
           );
         }(),
     ];
   }
 
-  List<_CategoryCoverage> _categoryCoverage() => [
+  List<_CategoryCoverage> _categoryCoverage(_WasteLibrary library) => [
     for (final category in _wasteCategoryCatalog.categories)
       _CategoryCoverage(
         name: category.name,
-        count: _activeCategoryItemCount(category),
+        count: library.items.values
+            .where(
+              (item) => item.active && item.text('category') == category.id,
+            )
+            .length,
         color: category.color,
       ),
   ];
@@ -463,9 +480,24 @@ extension _ReportsAnalyticsPage on _AdminDashboardState {
 
   Widget _frequentlyMissedPanel() {
     const missedItems = [
-      _MissedWasteItem(name: 'Soiled paper tissue', attempts: 2, mistakes: 2),
-      _MissedWasteItem(name: 'Used battery (AA)', attempts: 1, mistakes: 1),
-      _MissedWasteItem(name: 'Plastic snack wrapper', attempts: 1, mistakes: 1),
+      _MissedWasteItem(
+        id: 'tissue',
+        name: 'Used tissue',
+        attempts: 2,
+        mistakes: 2,
+      ),
+      _MissedWasteItem(
+        id: 'battery',
+        name: 'Used battery',
+        attempts: 1,
+        mistakes: 1,
+      ),
+      _MissedWasteItem(
+        id: 'wrapper',
+        name: 'Non-recyclable snack wrapper',
+        attempts: 1,
+        mistakes: 1,
+      ),
     ];
     return _analyticsPanel(
       title: 'Frequently Missed Items',
@@ -498,7 +530,7 @@ extension _ReportsAnalyticsPage on _AdminDashboardState {
                   ),
                 ),
                 TextButton(
-                  onPressed: () => _reviewWasteGuidance(item.name),
+                  onPressed: () => _reviewWasteGuidance(item.id),
                   child: const Text(
                     'Review guidance',
                     style: TextStyle(fontSize: 12),
@@ -541,14 +573,16 @@ extension _ReportsAnalyticsPage on _AdminDashboardState {
 
   Future<void> _exportReportCsv() async {
     final sessions = _reportSessions;
+    final library = await _wasteLibrary;
     final csv = [
       'Game Mode,Sessions,Average Score,Average Accuracy',
       for (final mode in _gameModePerformance(sessions))
         '${mode.mode},${mode.sessions},${mode.averageScore},${mode.accuracy}%',
       '',
       'Category,Active Items',
-      for (final category in _categoryCoverage())
-        '${category.name},${category.count}',
+      if (library != null)
+        for (final category in _categoryCoverage(library))
+          '${category.name},${category.count}',
     ].join('\r\n');
     await Clipboard.setData(ClipboardData(text: csv));
     if (!mounted) return;
@@ -565,14 +599,13 @@ extension _ReportsAnalyticsPage on _AdminDashboardState {
     );
   }
 
-  void _reviewWasteGuidance(String itemName) {
+  void _reviewWasteGuidance(String id) {
     _update(() {
-      _wasteItemCatalog.searchInput = itemName;
-      _wasteItemCatalog.appliedSearch = itemName;
-      _wasteItemCatalog.categorySelection = 'All Categories';
-      _wasteItemCatalog.appliedCategory = 'All Categories';
+      _wasteItemCatalog.resetFilters();
+      _wasteSearch.text = id;
+      _wasteItemCatalog.appliedSearch = id;
       _selectedModule = _AdminModule.waste;
-      _selectedSection = 'Waste Items';
+      _selectedSection = null;
       _expandedModule = _AdminModule.waste;
     });
   }

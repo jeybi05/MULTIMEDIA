@@ -10,6 +10,7 @@ class _WasteCategory {
     required this.preparation,
     required this.objective,
     required this.impact,
+    this.artwork = '',
   });
 
   final String name;
@@ -20,11 +21,15 @@ class _WasteCategory {
   final String preparation;
   final String objective;
   final String impact;
+  final String artwork;
+  String get id =>
+      _wasteCategories.entries.firstWhere((entry) => entry.value == name).key;
 
   _WasteCategory copyWith({
     String? description,
     String? examples,
     String? preparation,
+    String? artwork,
   }) {
     return _WasteCategory(
       name: name,
@@ -35,6 +40,7 @@ class _WasteCategory {
       preparation: preparation ?? this.preparation,
       objective: objective,
       impact: impact,
+      artwork: artwork ?? this.artwork,
     );
   }
 }
@@ -85,8 +91,32 @@ class _WasteCategoryCatalog {
 }
 
 extension _WasteCategoriesPage on _AdminDashboardState {
-  Widget _wasteCategoriesModule() {
-    final catalog = _wasteCategoryCatalog;
+  Widget _wasteCategoriesModule() => FutureBuilder<_WasteLibrary?>(
+    future: _wasteLibrary,
+    builder: (context, snapshot) {
+      if (snapshot.connectionState == ConnectionState.waiting) {
+        return const LinearProgressIndicator();
+      }
+      final library = snapshot.data;
+      if (library == null) {
+        return const Text('The waste categories could not be loaded.');
+      }
+      return _wasteCategoryPage(library);
+    },
+  );
+
+  Widget _wasteCategoryPage(_WasteLibrary library) {
+    final categories = [
+      for (final base in _wasteCategoryCatalog.categories)
+        base.copyWith(
+          description: library.categories[base.id]?['description'] as String?,
+          examples: library.categories[base.id]?['examples'] as String?,
+          preparation: library.categories[base.id]?['preparation'] as String?,
+          artwork:
+              library.categories[base.id]?['artwork'] as String? ??
+              'assets/expedition/games/waste/category-${base.id}.jpg',
+        ),
+    ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -106,14 +136,21 @@ extension _WasteCategoriesPage on _AdminDashboardState {
               spacing: spacing,
               runSpacing: spacing,
               children: [
-                for (final category in catalog.categories)
+                for (final category in categories)
                   SizedBox(
                     width: width,
                     child: _WasteCategoryCard(
                       category: category,
-                      activeItems: _activeCategoryItemCount(category),
+                      activeItems: library.items.values
+                          .where(
+                            (item) =>
+                                item.category == category.name && item.active,
+                          )
+                          .length,
                       onViewItems: () => _viewCategoryItems(category),
-                      onEdit: () => _editWasteCategory(category),
+                      onEdit: library.canEdit && !_savingWaste
+                          ? () => _editWasteCategory(library, category)
+                          : null,
                     ),
                   ),
               ],
@@ -121,15 +158,10 @@ extension _WasteCategoriesPage on _AdminDashboardState {
           },
         ),
         const SizedBox(height: 18),
-        _categoryReferenceTable(catalog.categories),
+        _categoryReferenceTable(categories),
       ],
     );
   }
-
-  int _activeCategoryItemCount(_WasteCategory category) => _wasteItemCatalog
-      .items
-      .where((item) => item.category == category.name && item.active)
-      .length;
 
   Widget _categoryReferenceTable(List<_WasteCategory> categories) {
     return Container(
@@ -177,20 +209,24 @@ extension _WasteCategoriesPage on _AdminDashboardState {
 
   void _viewCategoryItems(_WasteCategory category) {
     _update(() {
+      _wasteItemCatalog.resetFilters();
+      _wasteSearch.clear();
       _wasteItemCatalog.categorySelection = category.name;
       _wasteItemCatalog.appliedCategory = category.name;
-      _wasteItemCatalog.searchInput = '';
-      _wasteItemCatalog.appliedSearch = '';
       _selectedModule = _AdminModule.waste;
-      _selectedSection = 'Waste Items';
+      _selectedSection = null;
       _expandedModule = _AdminModule.waste;
     });
   }
 
-  Future<void> _editWasteCategory(_WasteCategory category) async {
+  Future<void> _editWasteCategory(
+    _WasteLibrary library,
+    _WasteCategory category,
+  ) async {
     var description = category.description;
     var examples = category.examples;
     var preparation = category.preparation;
+    var artwork = category.artwork;
     final result = await showDialog<_WasteCategory>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -234,6 +270,13 @@ extension _WasteCategoriesPage on _AdminDashboardState {
                     alignLabelWithHint: true,
                   ),
                 ),
+                TextFormField(
+                  initialValue: artwork,
+                  onChanged: (value) => artwork = value,
+                  decoration: const InputDecoration(
+                    labelText: 'Artwork URL or bundled asset path',
+                  ),
+                ),
               ],
             ),
           ),
@@ -261,6 +304,7 @@ extension _WasteCategoriesPage on _AdminDashboardState {
                   description: description.trim(),
                   examples: examples.trim(),
                   preparation: preparation.trim(),
+                  artwork: artwork.trim(),
                 ),
               );
             },
@@ -270,11 +314,27 @@ extension _WasteCategoriesPage on _AdminDashboardState {
       ),
     );
     if (!mounted || result == null) return;
-    final index = _wasteCategoryCatalog.categories.indexWhere(
-      (candidate) => candidate.name == category.name,
-    );
-    if (index == -1) return;
-    _update(() => _wasteCategoryCatalog.categories[index] = result);
+    if (result.artwork.isNotEmpty && !await _verifyWasteImage(result.artwork)) {
+      if (mounted) _wasteMessage('Provide a supported category image.');
+      return;
+    }
+    if (!mounted) return;
+    final update = {
+      'description': result.description,
+      'examples': result.examples,
+      'preparation': result.preparation,
+      'artwork': result.artwork,
+    };
+    final saved = await _saveWaste({
+      'categories': {category.id: update},
+    }, () => library.categories[category.id] = update);
+    if (mounted) {
+      _wasteMessage(
+        saved
+            ? 'Category guidance saved.'
+            : 'Category guidance could not be saved.',
+      );
+    }
   }
 }
 
@@ -325,7 +385,7 @@ class _WasteCategoryCard extends StatelessWidget {
   final _WasteCategory category;
   final int activeItems;
   final VoidCallback onViewItems;
-  final VoidCallback onEdit;
+  final VoidCallback? onEdit;
 
   @override
   Widget build(BuildContext context) {
@@ -358,7 +418,10 @@ class _WasteCategoryCard extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(13, 11, 10, 10),
             child: Row(
               children: [
-                Icon(Icons.circle, size: 9, color: category.color),
+                if (category.artwork.isNotEmpty)
+                  _WasteThumbnail(path: category.artwork)
+                else
+                  Icon(Icons.circle, size: 9, color: category.color),
                 const SizedBox(width: 7),
                 Expanded(
                   child: Text(
@@ -436,7 +499,7 @@ class _WasteCategoryCard extends StatelessWidget {
                       decoration: TextDecoration.underline,
                     ),
                   ),
-                  child: Text('View $activeItems items →'),
+                  child: const Text('View items'),
                 ),
                 const Spacer(),
                 OutlinedButton.icon(

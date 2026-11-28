@@ -1,865 +1,721 @@
 part of '../../main.dart';
 
-class _WasteItem {
-  const _WasteItem({
-    required this.id,
-    required this.name,
-    required this.description,
-    required this.category,
-    required this.guidance,
-    required this.notes,
-    required this.difficulty,
-    required this.gameMode,
-    required this.level,
-    required this.active,
-    required this.icon,
-    required this.iconColor,
-    required this.iconBackground,
-  });
-
-  final int id;
-  final String name;
-  final String description;
-  final String category;
-  final String guidance;
-  final String notes;
-  final String difficulty;
-  final String gameMode;
-  final String level;
-  final bool active;
-  final IconData icon;
-  final Color iconColor;
-  final Color iconBackground;
-
-  _WasteItem copyWith({
-    String? name,
-    String? description,
-    String? category,
-    String? guidance,
-    String? notes,
-    String? difficulty,
-    String? gameMode,
-    String? level,
-    bool? active,
-  }) {
-    return _WasteItem(
-      id: id,
-      name: name ?? this.name,
-      description: description ?? this.description,
-      category: category ?? this.category,
-      guidance: guidance ?? this.guidance,
-      notes: notes ?? this.notes,
-      difficulty: difficulty ?? this.difficulty,
-      gameMode: gameMode ?? this.gameMode,
-      level: level ?? this.level,
-      active: active ?? this.active,
-      icon: icon,
-      iconColor: iconColor,
-      iconBackground: iconBackground,
-    );
-  }
-}
-
-class _WasteItemCatalog {
-  final List<_WasteItem> items = [
-    const _WasteItem(
-      id: 1,
-      name: 'Fallen dry leaves',
-      description: 'Natural yard and garden biomass rich in organic matter.',
-      category: 'Biodegradable',
-      guidance: 'Gather into compost piles or brown biodegradable sacks for municipal composting.',
-      notes: 'Keep free of plastic bags, stones, and litter.',
-      difficulty: 'Easy',
-      gameMode: 'Waste Catcher',
-      level: 'First Sort',
-      active: true,
-      icon: Icons.eco_rounded,
-      iconColor: Color(0xFFD66E38),
-      iconBackground: Color(0xFFFFEEE4),
-    ),
-    const _WasteItem(
-      id: 2,
-      name: 'Fluorescent light tube',
-      description: 'Gas-discharge lamp containing trace mercury.',
-      category: 'Special Waste',
-      guidance: 'Wrap in protective cardboard or bubble wrap and surrender to a barangay hazardous waste collection.',
-      notes: 'Do not break or shatter.',
-      difficulty: 'Hard',
-      gameMode: 'Eco Quiz',
-      level: 'Hazard Awareness',
-      active: true,
-      icon: Icons.lightbulb_rounded,
-      iconColor: Color(0xFFF0B429),
-      iconBackground: Color(0xFFFFF0F0),
-    ),
-    const _WasteItem(
-      id: 3,
-      name: 'Plastic snack wrapper',
-      description: 'Metallized multi-layer film packaging.',
-      category: 'Residual',
-      guidance:
-          'Wipe out food crumbs and dispose in the residual waste receptacle.',
-      notes: 'Difficult to recycle mechanically due to mixed plastic-aluminum layers.',
-      difficulty: 'Medium',
-      gameMode: 'Waste Catcher',
-      level: '',
-      active: true,
-      icon: Icons.label_rounded,
-      iconColor: Color(0xFF8A6556),
-      iconBackground: Color(0xFFF1F2F4),
-    ),
-    const _WasteItem(
-      id: 4,
-      name: 'Glass beverage jar',
-      description: 'Durable transparent glass container for beverages.',
-      category: 'Recyclable',
-      guidance: 'Rinse thoroughly with water, remove the metal lid, and recycle both separately.',
-      notes: 'Do not mix with broken window glass or mirrors.',
-      difficulty: 'Medium',
-      gameMode: 'Waste Match',
-      level: 'Community Champion',
-      active: true,
-      icon: Icons.local_drink_rounded,
-      iconColor: Color(0xFF4382E8),
-      iconBackground: Color(0xFFEAF1FF),
-    ),
-    const _WasteItem(
-      id: 5,
-      name: 'Soiled paper tissue',
-      description: 'Contaminated paper fiber used for hygiene.',
-      category: 'Residual',
-      guidance:
-          'Roll up securely and place inside the gray residual waste bin.',
-      notes:
-          'Cannot be recycled due to biological fluid and oil contamination.',
-      difficulty: 'Easy',
-      gameMode: 'Waste Catcher',
-      level: '',
-      active: true,
-      icon: Icons.cleaning_services_rounded,
-      iconColor: Color(0xFF8A8F99),
-      iconBackground: Color(0xFFF1F2F4),
-    ),
-    const _WasteItem(
-      id: 6,
-      name: 'Used battery (AA)',
-      description: 'Portable chemical power cell containing heavy metals.',
-      category: 'Special Waste',
-      guidance: 'Wrap terminals with electrical tape and bring to an accredited e-waste collection center.',
-      notes: 'Never crush, puncture, incinerate, or throw in regular garbage.',
-      difficulty: 'Hard',
-      gameMode: 'Eco Quiz',
-      level: 'Hazard Awareness',
-      active: true,
-      icon: Icons.battery_1_bar_rounded,
-      iconColor: Color(0xFF75A84A),
-      iconBackground: Color(0xFFFFF0F0),
-    ),
-    const _WasteItem(
-      id: 7,
-      name: 'Aluminum soda can',
-      description: 'Lightweight metal beverage container.',
-      category: 'Recyclable',
-      guidance: 'Rinse residue with clean water, dry, and place into the blue recycling bin.',
-      notes: 'Can be crushed to conserve storage space.',
-      difficulty: 'Easy',
-      gameMode: 'Waste Match',
-      level: 'Community Champion',
-      active: true,
-      icon: Icons.local_drink_rounded,
-      iconColor: Color(0xFF4382E8),
-      iconBackground: Color(0xFFEAF1FF),
-    ),
-    const _WasteItem(
-      id: 8,
-      name: 'Cardboard box',
-      description: 'Corrugated paper packaging used for shipping.',
-      category: 'Recyclable',
-      guidance: 'Flatten completely, keep dry, and stack neatly into the recyclable container.',
-      notes: 'Remove packaging tape. Oily or wet cardboard belongs in residual waste.',
-      difficulty: 'Easy',
-      gameMode: 'Waste Catcher',
-      level: 'Kitchen Helpers',
-      active: true,
-      icon: Icons.inventory_2_rounded,
-      iconColor: Color(0xFFAF784B),
-      iconBackground: Color(0xFFFFF3E8),
-    ),
-    const _WasteItem(
-      id: 9,
-      name: 'Plastic water bottle',
-      description: 'Clear PET (Polyethylene Terephthalate) bottle.',
-      category: 'Recyclable',
-      guidance: 'Empty any leftover liquid, crush gently, and deposit in the blue recycling bin.',
-      notes: 'Must be clean and dry. Remove plastic wrap label if requested locally.',
-      difficulty: 'Easy',
-      gameMode: 'Waste Catcher',
-      level: 'First Sort',
-      active: true,
-      icon: Icons.water_drop_rounded,
-      iconColor: Color(0xFFE790A0),
-      iconBackground: Color(0xFFEAF1FF),
-    ),
-    const _WasteItem(
-      id: 10,
-      name: 'Banana peel',
-      description: 'Organic fruit residue rich in potassium.',
-      category: 'Biodegradable',
-      guidance: 'Place in the green biodegradable bin or deposit directly into compost.',
-      notes: 'Free of stickers and synthetic packaging.',
-      difficulty: 'Easy',
-      gameMode: 'Waste Catcher',
-      level: 'First Sort',
-      active: true,
-      icon: Icons.eco_rounded,
-      iconColor: Color(0xFF62A755),
-      iconBackground: Color(0xFFEAF7EB),
-    ),
-  ];
-
-  String searchInput = '';
-  String appliedSearch = '';
-  String categorySelection = 'All Categories';
-  String appliedCategory = 'All Categories';
-  String difficultySelection = 'All Difficulties';
-  String appliedDifficulty = 'All Difficulties';
-  String statusSelection = 'All Statuses';
-  String appliedStatus = 'All Statuses';
-  int nextId = 11;
-}
+const _wastePageSize = 10;
 
 extension _WasteItemsPage on _AdminDashboardState {
   Widget _wasteItemsModule() {
-    final catalog = _wasteItemCatalog;
-    final query = catalog.appliedSearch.trim().toLowerCase();
-    final items = catalog.items.where((item) {
-      final matchesSearch =
-          query.isEmpty ||
-          '${item.name} ${item.description} ${item.guidance} ${item.notes}'
-              .toLowerCase()
-              .contains(query);
-      final matchesCategory =
-          catalog.appliedCategory == 'All Categories' ||
-          item.category == catalog.appliedCategory;
-      final matchesDifficulty =
-          catalog.appliedDifficulty == 'All Difficulties' ||
-          item.difficulty == catalog.appliedDifficulty;
-      final matchesStatus =
-          catalog.appliedStatus == 'All Statuses' ||
-          (catalog.appliedStatus == 'Active' && item.active) ||
-          (catalog.appliedStatus == 'Inactive' && !item.active);
-      return matchesSearch &&
-          matchesCategory &&
-          matchesDifficulty &&
-          matchesStatus;
-    }).toList();
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _wasteItemsHeader(),
-        const SizedBox(height: 20),
-        _wasteItemFilters(),
-        const SizedBox(height: 16),
-        _wasteItemTable(items),
-      ],
-    );
-  }
-
-  Widget _wasteItemsHeader() {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final title = Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Row(
-              children: [
-                Icon(Icons.circle, size: 6, color: _accent),
-                SizedBox(width: 6),
-                Text(
-                  'CORE DATABASE · WASTE ITEM REPOSITORY',
-                  style: TextStyle(
-                    color: _accent,
-                    fontSize: 9,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: .6,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 7),
-            const Text(
-              'Give every waste item an accurate next step.',
-              style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
-            ),
-            const SizedBox(height: 4),
-            const Text(
-              'Central repository of items shared across Waste Catcher, Waste Match, the mobile learning guide, and error reports.',
-              style: TextStyle(color: _muted, fontSize: 10),
-            ),
-          ],
+    return FutureBuilder<_WasteLibrary?>(
+      future: _wasteLibrary,
+      builder: (context, result) {
+        if (result.connectionState == ConnectionState.waiting) {
+          return const LinearProgressIndicator(
+            semanticsLabel: 'Loading waste library',
+          );
+        }
+        final library = result.data;
+        if (library == null) {
+          return const Text('The waste library could not be loaded.');
+        }
+        return FutureBuilder<_CampaignStore?>(
+          future: _campaignRequest ??= _loadCampaign(),
+          builder: (context, campaign) =>
+              campaign.connectionState == ConnectionState.waiting
+              ? const LinearProgressIndicator(
+                  semanticsLabel: 'Loading level assignments',
+                )
+              : _wasteRoster(library, campaign.data),
         );
-        final addButton = FilledButton.icon(
-          onPressed: () => _editWasteItem(),
-          icon: const Icon(Icons.add_rounded, size: 15),
-          label: const Text('Add Waste Item'),
-          style: FilledButton.styleFrom(
-            backgroundColor: _accent,
-            foregroundColor: Colors.white,
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            textStyle: const TextStyle(
-              fontSize: 9,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-        );
-        return constraints.maxWidth < 650
-            ? Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [title, const SizedBox(height: 10), addButton],
-              )
-            : Row(
-                children: [
-                  Expanded(child: title),
-                  addButton,
-                ],
-              );
       },
     );
   }
 
-  Widget _wasteItemFilters() {
-    final catalog = _wasteItemCatalog;
-    final search = TextField(
-      key: const ValueKey('waste-item-search'),
-      onChanged: (value) => catalog.searchInput = value,
-      onSubmitted: (_) => _applyWasteItemFilters(),
-      decoration: _featureSearchDecoration(
-        'Search item name, guidance, or material...',
-      ),
-    );
-    final categories = _FeatureFilterDropdown(
-      key: const ValueKey('waste-item-category-filter'),
-      value: catalog.categorySelection,
-      items: const [
-        'All Categories',
-        'Biodegradable',
-        'Recyclable',
-        'Residual',
-        'Special Waste',
-      ],
-      onChanged: (value) => _update(() => catalog.categorySelection = value),
-    );
-    final difficulties = _FeatureFilterDropdown(
-      value: catalog.difficultySelection,
-      items: const ['All Difficulties', 'Easy', 'Medium', 'Hard'],
-      onChanged: (value) => _update(() => catalog.difficultySelection = value),
-    );
-    final statuses = _FeatureFilterDropdown(
-      value: catalog.statusSelection,
-      items: const ['All Statuses', 'Active', 'Inactive'],
-      onChanged: (value) => _update(() => catalog.statusSelection = value),
-    );
-    final filter = _featureFilterButton(_applyWasteItemFilters);
-
-    return _featureFilterPanel(
-      LayoutBuilder(
-        builder: (context, constraints) => constraints.maxWidth < 1100
-            ? Column(
-                children: [
-                  Row(
-                    children: [
-                      Expanded(flex: 3, child: search),
-                      const SizedBox(width: 7),
-                      Expanded(flex: 2, child: categories),
-                    ],
-                  ),
-                  const SizedBox(height: 7),
-                  Row(
-                    children: [
-                      Expanded(child: difficulties),
-                      const SizedBox(width: 7),
-                      Expanded(child: statuses),
-                      const SizedBox(width: 7),
-                      SizedBox(width: 78, child: filter),
-                    ],
-                  ),
-                ],
-              )
-            : Row(
-                children: [
-                  Expanded(flex: 4, child: search),
-                  const SizedBox(width: 6),
-                  Expanded(flex: 3, child: categories),
-                  const SizedBox(width: 6),
-                  Expanded(flex: 2, child: difficulties),
-                  const SizedBox(width: 6),
-                  Expanded(flex: 2, child: statuses),
-                  const SizedBox(width: 6),
-                  SizedBox(width: 78, child: filter),
-                ],
+  Widget _wasteRoster(_WasteLibrary library, _CampaignStore? campaign) {
+    final filters = _wasteItemCatalog;
+    final query = filters.appliedSearch.trim().toLowerCase();
+    final items =
+        library.items.values
+            .where(
+              (item) =>
+                  [
+                    item.name,
+                    item.id,
+                    item.category,
+                    item.material,
+                    item.text('description'),
+                    item.text('guidance'),
+                    item.text('notes'),
+                    _campaignIds(item.values['aliases']).join(' '),
+                  ].join(' ').toLowerCase().contains(query) &&
+                  (filters.appliedCategory == 'All Categories' ||
+                      item.category == filters.appliedCategory) &&
+                  (filters.appliedMaterial == 'All Materials' ||
+                      item.material == filters.appliedMaterial) &&
+                  (filters.appliedDifficulty == 'All Difficulties' ||
+                      item.difficulty == filters.appliedDifficulty) &&
+                  (filters.appliedStatus == 'All Statuses' ||
+                      item.status == filters.appliedStatus),
+            )
+            .toList()
+          ..sort(
+            (a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()),
+          );
+    final pages = (items.length / _wastePageSize).ceil().clamp(1, 1000000);
+    final page = filters.page.clamp(0, pages - 1);
+    final start = page * _wastePageSize;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 16,
+      children: [
+        _wasteHeader(library, campaign),
+        if (_savingWaste)
+          const LinearProgressIndicator(semanticsLabel: 'Saving waste library'),
+        _wasteItemFilters(),
+        _wasteResults(
+          library,
+          campaign,
+          items.skip(start).take(_wastePageSize),
+        ),
+        if (items.isNotEmpty)
+          Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              Text(
+                '${start + 1}–${(start + _wastePageSize).clamp(0, items.length)} of ${items.length}',
               ),
-      ),
-    );
-  }
-
-  Widget _wasteItemTable(List<_WasteItem> items) {
-    return _featureTable(
-      width: 1260,
-      header: const _WasteItemTableHeader(),
-      rows: [
-        for (final item in items)
-          _WasteItemTableRow(
-            item: item,
-            onEdit: () => _editWasteItem(item),
-            onDelete: () => _deleteWasteItem(item),
+              IconButton(
+                tooltip: 'Previous specimens',
+                onPressed: page == 0
+                    ? null
+                    : () => _update(() => filters.page = page - 1),
+                icon: const Icon(Icons.chevron_left),
+              ),
+              IconButton(
+                tooltip: 'Next specimens',
+                onPressed: page + 1 >= pages
+                    ? null
+                    : () => _update(() => filters.page = page + 1),
+                icon: const Icon(Icons.chevron_right),
+              ),
+            ],
           ),
       ],
-      isEmpty: items.isEmpty,
     );
   }
 
-  void _applyWasteItemFilters() {
-    final catalog = _wasteItemCatalog;
-    _update(() {
-      catalog.appliedSearch = catalog.searchInput;
-      catalog.appliedCategory = catalog.categorySelection;
-      catalog.appliedDifficulty = catalog.difficultySelection;
-      catalog.appliedStatus = catalog.statusSelection;
-    });
-  }
-
-  Future<void> _editWasteItem([_WasteItem? existing]) async {
-    final catalog = _wasteItemCatalog;
-    var name = existing?.name ?? '';
-    var description = existing?.description ?? '';
-    var guidance = existing?.guidance ?? '';
-    var notes = existing?.notes ?? '';
-    var category = existing?.category ?? 'Recyclable';
-    var difficulty = existing?.difficulty ?? 'Easy';
-    var gameMode = existing?.gameMode ?? 'Waste Catcher';
-    var level = existing?.level ?? '';
-    var active = existing?.active ?? true;
-    var validationMessage = '';
-    final result = await showDialog<_WasteItem>(
-      context: context,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (context, setDialogState) => AlertDialog(
-          title: Text(existing == null ? 'Add Waste Item' : 'Edit Waste Item'),
-          content: SizedBox(
-            width: 500,
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  TextFormField(
-                    key: const ValueKey('waste-item-name'),
-                    initialValue: name,
-                    onChanged: (value) => name = value,
-                    decoration: const InputDecoration(labelText: 'Item name'),
+  Widget _wasteHeader(_WasteLibrary library, _CampaignStore? campaign) {
+    final published = library.items.values.where((item) => item.active).length;
+    return _PlayerSurface(
+      child: Container(
+        padding: const EdgeInsets.all(22),
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(colors: [Colors.white, Color(0xFFE9F5EC)]),
+        ),
+        child: Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 20,
+          runSpacing: 16,
+          children: [
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 7,
+              children: [
+                const Text(
+                  'Centralized waste library',
+                  style: TextStyle(
+                    color: _adminRail,
+                    fontWeight: FontWeight.w800,
+                    fontSize: 28,
                   ),
-                  TextFormField(
-                    initialValue: description,
-                    onChanged: (value) => description = value,
-                    decoration: const InputDecoration(
-                      labelText: 'Material description',
-                    ),
+                ),
+                Text(
+                  '${library.items.length} specimens · $published published',
+                  style: const TextStyle(
+                    color: _adminRailSelected,
+                    fontWeight: FontWeight.w600,
                   ),
-                  DropdownButtonFormField<String>(
-                    initialValue: category,
-                    decoration: const InputDecoration(labelText: 'Category'),
-                    items: const [
-                      DropdownMenuItem(
-                        value: 'Biodegradable',
-                        child: Text('Biodegradable'),
-                      ),
-                      DropdownMenuItem(
-                        value: 'Recyclable',
-                        child: Text('Recyclable'),
-                      ),
-                      DropdownMenuItem(
-                        value: 'Residual',
-                        child: Text('Residual'),
-                      ),
-                      DropdownMenuItem(
-                        value: 'Special Waste',
-                        child: Text('Special Waste'),
-                      ),
-                    ],
-                    onChanged: (value) {
-                      if (value != null) {
-                        setDialogState(() => category = value);
-                      }
-                    },
+                ),
+                if (_wasteEndpoint == null)
+                  const Text('Demo changes stay in this console session.')
+                else if (!library.connected)
+                  const Text(
+                    'The library service is unavailable. Showing the bundled reference.',
                   ),
-                  TextFormField(
-                    initialValue: guidance,
-                    onChanged: (value) => guidance = value,
-                    minLines: 2,
-                    maxLines: 3,
-                    decoration: const InputDecoration(
-                      labelText: 'Proper disposal guidance',
-                      alignLabelWithHint: true,
-                    ),
-                  ),
-                  TextFormField(
-                    initialValue: notes,
-                    onChanged: (value) => notes = value,
-                    decoration: const InputDecoration(
-                      labelText: 'Condition / contamination notes',
-                    ),
-                  ),
-                  DropdownButtonFormField<String>(
-                    initialValue: difficulty,
-                    decoration: const InputDecoration(labelText: 'Difficulty'),
-                    items: const [
-                      DropdownMenuItem(value: 'Easy', child: Text('Easy')),
-                      DropdownMenuItem(value: 'Medium', child: Text('Medium')),
-                      DropdownMenuItem(value: 'Hard', child: Text('Hard')),
-                    ],
-                    onChanged: (value) {
-                      if (value != null) {
-                        setDialogState(() => difficulty = value);
-                      }
-                    },
-                  ),
-                  DropdownButtonFormField<String>(
-                    initialValue: gameMode,
-                    decoration: const InputDecoration(
-                      labelText: 'Assigned game mode',
-                    ),
-                    items: const [
-                      DropdownMenuItem(
-                        value: 'Waste Catcher',
-                        child: Text('Waste Catcher'),
-                      ),
-                      DropdownMenuItem(
-                        value: 'Waste Match',
-                        child: Text('Waste Match'),
-                      ),
-                      DropdownMenuItem(
-                        value: 'Eco Quiz',
-                        child: Text('Eco Quiz'),
-                      ),
-                    ],
-                    onChanged: (value) {
-                      if (value != null) {
-                        setDialogState(() => gameMode = value);
-                      }
-                    },
-                  ),
-                  TextFormField(
-                    initialValue: level,
-                    onChanged: (value) => level = value,
-                    decoration: const InputDecoration(
-                      labelText: 'Assigned level (optional)',
-                    ),
-                  ),
-                  SwitchListTile(
-                    contentPadding: EdgeInsets.zero,
-                    value: active,
-                    title: const Text(
-                      'Active in the game catalog',
-                      style: TextStyle(fontSize: 12),
-                    ),
-                    onChanged: (value) => setDialogState(() => active = value),
-                  ),
-                  if (validationMessage.isNotEmpty)
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: Text(
-                        validationMessage,
-                        style: const TextStyle(
-                          color: Color(0xFFB3261E),
-                          fontSize: 12,
-                        ),
-                      ),
-                    ),
-                ],
-              ),
+              ],
             ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              onPressed: () {
-                if (name.trim().isEmpty ||
-                    description.trim().isEmpty ||
-                    guidance.trim().isEmpty) {
-                  setDialogState(
-                    () => validationMessage = 'Enter an item name, description, and disposal guidance.',
-                  );
-                  return;
-                }
-                Navigator.pop(
-                  dialogContext,
-                  _WasteItem(
-                    id: existing?.id ?? catalog.nextId,
-                    name: name.trim(),
-                    description: description.trim(),
-                    category: category,
-                    guidance: guidance.trim(),
-                    notes: notes.trim(),
-                    difficulty: difficulty,
-                    gameMode: gameMode,
-                    level: level.trim(),
-                    active: active,
-                    icon: existing?.icon ?? Icons.recycling_rounded,
-                    iconColor: existing?.iconColor ?? _accent,
-                    iconBackground:
-                        existing?.iconBackground ?? const Color(0xFFE7F4E9),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                if (_wasteEndpoint != null)
+                  OutlinedButton.icon(
+                    onPressed: _savingWaste
+                        ? null
+                        : () => _update(_reloadWaste),
+                    icon: const Icon(Icons.refresh_rounded),
+                    label: const Text('Refresh library'),
                   ),
-                );
-              },
-              child: Text(existing == null ? 'Add Item' : 'Save Changes'),
+                FilledButton.icon(
+                  onPressed: library.canEdit && !_savingWaste
+                      ? () => _editWasteItem(library, campaign)
+                      : null,
+                  icon: const Icon(Icons.add_rounded),
+                  label: const Text('Add Waste Item'),
+                ),
+              ],
             ),
           ],
         ),
       ),
     );
-    if (!mounted || result == null) return;
-    if (existing == null) {
-      _update(() {
-        catalog.items.add(result);
-        catalog.nextId++;
-      });
-    } else {
-      final index = catalog.items.indexWhere((item) => item.id == existing.id);
-      if (index == -1) return;
-      _update(() => catalog.items[index] = result);
-    }
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('${result.name} saved to the item catalog.')),
+  }
+
+  Widget _wasteResults(
+    _WasteLibrary library,
+    _CampaignStore? campaign,
+    Iterable<_WasteItem> items,
+  ) {
+    return _PlayerSurface(
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final compact = constraints.maxWidth < 800;
+          if (items.isEmpty) {
+            return const Padding(
+              padding: EdgeInsets.all(28),
+              child: Column(
+                spacing: 8,
+                children: [
+                  Icon(
+                    Icons.search_off_rounded,
+                    color: _adminRailSelected,
+                    size: 30,
+                  ),
+                  Text(
+                    'No specimens match these filters.',
+                    style: TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                ],
+              ),
+            );
+          }
+          return Column(
+            children: [
+              if (!compact)
+                const _WasteDesktopRow(
+                  header: true,
+                  children: [
+                    Text('Specimen'),
+                    Text('Classification'),
+                    Text('Game bins'),
+                    Text('Level usage'),
+                    Text('Status'),
+                    Text('Actions'),
+                  ],
+                ),
+              for (final (index, item) in items.indexed) ...[
+                if (index > 0) const Divider(height: 1, color: _border),
+                _wasteResultRow(library, campaign, item, compact: compact),
+              ],
+            ],
+          );
+        },
+      ),
     );
   }
 
-  Future<void> _deleteWasteItem(_WasteItem item) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Delete waste item?'),
-        content: Text('Remove "${item.name}" from the item catalog?'),
+  Widget _wasteResultRow(
+    _WasteLibrary library,
+    _CampaignStore? campaign,
+    _WasteItem item, {
+    required bool compact,
+  }) {
+    final canEdit = library.canEdit && !_savingWaste;
+    final usage = _wasteUsage(campaign, item.id)?.length;
+    final identity = InkWell(
+      borderRadius: BorderRadius.circular(8),
+      onTap: () => _showWasteItem(item, campaign),
+      child: Row(
+        spacing: 10,
+        children: [
+          _WasteThumbnail(path: item.text('image'), size: 46),
+          Expanded(
+            child: _WasteCell(title: item.name, detail: item.id),
+          ),
+        ],
+      ),
+    );
+    final classification = _WasteCell(
+      title: item.category,
+      detail: item.material,
+    );
+    final bins = _WasteCell(
+      title: 'Catcher · ${item.catcher ? item.category : 'Ineligible'}',
+      detail: 'Maze · ${item.maze ? item.material : 'Ineligible'}',
+    );
+    final usageCell = _WasteCell(
+      title: usage == null
+          ? 'Unavailable'
+          : '$usage ${usage == 1 ? 'level' : 'levels'}',
+      detail: item.difficulty,
+    );
+    final status = _WasteStatusBadge(status: item.status);
+    final actions = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (canEdit)
+          IconButton(
+            tooltip: 'Edit ${item.name}',
+            icon: const Icon(Icons.edit_outlined, size: 19),
+            onPressed: () => _editWasteItem(library, campaign, item: item),
+          ),
+        PopupMenuButton<String>(
+          tooltip: 'Actions for ${item.name}',
+          onSelected: (action) => _wasteAction(action, item, library, campaign),
+          itemBuilder: (_) => [
+            const PopupMenuItem(value: 'Preview', child: Text('Preview')),
+            const PopupMenuItem(
+              value: 'Inspect usage',
+              child: Text('Inspect usage'),
+            ),
+            if (canEdit) ...[
+              const PopupMenuItem(value: 'Edit', child: Text('Edit')),
+              if (!item.active)
+                const PopupMenuItem(value: 'Publish', child: Text('Publish')),
+              if (item.active)
+                const PopupMenuItem(
+                  value: 'Unpublish',
+                  child: Text('Unpublish'),
+                ),
+              if (item.status != 'Archived')
+                const PopupMenuItem(value: 'Archive', child: Text('Archive')),
+            ],
+          ],
+        ),
+      ],
+    );
+    if (!compact) {
+      return _WasteDesktopRow(
+        children: [identity, classification, bins, usageCell, status, actions],
+      );
+    }
+    return Padding(
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 12,
+        children: [
+          Row(
+            children: [
+              Expanded(child: identity),
+              actions,
+            ],
+          ),
+          Wrap(
+            spacing: 16,
+            runSpacing: 10,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [classification, bins, usageCell, status],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _wasteItemFilters() {
+    final filters = _wasteItemCatalog;
+    void apply() => _update(() {
+      filters.appliedSearch = _wasteSearch.text;
+      filters.appliedCategory = filters.categorySelection;
+      filters.appliedMaterial = filters.materialSelection;
+      filters.appliedDifficulty = filters.difficultySelection;
+      filters.appliedStatus = filters.statusSelection;
+      filters.page = 0;
+    });
+    return _featureFilterPanel(
+      Wrap(
+        spacing: 12,
+        runSpacing: 10,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          SizedBox(
+            width: 280,
+            child: TextFormField(
+              key: const ValueKey('waste-item-search'),
+              controller: _wasteSearch,
+              onFieldSubmitted: (_) => apply(),
+              decoration: _featureSearchDecoration(
+                'Name, item ID, or alternative name',
+              ),
+            ),
+          ),
+          SizedBox(
+            width: 164,
+            child: _FeatureFilterDropdown(
+              key: const ValueKey('waste-item-category-filter'),
+              value: filters.categorySelection,
+              items: ['All Categories', ..._wasteCategories.values],
+              onChanged: (value) =>
+                  _update(() => filters.categorySelection = value),
+            ),
+          ),
+          SizedBox(
+            width: 144,
+            child: _FeatureFilterDropdown(
+              value: filters.materialSelection,
+              items: ['All Materials', ..._wasteMaterials.values],
+              onChanged: (value) =>
+                  _update(() => filters.materialSelection = value),
+            ),
+          ),
+          SizedBox(
+            width: 150,
+            child: _FeatureFilterDropdown(
+              value: filters.difficultySelection,
+              items: ['All Difficulties', ..._wasteDifficulties.values],
+              onChanged: (value) =>
+                  _update(() => filters.difficultySelection = value),
+            ),
+          ),
+          SizedBox(
+            width: 140,
+            child: _FeatureFilterDropdown(
+              value: filters.statusSelection,
+              items: ['All Statuses', ..._wasteStatuses],
+              onChanged: (value) =>
+                  _update(() => filters.statusSelection = value),
+            ),
+          ),
+          SizedBox(width: 92, child: _featureFilterButton(apply)),
+          TextButton(
+            onPressed: () => _update(() {
+              filters.resetFilters();
+              _wasteSearch.clear();
+            }),
+            child: const Text('Clear filters'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  List<_CampaignLevelRecord>? _wasteUsage(
+    _CampaignStore? campaign,
+    String id,
+  ) => campaign?.levels
+      .where(
+        (level) =>
+            level.game != _ManagedGame.quiz &&
+            _campaignIds(_wasteLevelRules(level)['itemIds']).contains(id),
+      )
+      .toList();
+
+  _GameJson _wasteLevelRules(_CampaignLevelRecord level) => {
+    ..._gameObject(level.current['settings']),
+    if (_gameService == null) ...?_gameLevelEdits[(level.game, level.id)],
+  };
+
+  Future<void> _wasteAction(
+    String action,
+    _WasteItem item,
+    _WasteLibrary library,
+    _CampaignStore? campaign,
+  ) async {
+    switch (action) {
+      case 'Preview':
+      case 'Inspect usage':
+        await _showWasteItem(
+          item,
+          campaign,
+          usageOnly: action == 'Inspect usage',
+        );
+      case 'Edit':
+        await _editWasteItem(library, campaign, item: item);
+      case 'Publish':
+        await _editWasteItem(library, campaign, item: item, publish: true);
+      case 'Unpublish':
+      case 'Archive':
+        final confirm = await showDialog<bool>(
+          context: context,
+          builder: (context) => AlertDialog(
+            title: Text('$action ${item.name}?'),
+            content: const Text(
+              'The item keeps its stable ID and becomes unavailable for new game assignments.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('Cancel'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(context, true),
+                child: Text(action),
+              ),
+            ],
+          ),
+        );
+        if (mounted && confirm == true) {
+          final error = await _commitWasteItem(
+            library,
+            campaign,
+            _WasteItem({
+              ...item.values,
+              'status': action == 'Archive' ? 'Archived' : 'Draft',
+            }),
+            existing: item,
+            selected: _wasteUsage(
+              campaign,
+              item.id,
+            )?.map((level) => level.id).toSet(),
+          );
+          if (mounted && error != null) _wasteMessage(error);
+        }
+    }
+  }
+
+  Future<void> _showWasteItem(
+    _WasteItem item,
+    _CampaignStore? campaign, {
+    bool usageOnly = false,
+  }) => showDialog<void>(
+    context: context,
+    builder: (context) {
+      final usage = _wasteUsage(campaign, item.id);
+      return AlertDialog(
+        title: Text(usageOnly ? 'Level usage · ${item.name}' : item.name),
+        content: SizedBox(
+          width: 510,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 12,
+              children: [
+                if (!usageOnly) ...[
+                  _WasteThumbnail(path: item.text('image'), size: 110),
+                  Text(
+                    '${item.id} · ${item.category} · ${item.material} · ${item.status}',
+                  ),
+                  if (_campaignIds(item.values['aliases']).isNotEmpty)
+                    Text(
+                      'Alternative names · ${_campaignIds(item.values['aliases']).join(', ')}',
+                    ),
+                  Text(item.text('description')),
+                  if (item.text('notes').isNotEmpty) Text(item.text('notes')),
+                  if (item.text('guidance').isNotEmpty)
+                    Text(item.text('guidance')),
+                  if (item.text('reference').isNotEmpty)
+                    SelectableText(item.text('reference')),
+                  Text(
+                    'Waste Catcher · ${item.catcher ? item.category : 'Ineligible'}',
+                  ),
+                  Text(
+                    'Maze destination · ${item.maze ? item.material : 'Ineligible'}',
+                  ),
+                  Text(
+                    'Eco Archive · ${item.values['guide'] == true ? 'Visible when published' : 'Hidden'}',
+                  ),
+                ],
+                Text(
+                  usage == null
+                      ? 'Level usage unavailable.'
+                      : usage.isEmpty
+                      ? 'This item is not assigned to campaign levels.'
+                      : '${usage.length} campaign level assignments',
+                ),
+                for (final level in usage ?? <_CampaignLevelRecord>[])
+                  Text(
+                    '${level.game.nameOnMenu} · ${level.current['title']} · ${level.status}',
+                  ),
+              ],
+            ),
+          ),
+        ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            style: FilledButton.styleFrom(
-              backgroundColor: const Color(0xFFB3261E),
-            ),
-            child: const Text('Delete'),
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Close'),
           ),
         ],
-      ),
-    );
-    if (!mounted || confirmed != true) return;
-    _update(
-      () => _wasteItemCatalog.items.removeWhere(
-        (candidate) => candidate.id == item.id,
-      ),
-    );
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text('${item.name} deleted.')));
-  }
-}
+      );
+    },
+  );
 
-class _WasteItemTableHeader extends StatelessWidget {
-  const _WasteItemTableHeader();
-
-  @override
-  Widget build(BuildContext context) {
-    const style = TextStyle(
-      color: _muted,
-      fontSize: 12,
-      fontWeight: FontWeight.w700,
-      letterSpacing: .35,
-    );
-    return Container(
-      height: 44,
-      padding: const EdgeInsets.symmetric(horizontal: 12),
-      color: const Color(0xFFF7F9F7),
-      child: const Row(
+  Widget _wasteArchive() => FutureBuilder<_WasteLibrary?>(
+    future: _wasteLibrary,
+    builder: (context, snapshot) {
+      final items =
+          snapshot.data?.items.values.where(
+            (item) => item.active && item.values['guide'] == true,
+          ) ??
+          const <_WasteItem>[];
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 16,
         children: [
-          SizedBox(width: 195, child: Text('ITEM', style: style)),
-          SizedBox(width: 120, child: Text('WASTE CATEGORY', style: style)),
-          SizedBox(
-            width: 210,
-            child: Text('PROPER DISPOSAL GUIDANCE', style: style),
+          Text(
+            'Eco Archive specimens',
+            style: Theme.of(context).textTheme.headlineSmall,
           ),
-          SizedBox(
-            width: 185,
-            child: Text('CONDITION / CONTAMINATION NOTES', style: style),
-          ),
-          SizedBox(width: 75, child: Text('DIFFICULTY', style: style)),
-          SizedBox(
-            width: 115,
-            child: Text('ASSIGNED MODE / LEVEL', style: style),
-          ),
-          SizedBox(width: 90, child: Text('STATUS', style: style)),
-          SizedBox(width: 75, child: Text('ACTIONS', style: style)),
+          if (snapshot.connectionState == ConnectionState.waiting)
+            const LinearProgressIndicator()
+          else if (items.isEmpty)
+            const Text('No published specimens are visible in the guide.')
+          else
+            _PlayerSurface(
+              child: Column(
+                children: [
+                  for (final item in items)
+                    ListTile(
+                      leading: _WasteThumbnail(path: item.text('image')),
+                      title: Text(item.name),
+                      subtitle: Text(item.category),
+                      onTap: () => _showWasteItem(item, null),
+                    ),
+                ],
+              ),
+            ),
         ],
-      ),
-    );
-  }
+      );
+    },
+  );
 }
 
-class _WasteItemTableRow extends StatelessWidget {
-  const _WasteItemTableRow({
-    required this.item,
-    required this.onEdit,
-    required this.onDelete,
-  });
-
-  final _WasteItem item;
-  final VoidCallback onEdit;
-  final VoidCallback onDelete;
+class _WasteDesktopRow extends StatelessWidget {
+  const _WasteDesktopRow({required this.children, this.header = false});
+  final List<Widget> children;
+  final bool header;
+  static const flex = [30, 19, 24, 13, 14];
 
   @override
-  Widget build(BuildContext context) {
-    final categoryColor = switch (item.category) {
-      'Biodegradable' => const Color(0xFF21894F),
-      'Recyclable' => const Color(0xFF4382E8),
-      'Special Waste' => const Color(0xFFE45D62),
-      _ => const Color(0xFF7B8794),
-    };
-    return Container(
-      height: 78,
-      padding: const EdgeInsets.symmetric(horizontal: 12),
-      decoration: const BoxDecoration(
-        border: Border(bottom: BorderSide(color: _border)),
+  Widget build(BuildContext context) => Container(
+    color: header ? const Color(0xFFEAF4ED) : null,
+    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+    child: DefaultTextStyle.merge(
+      style: const TextStyle(
+        color: _adminRailSelected,
+        fontWeight: FontWeight.w700,
       ),
       child: Row(
+        spacing: 10,
         children: [
-          SizedBox(
-            width: 195,
-            child: Row(
-              children: [
-                Container(
-                  width: 29,
-                  height: 29,
-                  decoration: BoxDecoration(
-                    color: item.iconBackground,
-                    borderRadius: BorderRadius.circular(7),
-                    border: Border.all(color: _border),
-                  ),
-                  child: Icon(item.icon, size: 15, color: item.iconColor),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        item.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      Text(
-                        item.description,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(color: _muted, fontSize: 12),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
+          for (final (index, weight) in flex.indexed)
+            Expanded(
+              flex: weight,
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: children[index],
+              ),
             ),
-          ),
           SizedBox(
-            width: 120,
+            width: 96,
             child: Align(
-              alignment: Alignment.centerLeft,
-              child: _FeatureStatusPill(
-                label: item.category,
-                color: categoryColor,
-              ),
-            ),
-          ),
-          SizedBox(
-            width: 210,
-            child: Text(
-              item.guidance,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 13, height: 1.25),
-            ),
-          ),
-          SizedBox(
-            width: 185,
-            child: Text(
-              item.notes.isEmpty ? '—' : item.notes,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                color: _muted,
-                fontSize: 12,
-                fontStyle: FontStyle.italic,
-              ),
-            ),
-          ),
-          SizedBox(
-            width: 75,
-            child: Text(item.difficulty, style: const TextStyle(fontSize: 13)),
-          ),
-          SizedBox(
-            width: 115,
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  item.gameMode,
-                  style: const TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                if (item.level.isNotEmpty)
-                  Text(
-                    item.level,
-                    style: const TextStyle(color: _muted, fontSize: 12),
-                  ),
-              ],
-            ),
-          ),
-          SizedBox(
-            width: 90,
-            child: _FeatureStatusPill(
-              label: item.active ? 'Active' : 'Inactive',
-              color: item.active ? _accent : _muted,
-            ),
-          ),
-          SizedBox(
-            width: 75,
-            child: Row(
-              children: [
-                _FeatureActionButton(
-                  tooltip: 'Edit ${item.name}',
-                  icon: Icons.edit_outlined,
-                  onPressed: onEdit,
-                ),
-                _FeatureActionButton(
-                  tooltip: 'Delete ${item.name}',
-                  icon: Icons.delete_outline_rounded,
-                  color: const Color(0xFFE34D59),
-                  onPressed: onDelete,
-                ),
-              ],
+              alignment: header ? Alignment.center : Alignment.centerRight,
+              child: children.last,
             ),
           ),
         ],
       ),
+    ),
+  );
+}
+
+class _WasteCell extends StatelessWidget {
+  const _WasteCell({required this.title, required this.detail});
+  final String title;
+  final String detail;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.start,
+    spacing: 3,
+    children: [
+      Text(
+        title,
+        style: const TextStyle(color: _adminRail, fontWeight: FontWeight.w700),
+      ),
+      Text(
+        detail,
+        style: const TextStyle(
+          color: Color(0xFF4E655A),
+          fontSize: 12,
+          fontWeight: FontWeight.w500,
+        ),
+      ),
+    ],
+  );
+}
+
+class _WasteStatusBadge extends StatelessWidget {
+  const _WasteStatusBadge({required this.status});
+  final String status;
+
+  @override
+  Widget build(BuildContext context) {
+    final (color, background) = switch (status) {
+      'Published' => (const Color(0xFF17613C), const Color(0xFFE3F2E7)),
+      'Draft' => (const Color(0xFF77591B), const Color(0xFFFAEFD3)),
+      _ => (const Color(0xFF496059), const Color(0xFFEBF0ED)),
+    };
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Text(
+        status,
+        style: TextStyle(
+          color: color,
+          fontSize: 12,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+    );
+  }
+}
+
+class _WasteThumbnail extends StatelessWidget {
+  const _WasteThumbnail({required this.path, this.size = 42});
+  final String path;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final fallback = Icon(
+      Icons.recycling_rounded,
+      color: _muted,
+      size: size * .55,
+    );
+    Widget onError(BuildContext context, Object error, StackTrace? trace) =>
+        fallback;
+    final Widget image;
+    if (_isWasteUpload(path)) {
+      try {
+        image = Image.memory(
+          base64Decode(path.substring(path.indexOf(',') + 1)),
+          fit: BoxFit.contain,
+          errorBuilder: onError,
+        );
+      } on FormatException {
+        return fallback;
+      }
+    } else if (path.startsWith('assets/expedition/games/')) {
+      image = Image.asset(path, fit: BoxFit.contain, errorBuilder: onError);
+    } else if (_campaignArtworkSyntax(path)) {
+      image = Image.network(path, fit: BoxFit.contain, errorBuilder: onError);
+    } else {
+      image = fallback;
+    }
+    return Container(
+      width: size,
+      height: size,
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        color: const Color(0xFFEAF4ED),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: image,
     );
   }
 }

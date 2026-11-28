@@ -1,0 +1,2196 @@
+{
+  "wasteItemsWithArtwork": [
+    "banana",
+    "bottle",
+    "tissue",
+    "battery",
+    "apple",
+    "orange",
+    "vegetables",
+    "leaf",
+    "grass",
+    "eggshell",
+    "rind",
+    "tea",
+    "branch",
+    "aluminum",
+    "cardboard",
+    "newspaper",
+    "office-paper",
+    "glass-bottle",
+    "jar",
+    "steel",
+    "rigid-tub",
+    "paper-bag",
+    "diaper",
+    "wrapper",
+    "dirty-pouch",
+    "pad",
+    "sachet",
+    "mask",
+    "foil-pouch",
+    "cup",
+    "foam",
+    "phone",
+    "tube",
+    "cable",
+    "power-bank",
+    "circuit",
+    "charger",
+    "bulb",
+    "remote",
+    "chemical"
+  ],
+  "quizQuestionsWithArtwork": [
+    {
+      "kind": "visual",
+      "topic": "organics",
+      "tag": "biodegradable",
+      "difficulty": 1
+    },
+    {
+      "kind": "visual",
+      "topic": "materials",
+      "tag": "recyclable",
+      "difficulty": 1
+    },
+    {
+      "kind": "visual",
+      "topic": "sorting",
+      "tag": "residual",
+      "difficulty": 1
+    },
+    {
+      "kind": "visual",
+      "topic": "special",
+      "tag": "special",
+      "difficulty": 1
+    },
+    {
+      "kind": "visual",
+      "topic": "organics",
+      "tag": "biodegradable",
+      "difficulty": 1
+    },
+    {
+      "kind": "visual",
+      "topic": "organics",
+      "tag": "biodegradable",
+      "difficulty": 1
+    },
+    {
+      "kind": "visual",
+      "topic": "organics",
+      "tag": "biodegradable",
+      "difficulty": 1
+    },
+    {
+      "kind": "visual",
+      "topic": "organics",
+      "tag": "biodegradable",
+      "difficulty": 1
+    },
+    {
+      "kind": "visual",
+      "topic": "organics",
+      "tag": "biodegradable",
+      "difficulty": 2
+    },
+    {
+      "kind": "visual",
+      "topic": "organics",
+      "tag": "biodegradable",
+      "difficulty": 2
+    },
+    {
+      "kind": "visual",
+      "topic": "organics",
+      "tag": "biodegradable",
+      "difficulty": 2
+    },
+    {
+      "kind": "visual",
+      "topic": "organics",
+      "tag": "biodegradable",
+      "difficulty": 3
+    },
+    {
+      "kind": "visual",
+      "topic": "organics",
+      "tag": "biodegradable",
+      "difficulty": 3
+    },
+    {
+      "kind": "visual",
+      "topic": "materials",
+      "tag": "recyclable",
+      "difficulty": 1
+    },
+    {
+      "kind": "visual",
+      "topic": "materials",
+      "tag": "recyclable",
+      "difficulty": 1
+    },
+    {
+      "kind": "visual",
+      "topic": "materials",
+      "tag": "recyclable",
+      "difficulty": 1
+    },
+    {
+      "kind": "visual",
+      "topic": "materials",
+      "tag": "recyclable",
+      "difficulty": 1
+    },
+    {
+      "kind": "visual",
+      "topic": "materials",
+      "tag": "recyclable",
+      "difficulty": 2
+    },
+    {
+      "kind": "visual",
+      "topic": "materials",
+      "tag": "recyclable",
+      "difficulty": 2
+    },
+    {
+      "kind": "visual",
+      "topic": "materials",
+      "tag": "recyclable",
+      "difficulty": 2
+    },
+    {
+      "kind": "visual",
+      "topic": "materials",
+      "tag": "recyclable",
+      "difficulty": 3
+    },
+    {
+      "kind": "visual",
+      "topic": "materials",
+      "tag": "recyclable",
+      "difficulty": 3
+    },
+    {
+      "kind": "visual",
+      "topic": "sorting",
+      "tag": "residual",
+      "difficulty": 1
+    },
+    {
+      "kind": "visual",
+      "topic": "sorting",
+      "tag": "residual",
+      "difficulty": 1
+    },
+    {
+      "kind": "visual",
+      "topic": "sorting",
+      "tag": "residual",
+      "difficulty": 1
+    },
+    {
+      "kind": "visual",
+      "topic": "sorting",
+      "tag": "residual",
+      "difficulty": 1
+    },
+    {
+      "kind": "visual",
+      "topic": "sorting",
+      "tag": "residual",
+      "difficulty": 2
+    },
+    {
+      "kind": "visual",
+      "topic": "sorting",
+      "tag": "residual",
+      "difficulty": 2
+    },
+    {
+      "kind": "visual",
+      "topic": "sorting",
+      "tag": "residual",
+      "difficulty": 2
+    },
+    {
+      "kind": "visual",
+      "topic": "sorting",
+      "tag": "residual",
+      "difficulty": 3
+    },
+    {
+      "kind": "visual",
+      "topic": "sorting",
+      "tag": "residual",
+      "difficulty": 3
+    },
+    {
+      "kind": "visual",
+      "topic": "special",
+      "tag": "special",
+      "difficulty": 1
+    },
+    {
+      "kind": "visual",
+      "topic": "special",
+      "tag": "special",
+      "difficulty": 1
+    },
+    {
+      "kind": "visual",
+      "topic": "special",
+      "tag": "special",
+      "difficulty": 1
+    },
+    {
+      "kind": "visual",
+      "topic": "special",
+      "tag": "special",
+      "difficulty": 1
+    },
+    {
+      "kind": "visual",
+      "topic": "special",
+      "tag": "special",
+      "difficulty": 2
+    },
+    {
+      "kind": "visual",
+      "topic": "special",
+      "tag": "special",
+      "difficulty": 2
+    },
+    {
+      "kind": "visual",
+      "topic": "special",
+      "tag": "special",
+      "difficulty": 2
+    },
+    {
+      "kind": "visual",
+      "topic": "special",
+      "tag": "special",
+      "difficulty": 3
+    },
+    {
+      "kind": "visual",
+      "topic": "special",
+      "tag": "special",
+      "difficulty": 3
+    },
+    {
+      "kind": "material",
+      "topic": "organics",
+      "tag": "organic",
+      "difficulty": 1
+    },
+    {
+      "kind": "material",
+      "topic": "materials",
+      "tag": "plastic",
+      "difficulty": 1
+    },
+    {
+      "kind": "material",
+      "topic": "organics",
+      "tag": "organic",
+      "difficulty": 1
+    },
+    {
+      "kind": "material",
+      "topic": "organics",
+      "tag": "organic",
+      "difficulty": 1
+    },
+    {
+      "kind": "material",
+      "topic": "organics",
+      "tag": "organic",
+      "difficulty": 1
+    },
+    {
+      "kind": "material",
+      "topic": "organics",
+      "tag": "organic",
+      "difficulty": 1
+    },
+    {
+      "kind": "material",
+      "topic": "organics",
+      "tag": "organic",
+      "difficulty": 2
+    },
+    {
+      "kind": "material",
+      "topic": "organics",
+      "tag": "organic",
+      "difficulty": 2
+    },
+    {
+      "kind": "material",
+      "topic": "organics",
+      "tag": "organic",
+      "difficulty": 2
+    },
+    {
+      "kind": "material",
+      "topic": "organics",
+      "tag": "organic",
+      "difficulty": 3
+    },
+    {
+      "kind": "material",
+      "topic": "organics",
+      "tag": "organic",
+      "difficulty": 3
+    },
+    {
+      "kind": "material",
+      "topic": "materials",
+      "tag": "metal",
+      "difficulty": 1
+    },
+    {
+      "kind": "material",
+      "topic": "materials",
+      "tag": "paper",
+      "difficulty": 1
+    },
+    {
+      "kind": "material",
+      "topic": "materials",
+      "tag": "paper",
+      "difficulty": 1
+    },
+    {
+      "kind": "material",
+      "topic": "materials",
+      "tag": "paper",
+      "difficulty": 1
+    },
+    {
+      "kind": "material",
+      "topic": "materials",
+      "tag": "glass",
+      "difficulty": 2
+    },
+    {
+      "kind": "material",
+      "topic": "materials",
+      "tag": "glass",
+      "difficulty": 2
+    },
+    {
+      "kind": "material",
+      "topic": "materials",
+      "tag": "metal",
+      "difficulty": 2
+    },
+    {
+      "kind": "material",
+      "topic": "materials",
+      "tag": "plastic",
+      "difficulty": 3
+    },
+    {
+      "kind": "material",
+      "topic": "materials",
+      "tag": "paper",
+      "difficulty": 3
+    },
+    {
+      "kind": "truth",
+      "topic": "sorting",
+      "tag": null,
+      "difficulty": 2
+    },
+    {
+      "kind": "truth",
+      "topic": "sorting",
+      "tag": null,
+      "difficulty": 2
+    },
+    {
+      "kind": "truth",
+      "topic": "materials",
+      "tag": null,
+      "difficulty": 2
+    },
+    {
+      "kind": "truth",
+      "topic": "materials",
+      "tag": null,
+      "difficulty": 2
+    },
+    {
+      "kind": "truth",
+      "topic": "materials",
+      "tag": null,
+      "difficulty": 2
+    },
+    {
+      "kind": "truth",
+      "topic": "materials",
+      "tag": null,
+      "difficulty": 2
+    },
+    {
+      "kind": "truth",
+      "topic": "materials",
+      "tag": null,
+      "difficulty": 2
+    },
+    {
+      "kind": "truth",
+      "topic": "special",
+      "tag": null,
+      "difficulty": 2
+    },
+    {
+      "kind": "truth",
+      "topic": "special",
+      "tag": null,
+      "difficulty": 2
+    },
+    {
+      "kind": "truth",
+      "topic": "special",
+      "tag": null,
+      "difficulty": 2
+    },
+    {
+      "kind": "truth",
+      "topic": "organics",
+      "tag": null,
+      "difficulty": 2
+    },
+    {
+      "kind": "truth",
+      "topic": "organics",
+      "tag": null,
+      "difficulty": 2
+    },
+    {
+      "kind": "truth",
+      "topic": "organics",
+      "tag": null,
+      "difficulty": 2
+    },
+    {
+      "kind": "truth",
+      "topic": "organics",
+      "tag": null,
+      "difficulty": 2
+    },
+    {
+      "kind": "truth",
+      "topic": "prevention",
+      "tag": null,
+      "difficulty": 2
+    },
+    {
+      "kind": "truth",
+      "topic": "prevention",
+      "tag": null,
+      "difficulty": 2
+    },
+    {
+      "kind": "truth",
+      "topic": "coast",
+      "tag": null,
+      "difficulty": 2
+    },
+    {
+      "kind": "truth",
+      "topic": "coast",
+      "tag": null,
+      "difficulty": 2
+    },
+    {
+      "kind": "truth",
+      "topic": "collection",
+      "tag": null,
+      "difficulty": 2
+    },
+    {
+      "kind": "truth",
+      "topic": "collection",
+      "tag": null,
+      "difficulty": 2
+    },
+    {
+      "kind": "scenario",
+      "topic": "sorting",
+      "tag": null,
+      "difficulty": 2
+    },
+    {
+      "kind": "scenario",
+      "topic": "sorting",
+      "tag": null,
+      "difficulty": 2
+    },
+    {
+      "kind": "scenario",
+      "topic": "materials",
+      "tag": null,
+      "difficulty": 2
+    },
+    {
+      "kind": "scenario",
+      "topic": "materials",
+      "tag": null,
+      "difficulty": 2
+    },
+    {
+      "kind": "scenario",
+      "topic": "materials",
+      "tag": null,
+      "difficulty": 2
+    },
+    {
+      "kind": "scenario",
+      "topic": "materials",
+      "tag": null,
+      "difficulty": 2
+    },
+    {
+      "kind": "scenario",
+      "topic": "organics",
+      "tag": null,
+      "difficulty": 2
+    },
+    {
+      "kind": "scenario",
+      "topic": "organics",
+      "tag": null,
+      "difficulty": 2
+    },
+    {
+      "kind": "scenario",
+      "topic": "organics",
+      "tag": null,
+      "difficulty": 2
+    },
+    {
+      "kind": "scenario",
+      "topic": "special",
+      "tag": null,
+      "difficulty": 2
+    },
+    {
+      "kind": "scenario",
+      "topic": "special",
+      "tag": null,
+      "difficulty": 2
+    },
+    {
+      "kind": "scenario",
+      "topic": "special",
+      "tag": null,
+      "difficulty": 2
+    },
+    {
+      "kind": "scenario",
+      "topic": "special",
+      "tag": null,
+      "difficulty": 2
+    },
+    {
+      "kind": "scenario",
+      "topic": "prevention",
+      "tag": null,
+      "difficulty": 2
+    },
+    {
+      "kind": "scenario",
+      "topic": "prevention",
+      "tag": null,
+      "difficulty": 2
+    },
+    {
+      "kind": "scenario",
+      "topic": "prevention",
+      "tag": null,
+      "difficulty": 2
+    },
+    {
+      "kind": "scenario",
+      "topic": "prevention",
+      "tag": null,
+      "difficulty": 2
+    },
+    {
+      "kind": "scenario",
+      "topic": "coast",
+      "tag": null,
+      "difficulty": 2
+    },
+    {
+      "kind": "scenario",
+      "topic": "coast",
+      "tag": null,
+      "difficulty": 2
+    },
+    {
+      "kind": "scenario",
+      "topic": "coast",
+      "tag": null,
+      "difficulty": 2
+    },
+    {
+      "kind": "scenario",
+      "topic": "collection",
+      "tag": null,
+      "difficulty": 2
+    },
+    {
+      "kind": "scenario",
+      "topic": "collection",
+      "tag": null,
+      "difficulty": 2
+    },
+    {
+      "kind": "scenario",
+      "topic": "collection",
+      "tag": null,
+      "difficulty": 2
+    },
+    {
+      "kind": "scenario",
+      "topic": "collection",
+      "tag": null,
+      "difficulty": 2
+    },
+    {
+      "kind": "matching",
+      "topic": "sorting",
+      "tag": null,
+      "difficulty": 2
+    },
+    {
+      "kind": "matching",
+      "topic": "special",
+      "tag": null,
+      "difficulty": 2
+    },
+    {
+      "kind": "matching",
+      "topic": "organics",
+      "tag": null,
+      "difficulty": 2
+    },
+    {
+      "kind": "matching",
+      "topic": "coast",
+      "tag": null,
+      "difficulty": 2
+    },
+    {
+      "kind": "matching",
+      "topic": "materials",
+      "tag": null,
+      "difficulty": 2
+    },
+    {
+      "kind": "matching",
+      "topic": "organics",
+      "tag": null,
+      "difficulty": 2
+    },
+    {
+      "kind": "matching",
+      "topic": "sorting",
+      "tag": null,
+      "difficulty": 2
+    },
+    {
+      "kind": "matching",
+      "topic": "materials",
+      "tag": null,
+      "difficulty": 2
+    },
+    {
+      "kind": "matching",
+      "topic": "materials",
+      "tag": null,
+      "difficulty": 2
+    },
+    {
+      "kind": "matching",
+      "topic": "materials",
+      "tag": null,
+      "difficulty": 2
+    },
+    {
+      "kind": "matching",
+      "topic": "materials",
+      "tag": null,
+      "difficulty": 2
+    },
+    {
+      "kind": "matching",
+      "topic": "materials",
+      "tag": null,
+      "difficulty": 2
+    },
+    {
+      "kind": "sequence",
+      "topic": "prevention",
+      "tag": null,
+      "difficulty": 3
+    },
+    {
+      "kind": "sequence",
+      "topic": "prevention",
+      "tag": null,
+      "difficulty": 3
+    },
+    {
+      "kind": "sequence",
+      "topic": "materials",
+      "tag": null,
+      "difficulty": 3
+    },
+    {
+      "kind": "sequence",
+      "topic": "collection",
+      "tag": null,
+      "difficulty": 3
+    },
+    {
+      "kind": "sequence",
+      "topic": "organics",
+      "tag": null,
+      "difficulty": 3
+    },
+    {
+      "kind": "sequence",
+      "topic": "coast",
+      "tag": null,
+      "difficulty": 3
+    },
+    {
+      "kind": "sequence",
+      "topic": "special",
+      "tag": null,
+      "difficulty": 3
+    },
+    {
+      "kind": "sequence",
+      "topic": "collection",
+      "tag": null,
+      "difficulty": 3
+    },
+    {
+      "kind": "sequence",
+      "topic": "sorting",
+      "tag": null,
+      "difficulty": 3
+    },
+    {
+      "kind": "sequence",
+      "topic": "prevention",
+      "tag": null,
+      "difficulty": 3
+    }
+  ],
+  "catcher": {
+    "stages": [
+      {
+        "id": "depot",
+        "name": "Depot Training",
+        "order": 1,
+        "banner": "assets/expedition/games/stages/depot.webp",
+        "prerequisiteIds": []
+      },
+      {
+        "id": "coastal",
+        "name": "Coastal Cleanup",
+        "order": 2,
+        "banner": "assets/expedition/games/stages/coastal.webp",
+        "prerequisiteIds": [
+          "wc-eco-sorting-master"
+        ]
+      },
+      {
+        "id": "industrial",
+        "name": "Industrial Rush",
+        "order": 3,
+        "banner": "assets/expedition/games/stages/industrial.webp",
+        "prerequisiteIds": [
+          "wc-coastal-champion"
+        ]
+      },
+      {
+        "id": "mastery",
+        "name": "Eco Mastery",
+        "order": 4,
+        "banner": "assets/expedition/games/stages/mastery.webp",
+        "prerequisiteIds": [
+          "wc-industrial-expert"
+        ]
+      }
+    ],
+    "levels": {
+      "wc-sorting-basics": {
+        "stageId": "depot",
+        "description": "Drag familiar waste into the four fixed bins.",
+        "instructions": "Process at least 8 items while keeping 60% accuracy.\nReach 600 points with at least one life remaining.",
+        "prerequisiteIds": [],
+        "maxStars": 3,
+        "xpReward": 80,
+        "starThresholds": [
+          {
+            "score": 600,
+            "accuracy": 60.0,
+            "lives": 1
+          },
+          {
+            "score": 600,
+            "accuracy": 80.0,
+            "lives": 1
+          },
+          {
+            "score": 648,
+            "accuracy": 92.0,
+            "lives": 2
+          }
+        ]
+      },
+      "wc-recycling-rush": {
+        "stageId": "depot",
+        "description": "Separate clean recyclables from look-alike packaging.",
+        "instructions": "Process at least 10 items while keeping 65% accuracy.\nReach 800 points with at least one life remaining.",
+        "prerequisiteIds": [
+          "wc-sorting-basics"
+        ],
+        "maxStars": 3,
+        "xpReward": 90,
+        "starThresholds": [
+          {
+            "score": 800,
+            "accuracy": 65.0,
+            "lives": 1
+          },
+          {
+            "score": 800,
+            "accuracy": 80.0,
+            "lives": 1
+          },
+          {
+            "score": 864,
+            "accuracy": 92.0,
+            "lives": 2
+          }
+        ]
+      },
+      "wc-waste-challenge": {
+        "stageId": "depot",
+        "description": "Sort a mixed delivery before it reaches the bottom.",
+        "instructions": "Process at least 12 items while keeping 65% accuracy.\nReach 950 points with at least one life remaining.",
+        "prerequisiteIds": [
+          "wc-recycling-rush"
+        ],
+        "maxStars": 3,
+        "xpReward": 100,
+        "starThresholds": [
+          {
+            "score": 950,
+            "accuracy": 65.0,
+            "lives": 1
+          },
+          {
+            "score": 950,
+            "accuracy": 80.0,
+            "lives": 1
+          },
+          {
+            "score": 1026,
+            "accuracy": 92.0,
+            "lives": 2
+          }
+        ]
+      },
+      "wc-sorting-under-pressure": {
+        "stageId": "depot",
+        "description": "Prioritize the lower items as deliveries speed up.",
+        "instructions": "Process at least 14 items while keeping 70% accuracy.\nReach 1100 points with at least one life remaining.",
+        "prerequisiteIds": [
+          "wc-waste-challenge"
+        ],
+        "maxStars": 3,
+        "xpReward": 110,
+        "starThresholds": [
+          {
+            "score": 1100,
+            "accuracy": 70.0,
+            "lives": 1
+          },
+          {
+            "score": 1100,
+            "accuracy": 80.0,
+            "lives": 1
+          },
+          {
+            "score": 1188,
+            "accuracy": 92.0,
+            "lives": 2
+          }
+        ]
+      },
+      "wc-eco-sorting-master": {
+        "stageId": "depot",
+        "description": "Prove your grasp of all four depot classifications.",
+        "instructions": "Process at least 16 items while keeping 70% accuracy.\nReach 1250 points with at least one life remaining.",
+        "prerequisiteIds": [
+          "wc-sorting-under-pressure"
+        ],
+        "maxStars": 3,
+        "xpReward": 120,
+        "starThresholds": [
+          {
+            "score": 1250,
+            "accuracy": 70.0,
+            "lives": 1
+          },
+          {
+            "score": 1250,
+            "accuracy": 80.0,
+            "lives": 1
+          },
+          {
+            "score": 1350,
+            "accuracy": 92.0,
+            "lives": 2
+          }
+        ]
+      },
+      "wc-shoreline-sweep": {
+        "stageId": "coastal",
+        "description": "Recover material from the shoreline collection route.",
+        "instructions": "Process at least 17 items while keeping 70% accuracy.\nReach 1350 points with at least one life remaining.",
+        "prerequisiteIds": [
+          "wc-eco-sorting-master"
+        ],
+        "maxStars": 3,
+        "xpReward": 130,
+        "starThresholds": [
+          {
+            "score": 1350,
+            "accuracy": 70.0,
+            "lives": 1
+          },
+          {
+            "score": 1350,
+            "accuracy": 80.0,
+            "lives": 1
+          },
+          {
+            "score": 1458,
+            "accuracy": 92.0,
+            "lives": 2
+          }
+        ]
+      },
+      "wc-plastic-patrol": {
+        "stageId": "coastal",
+        "description": "Distinguish accepted rigid plastic from thin, mixed packaging.",
+        "instructions": "Process at least 18 items while keeping 70% accuracy.\nReach 1450 points with at least one life remaining.",
+        "prerequisiteIds": [
+          "wc-shoreline-sweep"
+        ],
+        "maxStars": 3,
+        "xpReward": 140,
+        "starThresholds": [
+          {
+            "score": 1450,
+            "accuracy": 70.0,
+            "lives": 1
+          },
+          {
+            "score": 1450,
+            "accuracy": 80.0,
+            "lives": 1
+          },
+          {
+            "score": 1566,
+            "accuracy": 92.0,
+            "lives": 2
+          }
+        ]
+      },
+      "wc-organic-overload": {
+        "stageId": "coastal",
+        "description": "Rescue compostable material from a busy mixed delivery.",
+        "instructions": "Process at least 20 items while keeping 75% accuracy.\nReach 1650 points with at least one life remaining.",
+        "prerequisiteIds": [
+          "wc-plastic-patrol"
+        ],
+        "maxStars": 3,
+        "xpReward": 150,
+        "starThresholds": [
+          {
+            "score": 1650,
+            "accuracy": 75.0,
+            "lives": 1
+          },
+          {
+            "score": 1650,
+            "accuracy": 80.0,
+            "lives": 1
+          },
+          {
+            "score": 1782,
+            "accuracy": 92.0,
+            "lives": 2
+          }
+        ]
+      },
+      "wc-harbor-cleanup": {
+        "stageId": "coastal",
+        "description": "Triage simultaneous arrivals from the harbor route.",
+        "instructions": "Process at least 21 items while keeping 75% accuracy.\nReach 1750 points with at least one life remaining.",
+        "prerequisiteIds": [
+          "wc-organic-overload"
+        ],
+        "maxStars": 3,
+        "xpReward": 160,
+        "starThresholds": [
+          {
+            "score": 1750,
+            "accuracy": 75.0,
+            "lives": 1
+          },
+          {
+            "score": 1750,
+            "accuracy": 80.0,
+            "lives": 1
+          },
+          {
+            "score": 1890,
+            "accuracy": 92.0,
+            "lives": 2
+          }
+        ]
+      },
+      "wc-coastal-champion": {
+        "stageId": "coastal",
+        "description": "Keep the waterfront clean through a longer mixed shift.",
+        "instructions": "Process at least 23 items while keeping 75% accuracy.\nReach 1900 points with at least one life remaining.",
+        "prerequisiteIds": [
+          "wc-harbor-cleanup"
+        ],
+        "maxStars": 3,
+        "xpReward": 170,
+        "starThresholds": [
+          {
+            "score": 1900,
+            "accuracy": 75.0,
+            "lives": 1
+          },
+          {
+            "score": 1900,
+            "accuracy": 80.0,
+            "lives": 1
+          },
+          {
+            "score": 2052,
+            "accuracy": 92.0,
+            "lives": 2
+          }
+        ]
+      },
+      "wc-conveyor-chaos": {
+        "stageId": "industrial",
+        "description": "Stay ahead of the industrial conveyor’s tightly spaced load.",
+        "instructions": "Process at least 24 items while keeping 75% accuracy.\nReach 2000 points with at least one life remaining.",
+        "prerequisiteIds": [
+          "wc-coastal-champion"
+        ],
+        "maxStars": 3,
+        "xpReward": 180,
+        "starThresholds": [
+          {
+            "score": 2000,
+            "accuracy": 75.0,
+            "lives": 1
+          },
+          {
+            "score": 2000,
+            "accuracy": 80.0,
+            "lives": 1
+          },
+          {
+            "score": 2160,
+            "accuracy": 92.0,
+            "lives": 2
+          }
+        ]
+      },
+      "wc-residual-rush": {
+        "stageId": "industrial",
+        "description": "Recognize multilayer and contaminated residual packaging.",
+        "instructions": "Process at least 26 items while keeping 80% accuracy.\nReach 2200 points with at least one life remaining.",
+        "prerequisiteIds": [
+          "wc-conveyor-chaos"
+        ],
+        "maxStars": 3,
+        "xpReward": 190,
+        "starThresholds": [
+          {
+            "score": 2200,
+            "accuracy": 80.0,
+            "lives": 1
+          },
+          {
+            "score": 2200,
+            "accuracy": 85.0,
+            "lives": 1
+          },
+          {
+            "score": 2376,
+            "accuracy": 92.0,
+            "lives": 2
+          }
+        ]
+      },
+      "wc-special-waste-alert": {
+        "stageId": "industrial",
+        "description": "Identify old electronics, lamps and other special waste.",
+        "instructions": "Process at least 27 items while keeping 80% accuracy.\nReach 2300 points with at least one life remaining.",
+        "prerequisiteIds": [
+          "wc-residual-rush"
+        ],
+        "maxStars": 3,
+        "xpReward": 200,
+        "starThresholds": [
+          {
+            "score": 2300,
+            "accuracy": 80.0,
+            "lives": 1
+          },
+          {
+            "score": 2300,
+            "accuracy": 85.0,
+            "lives": 1
+          },
+          {
+            "score": 2484,
+            "accuracy": 92.0,
+            "lives": 2
+          }
+        ]
+      },
+      "wc-recycling-frenzy": {
+        "stageId": "industrial",
+        "description": "Recover clean material at industrial conveyor speed.",
+        "instructions": "Process at least 29 items while keeping 80% accuracy.\nReach 2500 points with at least one life remaining.",
+        "prerequisiteIds": [
+          "wc-special-waste-alert"
+        ],
+        "maxStars": 3,
+        "xpReward": 210,
+        "starThresholds": [
+          {
+            "score": 2500,
+            "accuracy": 80.0,
+            "lives": 1
+          },
+          {
+            "score": 2500,
+            "accuracy": 85.0,
+            "lives": 1
+          },
+          {
+            "score": 2700,
+            "accuracy": 92.0,
+            "lives": 2
+          }
+        ]
+      },
+      "wc-industrial-expert": {
+        "stageId": "industrial",
+        "description": "Keep accuracy high across a heavy mixed industrial shift.",
+        "instructions": "Process at least 30 items while keeping 85% accuracy.\nReach 2650 points with at least one life remaining.",
+        "prerequisiteIds": [
+          "wc-recycling-frenzy"
+        ],
+        "maxStars": 3,
+        "xpReward": 220,
+        "starThresholds": [
+          {
+            "score": 2650,
+            "accuracy": 85.0,
+            "lives": 1
+          },
+          {
+            "score": 2650,
+            "accuracy": 90.0,
+            "lives": 1
+          },
+          {
+            "score": 2862,
+            "accuracy": 93.0,
+            "lives": 2
+          }
+        ]
+      },
+      "wc-rapid-recovery": {
+        "stageId": "mastery",
+        "description": "Move promptly from one release to the next.",
+        "instructions": "Process at least 31 items while keeping 85% accuracy.\nReach 2700 points with at least one life remaining.",
+        "prerequisiteIds": [
+          "wc-industrial-expert"
+        ],
+        "maxStars": 3,
+        "xpReward": 230,
+        "starThresholds": [
+          {
+            "score": 2700,
+            "accuracy": 85.0,
+            "lives": 1
+          },
+          {
+            "score": 2700,
+            "accuracy": 90.0,
+            "lives": 1
+          },
+          {
+            "score": 2916,
+            "accuracy": 93.0,
+            "lives": 2
+          }
+        ]
+      },
+      "wc-zero-waste-mission": {
+        "stageId": "mastery",
+        "description": "Treat every delivery carefully with very few remaining chances.",
+        "instructions": "Process at least 32 items while keeping 85% accuracy.\nReach 2800 points with at least one life remaining.",
+        "prerequisiteIds": [
+          "wc-rapid-recovery"
+        ],
+        "maxStars": 3,
+        "xpReward": 240,
+        "starThresholds": [
+          {
+            "score": 2800,
+            "accuracy": 85.0,
+            "lives": 1
+          },
+          {
+            "score": 2800,
+            "accuracy": 90.0,
+            "lives": 1
+          },
+          {
+            "score": 3024,
+            "accuracy": 93.0,
+            "lives": 2
+          }
+        ]
+      },
+      "wc-sorting-storm": {
+        "stageId": "mastery",
+        "description": "Manage multiple items through the busiest depot lanes.",
+        "instructions": "Process at least 34 items while keeping 85% accuracy.\nReach 3000 points with at least one life remaining.",
+        "prerequisiteIds": [
+          "wc-zero-waste-mission"
+        ],
+        "maxStars": 3,
+        "xpReward": 250,
+        "starThresholds": [
+          {
+            "score": 3000,
+            "accuracy": 85.0,
+            "lives": 1
+          },
+          {
+            "score": 3000,
+            "accuracy": 90.0,
+            "lives": 1
+          },
+          {
+            "score": 3240,
+            "accuracy": 93.0,
+            "lives": 2
+          }
+        ]
+      },
+      "wc-ultimate-cleanup": {
+        "stageId": "mastery",
+        "description": "Balance speed and precision across a demanding mixed delivery.",
+        "instructions": "Process at least 36 items while keeping 90% accuracy.\nReach 3200 points with at least one life remaining.",
+        "prerequisiteIds": [
+          "wc-sorting-storm"
+        ],
+        "maxStars": 3,
+        "xpReward": 260,
+        "starThresholds": [
+          {
+            "score": 3200,
+            "accuracy": 90.0,
+            "lives": 1
+          },
+          {
+            "score": 3200,
+            "accuracy": 95.0,
+            "lives": 1
+          },
+          {
+            "score": 3456,
+            "accuracy": 98.0,
+            "lives": 2
+          }
+        ]
+      },
+      "wc-guardian-of-tideglass": {
+        "stageId": "mastery",
+        "description": "Lead the outpost’s final, fastest reclamation shift.",
+        "instructions": "Process at least 38 items while keeping 90% accuracy.\nReach 3400 points with at least one life remaining.",
+        "prerequisiteIds": [
+          "wc-ultimate-cleanup"
+        ],
+        "maxStars": 3,
+        "xpReward": 270,
+        "starThresholds": [
+          {
+            "score": 3400,
+            "accuracy": 90.0,
+            "lives": 1
+          },
+          {
+            "score": 3400,
+            "accuracy": 95.0,
+            "lives": 1
+          },
+          {
+            "score": 3672,
+            "accuracy": 98.0,
+            "lives": 2
+          }
+        ]
+      }
+    }
+  },
+  "maze": {
+    "stages": [
+      {
+        "id": "maze-garden",
+        "name": "Garden Foundations",
+        "order": 1,
+        "banner": "assets/expedition/games/stages/maze-garden.jpg",
+        "prerequisiteIds": []
+      },
+      {
+        "id": "maze-coast",
+        "name": "Coastal Labyrinth",
+        "order": 2,
+        "banner": "assets/expedition/games/stages/maze-coast.jpg",
+        "prerequisiteIds": [
+          "maze-l5"
+        ]
+      },
+      {
+        "id": "maze-research",
+        "name": "Research Gardens",
+        "order": 3,
+        "banner": "assets/expedition/games/stages/maze-research.jpg",
+        "prerequisiteIds": [
+          "maze-l10"
+        ]
+      },
+      {
+        "id": "maze-mastery",
+        "name": "Living Maze Mastery",
+        "order": 4,
+        "banner": "assets/expedition/games/stages/maze-mastery.jpg",
+        "prerequisiteIds": [
+          "maze-l15"
+        ]
+      }
+    ],
+    "levels": {
+      "maze-l1": {
+        "stageId": "maze-garden",
+        "description": "Follow limestone walks through the teaching garden.",
+        "instructions": "Deliver 2 items correctly\nEarn 150 points with 65% accuracy\nFinish within 60 seconds",
+        "prerequisiteIds": [],
+        "maxStars": 3,
+        "xpReward": 90,
+        "starThresholds": [
+          {
+            "score": 150,
+            "accuracy": 65.0,
+            "lives": 1
+          },
+          {
+            "score": 150,
+            "accuracy": 85.0,
+            "lives": 2
+          },
+          {
+            "score": 170,
+            "accuracy": 100.0,
+            "lives": 5
+          }
+        ]
+      },
+      "maze-l2": {
+        "stageId": "maze-garden",
+        "description": "Follow limestone walks through the teaching garden.",
+        "instructions": "Deliver 3 items correctly\nEarn 250 points with 65% accuracy\nFinish within 75 seconds",
+        "prerequisiteIds": [
+          "maze-l1"
+        ],
+        "maxStars": 3,
+        "xpReward": 100,
+        "starThresholds": [
+          {
+            "score": 250,
+            "accuracy": 65.0,
+            "lives": 1
+          },
+          {
+            "score": 250,
+            "accuracy": 85.0,
+            "lives": 2
+          },
+          {
+            "score": 270,
+            "accuracy": 100.0,
+            "lives": 5
+          }
+        ]
+      },
+      "maze-l3": {
+        "stageId": "maze-garden",
+        "description": "Follow limestone walks through the teaching garden.",
+        "instructions": "Deliver 4 items correctly\nEarn 350 points with 65% accuracy\nFinish within 90 seconds",
+        "prerequisiteIds": [
+          "maze-l2"
+        ],
+        "maxStars": 3,
+        "xpReward": 110,
+        "starThresholds": [
+          {
+            "score": 350,
+            "accuracy": 65.0,
+            "lives": 1
+          },
+          {
+            "score": 350,
+            "accuracy": 85.0,
+            "lives": 2
+          },
+          {
+            "score": 370,
+            "accuracy": 100.0,
+            "lives": 5
+          }
+        ]
+      },
+      "maze-l4": {
+        "stageId": "maze-garden",
+        "description": "Follow limestone walks through the teaching garden.",
+        "instructions": "Deliver 5 items correctly\nEarn 450 points with 65% accuracy\nFinish within 105 seconds",
+        "prerequisiteIds": [
+          "maze-l3"
+        ],
+        "maxStars": 3,
+        "xpReward": 120,
+        "starThresholds": [
+          {
+            "score": 450,
+            "accuracy": 65.0,
+            "lives": 1
+          },
+          {
+            "score": 450,
+            "accuracy": 85.0,
+            "lives": 2
+          },
+          {
+            "score": 470,
+            "accuracy": 100.0,
+            "lives": 5
+          }
+        ]
+      },
+      "maze-l5": {
+        "stageId": "maze-garden",
+        "description": "Follow limestone walks through the teaching garden.",
+        "instructions": "Deliver 6 items correctly\nEarn 550 points with 65% accuracy\nFinish within 120 seconds",
+        "prerequisiteIds": [
+          "maze-l4"
+        ],
+        "maxStars": 3,
+        "xpReward": 130,
+        "starThresholds": [
+          {
+            "score": 550,
+            "accuracy": 65.0,
+            "lives": 1
+          },
+          {
+            "score": 550,
+            "accuracy": 85.0,
+            "lives": 2
+          },
+          {
+            "score": 570,
+            "accuracy": 100.0,
+            "lives": 5
+          }
+        ]
+      },
+      "maze-l6": {
+        "stageId": "maze-coast",
+        "description": "Read the junctions before crossing the coastal terraces.",
+        "instructions": "Deliver 6 items correctly\nEarn 550 points with 70% accuracy\nFinish within 118 seconds",
+        "prerequisiteIds": [
+          "maze-l5"
+        ],
+        "maxStars": 3,
+        "xpReward": 140,
+        "starThresholds": [
+          {
+            "score": 550,
+            "accuracy": 70.0,
+            "lives": 1
+          },
+          {
+            "score": 550,
+            "accuracy": 85.0,
+            "lives": 2
+          },
+          {
+            "score": 570,
+            "accuracy": 100.0,
+            "lives": 5
+          }
+        ]
+      },
+      "maze-l7": {
+        "stageId": "maze-coast",
+        "description": "Read the junctions before crossing the coastal terraces.",
+        "instructions": "Deliver 6 items correctly\nEarn 550 points with 70% accuracy\nFinish within 123 seconds",
+        "prerequisiteIds": [
+          "maze-l6"
+        ],
+        "maxStars": 3,
+        "xpReward": 150,
+        "starThresholds": [
+          {
+            "score": 550,
+            "accuracy": 70.0,
+            "lives": 1
+          },
+          {
+            "score": 550,
+            "accuracy": 85.0,
+            "lives": 2
+          },
+          {
+            "score": 570,
+            "accuracy": 100.0,
+            "lives": 5
+          }
+        ]
+      },
+      "maze-l8": {
+        "stageId": "maze-coast",
+        "description": "Read the junctions before crossing the coastal terraces.",
+        "instructions": "Deliver 6 items correctly\nEarn 550 points with 70% accuracy\nFinish within 128 seconds",
+        "prerequisiteIds": [
+          "maze-l7"
+        ],
+        "maxStars": 3,
+        "xpReward": 160,
+        "starThresholds": [
+          {
+            "score": 550,
+            "accuracy": 70.0,
+            "lives": 1
+          },
+          {
+            "score": 550,
+            "accuracy": 85.0,
+            "lives": 2
+          },
+          {
+            "score": 570,
+            "accuracy": 100.0,
+            "lives": 5
+          }
+        ]
+      },
+      "maze-l9": {
+        "stageId": "maze-coast",
+        "description": "Read the junctions before crossing the coastal terraces.",
+        "instructions": "Deliver 6 items correctly\nEarn 550 points with 70% accuracy\nFinish within 133 seconds",
+        "prerequisiteIds": [
+          "maze-l8"
+        ],
+        "maxStars": 3,
+        "xpReward": 170,
+        "starThresholds": [
+          {
+            "score": 550,
+            "accuracy": 70.0,
+            "lives": 1
+          },
+          {
+            "score": 550,
+            "accuracy": 85.0,
+            "lives": 2
+          },
+          {
+            "score": 570,
+            "accuracy": 100.0,
+            "lives": 5
+          }
+        ]
+      },
+      "maze-l10": {
+        "stageId": "maze-coast",
+        "description": "Read the junctions before crossing the coastal terraces.",
+        "instructions": "Deliver 7 items correctly\nEarn 650 points with 70% accuracy\nFinish within 151 seconds",
+        "prerequisiteIds": [
+          "maze-l9"
+        ],
+        "maxStars": 3,
+        "xpReward": 180,
+        "starThresholds": [
+          {
+            "score": 650,
+            "accuracy": 70.0,
+            "lives": 1
+          },
+          {
+            "score": 650,
+            "accuracy": 85.0,
+            "lives": 2
+          },
+          {
+            "score": 670,
+            "accuracy": 100.0,
+            "lives": 5
+          }
+        ]
+      },
+      "maze-l11": {
+        "stageId": "maze-research",
+        "description": "Guide the specimens around longer hedges and research plots.",
+        "instructions": "Deliver 7 items correctly\nEarn 650 points with 75% accuracy\nFinish within 152 seconds",
+        "prerequisiteIds": [
+          "maze-l10"
+        ],
+        "maxStars": 3,
+        "xpReward": 190,
+        "starThresholds": [
+          {
+            "score": 650,
+            "accuracy": 75.0,
+            "lives": 1
+          },
+          {
+            "score": 650,
+            "accuracy": 85.0,
+            "lives": 2
+          },
+          {
+            "score": 670,
+            "accuracy": 100.0,
+            "lives": 4
+          }
+        ]
+      },
+      "maze-l12": {
+        "stageId": "maze-research",
+        "description": "Guide the specimens around longer hedges and research plots.",
+        "instructions": "Deliver 7 items correctly\nEarn 650 points with 75% accuracy\nFinish within 157 seconds",
+        "prerequisiteIds": [
+          "maze-l11"
+        ],
+        "maxStars": 3,
+        "xpReward": 200,
+        "starThresholds": [
+          {
+            "score": 650,
+            "accuracy": 75.0,
+            "lives": 1
+          },
+          {
+            "score": 650,
+            "accuracy": 85.0,
+            "lives": 2
+          },
+          {
+            "score": 670,
+            "accuracy": 100.0,
+            "lives": 4
+          }
+        ]
+      },
+      "maze-l13": {
+        "stageId": "maze-research",
+        "description": "Guide the specimens around longer hedges and research plots.",
+        "instructions": "Deliver 7 items correctly\nEarn 650 points with 75% accuracy\nFinish within 162 seconds",
+        "prerequisiteIds": [
+          "maze-l12"
+        ],
+        "maxStars": 3,
+        "xpReward": 210,
+        "starThresholds": [
+          {
+            "score": 650,
+            "accuracy": 75.0,
+            "lives": 1
+          },
+          {
+            "score": 650,
+            "accuracy": 85.0,
+            "lives": 2
+          },
+          {
+            "score": 670,
+            "accuracy": 100.0,
+            "lives": 4
+          }
+        ]
+      },
+      "maze-l14": {
+        "stageId": "maze-research",
+        "description": "Guide the specimens around longer hedges and research plots.",
+        "instructions": "Deliver 7 items correctly\nEarn 650 points with 75% accuracy\nFinish within 167 seconds",
+        "prerequisiteIds": [
+          "maze-l13"
+        ],
+        "maxStars": 3,
+        "xpReward": 220,
+        "starThresholds": [
+          {
+            "score": 650,
+            "accuracy": 75.0,
+            "lives": 1
+          },
+          {
+            "score": 650,
+            "accuracy": 85.0,
+            "lives": 2
+          },
+          {
+            "score": 670,
+            "accuracy": 100.0,
+            "lives": 4
+          }
+        ]
+      },
+      "maze-l15": {
+        "stageId": "maze-research",
+        "description": "Guide the specimens around longer hedges and research plots.",
+        "instructions": "Deliver 8 items correctly\nEarn 750 points with 75% accuracy\nFinish within 188 seconds",
+        "prerequisiteIds": [
+          "maze-l14"
+        ],
+        "maxStars": 3,
+        "xpReward": 230,
+        "starThresholds": [
+          {
+            "score": 750,
+            "accuracy": 75.0,
+            "lives": 1
+          },
+          {
+            "score": 750,
+            "accuracy": 85.0,
+            "lives": 2
+          },
+          {
+            "score": 770,
+            "accuracy": 100.0,
+            "lives": 4
+          }
+        ]
+      },
+      "maze-l16": {
+        "stageId": "maze-mastery",
+        "description": "Find your route through the deepest part of the botanical park.",
+        "instructions": "Deliver 8 items correctly\nEarn 750 points with 80% accuracy\nFinish within 192 seconds",
+        "prerequisiteIds": [
+          "maze-l15"
+        ],
+        "maxStars": 3,
+        "xpReward": 240,
+        "starThresholds": [
+          {
+            "score": 750,
+            "accuracy": 80.0,
+            "lives": 1
+          },
+          {
+            "score": 750,
+            "accuracy": 90.0,
+            "lives": 2
+          },
+          {
+            "score": 770,
+            "accuracy": 100.0,
+            "lives": 3
+          }
+        ]
+      },
+      "maze-l17": {
+        "stageId": "maze-mastery",
+        "description": "Find your route through the deepest part of the botanical park.",
+        "instructions": "Deliver 8 items correctly\nEarn 750 points with 80% accuracy\nFinish within 197 seconds",
+        "prerequisiteIds": [
+          "maze-l16"
+        ],
+        "maxStars": 3,
+        "xpReward": 250,
+        "starThresholds": [
+          {
+            "score": 750,
+            "accuracy": 80.0,
+            "lives": 1
+          },
+          {
+            "score": 750,
+            "accuracy": 90.0,
+            "lives": 2
+          },
+          {
+            "score": 770,
+            "accuracy": 100.0,
+            "lives": 3
+          }
+        ]
+      },
+      "maze-l18": {
+        "stageId": "maze-mastery",
+        "description": "Find your route through the deepest part of the botanical park.",
+        "instructions": "Deliver 8 items correctly\nEarn 750 points with 80% accuracy\nFinish within 202 seconds",
+        "prerequisiteIds": [
+          "maze-l17"
+        ],
+        "maxStars": 3,
+        "xpReward": 260,
+        "starThresholds": [
+          {
+            "score": 750,
+            "accuracy": 80.0,
+            "lives": 1
+          },
+          {
+            "score": 750,
+            "accuracy": 90.0,
+            "lives": 2
+          },
+          {
+            "score": 770,
+            "accuracy": 100.0,
+            "lives": 3
+          }
+        ]
+      },
+      "maze-l19": {
+        "stageId": "maze-mastery",
+        "description": "Find your route through the deepest part of the botanical park.",
+        "instructions": "Deliver 8 items correctly\nEarn 750 points with 80% accuracy\nFinish within 207 seconds",
+        "prerequisiteIds": [
+          "maze-l18"
+        ],
+        "maxStars": 3,
+        "xpReward": 270,
+        "starThresholds": [
+          {
+            "score": 750,
+            "accuracy": 80.0,
+            "lives": 1
+          },
+          {
+            "score": 750,
+            "accuracy": 90.0,
+            "lives": 2
+          },
+          {
+            "score": 770,
+            "accuracy": 100.0,
+            "lives": 3
+          }
+        ]
+      },
+      "maze-l20": {
+        "stageId": "maze-mastery",
+        "description": "Find your route through the deepest part of the botanical park.",
+        "instructions": "Deliver 9 items correctly\nEarn 850 points with 80% accuracy\nFinish within 231 seconds",
+        "prerequisiteIds": [
+          "maze-l19"
+        ],
+        "maxStars": 3,
+        "xpReward": 280,
+        "starThresholds": [
+          {
+            "score": 850,
+            "accuracy": 80.0,
+            "lives": 1
+          },
+          {
+            "score": 850,
+            "accuracy": 90.0,
+            "lives": 2
+          },
+          {
+            "score": 870,
+            "accuracy": 100.0,
+            "lives": 3
+          }
+        ]
+      }
+    }
+  },
+  "quiz": {
+    "stages": [
+      {
+        "id": "quiz-foundations",
+        "name": "Research Foundations",
+        "order": 1,
+        "banner": "assets/expedition/games/stages/quiz-foundations.jpg",
+        "prerequisiteIds": []
+      },
+      {
+        "id": "quiz-materials",
+        "name": "Material Discovery",
+        "order": 2,
+        "banner": "assets/expedition/games/stages/quiz-materials.jpg",
+        "prerequisiteIds": [
+          "quiz-l5"
+        ]
+      },
+      {
+        "id": "quiz-fieldwork",
+        "name": "Environmental Investigation",
+        "order": 3,
+        "banner": "assets/expedition/games/stages/quiz-fieldwork.jpg",
+        "prerequisiteIds": [
+          "quiz-l10"
+        ]
+      },
+      {
+        "id": "quiz-mastery",
+        "name": "Eco Research Mastery",
+        "order": 4,
+        "banner": "assets/expedition/games/stages/quiz-mastery.jpg",
+        "prerequisiteIds": [
+          "quiz-l15"
+        ]
+      }
+    ],
+    "levels": {
+      "quiz-l1": {
+        "stageId": "quiz-foundations",
+        "description": "Identify everyday specimens and choose responsible disposal.",
+        "instructions": "Submit all 5 answers\nAt least 3 correct · 60% accuracy\nEarn 300 points",
+        "prerequisiteIds": [],
+        "maxStars": 3,
+        "xpReward": 90
+      },
+      "quiz-l2": {
+        "stageId": "quiz-foundations",
+        "description": "Compare familiar items and build your first specimen matches.",
+        "instructions": "Submit all 5 answers\nAt least 3 correct · 60% accuracy\nEarn 300 points",
+        "prerequisiteIds": [
+          "quiz-l1"
+        ],
+        "maxStars": 3,
+        "xpReward": 100
+      },
+      "quiz-l3": {
+        "stageId": "quiz-foundations",
+        "description": "Use the four general waste classifications.",
+        "instructions": "Submit all 6 answers\nAt least 4 correct · 60% accuracy\nEarn 400 points",
+        "prerequisiteIds": [
+          "quiz-l2"
+        ],
+        "maxStars": 3,
+        "xpReward": 110
+      },
+      "quiz-l4": {
+        "stageId": "quiz-foundations",
+        "description": "Choose practical actions and order a simple procedure.",
+        "instructions": "Submit all 6 answers\nAt least 4 correct · 60% accuracy\nEarn 400 points\n136 seconds of answer time",
+        "prerequisiteIds": [
+          "quiz-l3"
+        ],
+        "maxStars": 3,
+        "xpReward": 120
+      },
+      "quiz-l5": {
+        "stageId": "quiz-foundations",
+        "description": "Put everyday sorting and prevention skills together.",
+        "instructions": "Submit all 6 answers\nAt least 4 correct · 60% accuracy\nEarn 400 points\n136 seconds of answer time",
+        "prerequisiteIds": [
+          "quiz-l4"
+        ],
+        "maxStars": 3,
+        "xpReward": 130
+      },
+      "quiz-l6": {
+        "stageId": "quiz-materials",
+        "description": "Investigate clean paper, coatings, and collection.",
+        "instructions": "Submit all 6 answers\nAt least 4 correct · 66% accuracy\nEarn 400 points\n128 seconds of answer time",
+        "prerequisiteIds": [
+          "quiz-l5"
+        ],
+        "maxStars": 3,
+        "xpReward": 140
+      },
+      "quiz-l7": {
+        "stageId": "quiz-materials",
+        "description": "Recognize organics and choose an accepted route.",
+        "instructions": "Submit all 6 answers\nAt least 4 correct · 66% accuracy\nEarn 400 points\n128 seconds of answer time",
+        "prerequisiteIds": [
+          "quiz-l6"
+        ],
+        "maxStars": 3,
+        "xpReward": 150
+      },
+      "quiz-l8": {
+        "stageId": "quiz-materials",
+        "description": "Distinguish rigid plastic and accepted glass containers.",
+        "instructions": "Submit all 6 answers\nAt least 4 correct · 66% accuracy\nEarn 400 points\n128 seconds of answer time",
+        "prerequisiteIds": [
+          "quiz-l7"
+        ],
+        "maxStars": 3,
+        "xpReward": 160
+      },
+      "quiz-l9": {
+        "stageId": "quiz-materials",
+        "description": "Identify metal packaging and prepare it for recovery.",
+        "instructions": "Submit all 7 answers\nAt least 5 correct · 66% accuracy\nEarn 500 points\n141 seconds of answer time",
+        "prerequisiteIds": [
+          "quiz-l8"
+        ],
+        "maxStars": 3,
+        "xpReward": 170
+      },
+      "quiz-l10": {
+        "stageId": "quiz-materials",
+        "description": "Use the five material categories across a mixed bench.",
+        "instructions": "Submit all 7 answers\nAt least 5 correct · 66% accuracy\nEarn 500 points\n141 seconds of answer time",
+        "prerequisiteIds": [
+          "quiz-l9"
+        ],
+        "maxStars": 3,
+        "xpReward": 180
+      },
+      "quiz-l11": {
+        "stageId": "quiz-fieldwork",
+        "description": "Apply source segregation and safe collection at home.",
+        "instructions": "Submit all 7 answers\nAt least 5 correct · 70% accuracy\nEarn 500 points\n157 seconds of answer time",
+        "prerequisiteIds": [
+          "quiz-l10"
+        ],
+        "maxStars": 3,
+        "xpReward": 190
+      },
+      "quiz-l12": {
+        "stageId": "quiz-fieldwork",
+        "description": "Analyze school waste and prevent contamination.",
+        "instructions": "Submit all 7 answers\nAt least 5 correct · 70% accuracy\nEarn 500 points\n157 seconds of answer time",
+        "prerequisiteIds": [
+          "quiz-l11"
+        ],
+        "maxStars": 3,
+        "xpReward": 200
+      },
+      "quiz-l13": {
+        "stageId": "quiz-fieldwork",
+        "description": "Select safe steps for shared cleanup work.",
+        "instructions": "Submit all 7 answers\nAt least 5 correct · 70% accuracy\nEarn 500 points\n157 seconds of answer time",
+        "prerequisiteIds": [
+          "quiz-l12"
+        ],
+        "maxStars": 3,
+        "xpReward": 210
+      },
+      "quiz-l14": {
+        "stageId": "quiz-fieldwork",
+        "description": "Investigate litter and safe action near waterways.",
+        "instructions": "Submit all 7 answers\nAt least 5 correct · 70% accuracy\nEarn 500 points\n157 seconds of answer time",
+        "prerequisiteIds": [
+          "quiz-l13"
+        ],
+        "maxStars": 3,
+        "xpReward": 220
+      },
+      "quiz-l15": {
+        "stageId": "quiz-fieldwork",
+        "description": "Combine field decisions with material evidence.",
+        "instructions": "Submit all 8 answers\nAt least 6 correct · 70% accuracy\nEarn 600 points\n170 seconds of answer time",
+        "prerequisiteIds": [
+          "quiz-l14"
+        ],
+        "maxStars": 3,
+        "xpReward": 230
+      },
+      "quiz-l16": {
+        "stageId": "quiz-mastery",
+        "description": "Audit related specimens using two classification systems.",
+        "instructions": "Submit all 8 answers\nAt least 6 correct · 75% accuracy\nEarn 600 points\n168 seconds of answer time",
+        "prerequisiteIds": [
+          "quiz-l15"
+        ],
+        "maxStars": 3,
+        "xpReward": 240
+      },
+      "quiz-l17": {
+        "stageId": "quiz-mastery",
+        "description": "Distinguish assumptions from evidence under time pressure.",
+        "instructions": "Submit all 8 answers\nAt least 6 correct · 75% accuracy\nEarn 600 points\n168 seconds of answer time",
+        "prerequisiteIds": [
+          "quiz-l16"
+        ],
+        "maxStars": 3,
+        "xpReward": 250
+      },
+      "quiz-l18": {
+        "stageId": "quiz-mastery",
+        "description": "Choose and order actions in multi-step cases.",
+        "instructions": "Submit all 8 answers\nAt least 6 correct · 75% accuracy\nEarn 600 points\n176 seconds of answer time",
+        "prerequisiteIds": [
+          "quiz-l17"
+        ],
+        "maxStars": 3,
+        "xpReward": 260
+      },
+      "quiz-l19": {
+        "stageId": "quiz-mastery",
+        "description": "Complete layered tasks while protecting research energy.",
+        "instructions": "Submit all 9 answers\nAt least 7 correct · 75% accuracy\nEarn 700 points\n203 seconds of answer time",
+        "prerequisiteIds": [
+          "quiz-l18"
+        ],
+        "maxStars": 3,
+        "xpReward": 270
+      },
+      "quiz-l20": {
+        "stageId": "quiz-mastery",
+        "description": "Complete a full laboratory assessment across all six challenge types.",
+        "instructions": "Submit all 10 answers\nAt least 8 correct · 75% accuracy\nEarn 800 points\n216 seconds of answer time",
+        "prerequisiteIds": [
+          "quiz-l19"
+        ],
+        "maxStars": 3,
+        "xpReward": 280
+      }
+    }
+  }
+}

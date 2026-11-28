@@ -1,6 +1,10 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 
 import 'package:flutter_application_1/main.dart';
 
@@ -116,7 +120,270 @@ void main() {
     }
   });
 
-  testWidgets('dashboard shows the operations metrics and panels', (
+  testWidgets(
+    'unconnected dashboard shows the summary and quick actions without sample records',
+    (tester) async {
+      tester.view.physicalSize = const Size(1280, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await _pumpAdminDashboard(tester);
+
+      expect(find.byKey(const ValueKey('admin-logo')), findsOneWidget);
+      expect(find.text('Keep the learning loop moving.'), findsOneWidget);
+      expect(
+        find.text('Connect a dashboard backend to see records here.'),
+        findsOneWidget,
+      );
+      for (final label in [
+        'Total Registered Players',
+        'Active Players',
+        'New Players',
+        'Total Game Sessions',
+        'Completed Games',
+        'Average Accuracy',
+        'Total XP Awarded',
+        'Total EcoCoins Issued',
+        'Total EcoCoins Spent',
+        'Active Game Modes',
+        'Published Levels',
+        'Active Daily Challenges',
+      ]) {
+        expect(find.text(label), findsOneWidget);
+      }
+      expect(find.text('—'), findsNWidgets(12));
+      expect(
+        find.text('Player Registration Trends data is unavailable.'),
+        findsOneWidget,
+      );
+      expect(
+        find.text('Recent Registrations data is unavailable.'),
+        findsOneWidget,
+      );
+      expect(find.text('Amara Santos'), findsNothing);
+      for (final action in [
+        'Add Waste Item',
+        'Create Quiz Question',
+        'Configure Level',
+        'Add Shop Item',
+        'Create Daily Challenge',
+        'Publish Announcement',
+        'Generate Report',
+      ]) {
+        expect(find.text(action), findsOneWidget);
+      }
+
+      await tester.tap(find.text('View Reports'));
+      await tester.pumpAndSettle();
+      expect(find.text('Reports and Analytics'), findsWidgets);
+
+      await _openAdminModule(tester, 'dashboard');
+      await tester.tap(find.text('Add Waste Item'));
+      await tester.pumpAndSettle();
+      expect(
+        find.widgetWithText(AlertDialog, 'Add Waste Item'),
+        findsOneWidget,
+      );
+    },
+  );
+
+  testWidgets(
+    'dashboard filters backend records and distinguishes empty data from connection errors',
+    (tester) async {
+      tester.view.physicalSize = const Size(1280, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final requests = <Uri>[];
+      final client = MockClient((request) async {
+        requests.add(request.url);
+        if (requests.length == 3) return http.Response('', 503);
+        final firstLoad = requests.length == 1;
+        return http.Response(
+          jsonEncode({
+            'summary': {
+              'totalRegisteredPlayers': 27,
+              'newPlayers': firstLoad ? 3 : 0,
+            },
+            'charts': {
+              'registrations': firstLoad
+                  ? [
+                      {'label': 'Monday', 'value': 1},
+                      {'label': 'Tuesday', 'value': 2},
+                    ]
+                  : [],
+              'ecoCoins': [
+                {'label': 'Nov 29', 'value': 12, 'comparison': 4},
+              ],
+            },
+            'activity': {
+              'registrations': firstLoad
+                  ? [
+                      {
+                        'title': 'Player account created',
+                        'detail': 'Registration confirmed',
+                        'occurredAt': '2026-11-29T09:00:00+08:00',
+                      },
+                    ]
+                  : [],
+            },
+          }),
+          200,
+        );
+      });
+      addTearDown(client.close);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: AdminDashboard(
+            dashboardApiUrl: 'https://dashboard.example.com/summary',
+            dashboardClient: client,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(requests, hasLength(1));
+      expect(
+        requests.first.queryParameters['from'],
+        isNot(requests.first.queryParameters['to']),
+      );
+      expect(find.text('27'), findsOneWidget);
+      expect(find.text('Monday · 1'), findsOneWidget);
+      expect(find.text('Player account created'), findsOneWidget);
+
+      await tester.ensureVisible(find.text('Tuesday'));
+      await tester.tap(find.text('Tuesday'));
+      await tester.pumpAndSettle();
+      expect(find.text('Tuesday · 2'), findsOneWidget);
+
+      final charts = find.byKey(const ValueKey('dashboard-chart'));
+      await tester.ensureVisible(charts);
+      await tester.tap(charts);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('EcoCoins Earned vs. Spent').last);
+      await tester.pumpAndSettle();
+      expect(find.text('Nov 29 · Earned 12 · Spent 4'), findsOneWidget);
+      await tester.tap(charts);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Player Registration Trends').last);
+      await tester.pumpAndSettle();
+
+      final period = find.byKey(const ValueKey('dashboard-period'));
+      await tester.ensureVisible(period);
+      await tester.tap(period);
+      await tester.pumpAndSettle();
+      for (final option in [
+        'Today',
+        'Yesterday',
+        'Last 7 Days',
+        'Last 30 Days',
+        'This Month',
+        'Custom Date Range',
+      ]) {
+        expect(find.text(option), findsWidgets);
+      }
+      await tester.tap(find.text('Today').last);
+      await tester.pumpAndSettle();
+      expect(requests, hasLength(2));
+      expect(
+        requests.last.queryParameters['from'],
+        requests.last.queryParameters['to'],
+      );
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('dashboard-summary-newPlayers')),
+          matching: find.text('0'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.text('No records for player registration trends in this period.'),
+        findsOneWidget,
+      );
+      expect(
+        find.text('No player registrations in this period.'),
+        findsOneWidget,
+      );
+      expect(find.text('Player account created'), findsNothing);
+
+      await tester.tap(find.text('Refresh data'));
+      await tester.pumpAndSettle();
+      expect(requests, hasLength(3));
+      expect(
+        find.textContaining('Dashboard records could not be loaded.'),
+        findsOneWidget,
+      );
+      expect(find.text('—'), findsNWidgets(12));
+    },
+  );
+
+  testWidgets(
+    'official game modes use mobile level defaults and allow per-level edits',
+    (tester) async {
+      tester.view.physicalSize = const Size(1280, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await _pumpAdminDashboard(tester);
+      await _openAdminModule(tester, 'games');
+      expect(find.text('Official games'), findsOneWidget);
+      expect(find.text('20 bundled campaign levels'), findsNWidgets(3));
+      expect(find.text('Waste Match'), findsNothing);
+
+      await _openAdminModule(tester, 'games', section: 'Waste Catcher');
+      final banner = find.byKey(const ValueKey('managed-game-banner'));
+      expect(tester.getSize(banner).aspectRatio, closeTo(2, .01));
+      expect(find.text('Edit game information').hitTestable(), findsOneWidget);
+      expect(find.text('20 published levels'), findsOneWidget);
+      expect(find.text('+100'), findsOneWidget);
+      expect(find.text('−25'), findsOneWidget);
+      expect(find.text('−15'), findsOneWidget);
+      expect(find.text('60s'), findsOneWidget);
+      final levelSettings = find.byKey(const ValueKey('edit-managed-level'));
+      await tester.ensureVisible(levelSettings);
+      await tester.tap(levelSettings);
+      await tester.pumpAndSettle();
+      final timer = find.byKey(const ValueKey('mode-rule-Timer (seconds)'));
+      await tester.ensureVisible(timer);
+      await tester.enterText(timer, '70');
+      await tester.tap(find.text('Save changes'));
+      await tester.pumpAndSettle();
+      expect(find.text('70s'), findsOneWidget);
+      await tester.ensureVisible(find.text('Disable Mode'));
+      await tester.tap(find.text('Disable Mode'));
+      await tester.pumpAndSettle();
+      expect(find.text('Disabled'), findsOneWidget);
+      expect(find.text('Enable Mode'), findsOneWidget);
+      expect(find.text('Session statistics are unavailable.'), findsOneWidget);
+
+      await _openAdminModule(tester, 'games', section: 'Maze Waste Sorting');
+      expect(find.text('20 published levels'), findsOneWidget);
+      expect(find.text('First Garden Path'), findsOneWidget);
+      expect(find.text('Tested maze template'), findsOneWidget);
+
+      await _openAdminModule(tester, 'games', section: 'Eco Quiz');
+      expect(find.text('20 published levels'), findsOneWidget);
+      expect(find.text('Untimed'), findsOneWidget);
+      expect(
+        find.text(
+          'Waste identification, Material recognition, True or false, Field scenario, Matching, Sequence',
+        ),
+        findsOneWidget,
+      );
+      tester.view.physicalSize = const Size(390, 844);
+      await tester.pumpAndSettle();
+      expect(tester.getSize(banner).aspectRatio, closeTo(2, .01));
+      final jumpToRules = find.byKey(const ValueKey('game-jump-levels'));
+      await tester.ensureVisible(jumpToRules);
+      await tester.tap(jumpToRules);
+      await tester.pumpAndSettle();
+      expect(find.text('Level configuration').hitTestable(), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets('game service supplies statistics and saves authorized changes', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(1280, 900);
@@ -124,109 +391,162 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    await _pumpAdminDashboard(tester);
-
-    expect(find.byKey(const ValueKey('admin-logo')), findsOneWidget);
-    expect(find.text('Keep the learning loop moving.'), findsOneWidget);
-    expect(find.text('Registered Players'), findsOneWidget);
-    expect(find.text('Active Learners'), findsOneWidget);
-    expect(find.text('Games Played'), findsOneWidget);
-    expect(find.text('Modes Available'), findsOneWidget);
-    expect(find.text('Waste Items'), findsWidgets);
-    expect(find.text('Avg. Player Score'), findsOneWidget);
-    expect(find.text('Player Activity & Completed Games'), findsOneWidget);
-    expect(find.text('Game Mode Popularity'), findsOneWidget);
-    expect(find.text('Recent Game Sessions'), findsOneWidget);
-    expect(tester.getSize(find.text('DURATION')).height, lessThan(20));
-    expect(find.text('Workspace Pulse'), findsOneWidget);
-    expect(find.text('MAIN NAVIGATION'), findsOneWidget);
-    expect(find.text('CONTENT DATABASE'), findsOneWidget);
-    expect(find.text('INSIGHTS & METRICS'), findsOneWidget);
-    expect(find.text('SYSTEM ADMINISTRATION'), findsOneWidget);
-    expect(find.text('Jordan Lee'), findsOneWidget);
-    expect(find.text('Super Admin'), findsOneWidget);
-
-    await tester.tap(find.text('18'));
-    await tester.pumpAndSettle();
-    expect(find.textContaining('1 completed round'), findsOneWidget);
-    await tester.tap(find.widgetWithText(ChoiceChip, 'Waste Catcher'));
-    await tester.pumpAndSettle();
-    expect(find.text('Waste Catcher · 1 of 6 sessions'), findsOneWidget);
-
-    await tester.tap(find.text('View Reports'));
-    await tester.pumpAndSettle();
-    expect(find.text('Reports and Analytics'), findsWidgets);
-  });
-
-  testWidgets('game modes can be configured and disabled', (tester) async {
-    tester.view.physicalSize = const Size(1280, 900);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-
-    await _pumpAdminDashboard(tester);
-    await _openAdminModule(tester, 'games');
-    await tester.pumpAndSettle();
-    expect(find.text('Shape how students learn.'), findsOneWidget);
-    expect(find.text('Waste Catcher'), findsWidgets);
-    expect(find.text('Eco Quiz'), findsWidgets);
-    expect(find.text('Waste Match'), findsOneWidget);
-
-    await tester.tap(find.byTooltip('Configure Waste Catcher'));
-    await tester.pumpAndSettle();
-    await tester.enterText(
-      find.byKey(const ValueKey('mode-rule-Timer (seconds)')),
-      '70',
+    final patches = <Object?>[];
+    final client = MockClient((request) async {
+      if (request.method == 'PATCH') {
+        expect(request.url.path, '/api/games/maze');
+        patches.add(jsonDecode(request.body));
+        return http.Response('', 204);
+      }
+      expect(request.method, 'GET');
+      if (request.url.path != '/api/games/maze') {
+        expect([
+          '/api/games/catcher',
+          '/api/games/quiz',
+        ], contains(request.url.path));
+        return http.Response('{}', 200);
+      }
+      return http.Response(
+        jsonEncode({
+          'canEdit': true,
+          'general': {'available': patches.isEmpty, 'title': 'Published Maze'},
+          'statistics': {
+            'totalAttempts': 37,
+            'averageDurationSeconds': 42,
+            'popularLevels': [
+              {'label': 'First Garden Path', 'count': 12},
+            ],
+            'commonMistakes': [],
+            'recentActivity': [],
+          },
+        }),
+        200,
+      );
+    });
+    addTearDown(client.close);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: AdminDashboard(
+          gamesApiUrl: 'https://games.example.com/api/games',
+          gamesClient: client,
+        ),
+      ),
     );
-    await tester.tap(find.text('Save changes'));
     await tester.pumpAndSettle();
-    expect(find.text('70s'), findsOneWidget);
+    await _openAdminModule(tester, 'games', section: 'Maze Waste Sorting');
+    expect(find.text('Published Maze'), findsOneWidget);
+    expect(find.text('37'), findsOneWidget);
+    expect(find.text('42 s'), findsOneWidget);
+    expect(find.text('First Garden Path · 12'), findsOneWidget);
+    expect(find.text('No records yet.'), findsNWidgets(2));
 
-    await tester.tap(find.text('Disable Mode').first);
+    await tester.ensureVisible(find.text('Disable Mode'));
+    await tester.tap(find.text('Disable Mode'));
     await tester.pumpAndSettle();
+    expect(patches, [
+      {
+        'general': {'available': false},
+      },
+    ]);
     expect(find.text('Disabled'), findsOneWidget);
-    expect(find.text('Enable Mode'), findsOneWidget);
+    await _openAdminModule(tester, 'games');
+    expect(find.text('Published Maze'), findsOneWidget);
   });
 
-  testWidgets('level management filters and creates levels', (tester) async {
-    tester.view.physicalSize = const Size(1280, 900);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
+  testWidgets(
+    'campaign lists the 60 levels and publishes a validated draft on the same ID',
+    (tester) async {
+      tester.view.physicalSize = const Size(1280, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await _pumpAdminDashboard(tester);
+      await _openAdminModule(tester, 'levels');
+      expect(
+        find.text('12 stages · 60 levels · 180 maximum stars'),
+        findsOneWidget,
+      );
+      expect(find.text('Add New Level'), findsNothing);
+      final search = find.byKey(const ValueKey('level-search'));
+      await tester.enterText(search, 'wc-sorting-basics');
+      await tester.pumpAndSettle();
+      expect(find.text('Sorting Basics'), findsOneWidget);
+      expect(find.text('Recycling Rush'), findsNothing);
 
-    await _pumpAdminDashboard(tester);
-    await _openAdminModule(tester, 'levels');
-    await tester.pumpAndSettle();
+      final open = find.byKey(
+        const ValueKey('campaign-open-wc-sorting-basics'),
+      );
+      await tester.tap(open);
+      await tester.pumpAndSettle();
+      for (final tab in [
+        'General Information',
+        'Gameplay Content',
+        'Gameplay Rules',
+        'Progression',
+        'Publication',
+      ]) {
+        expect(
+          find.descendant(
+            of: find.byType(ChoiceChip),
+            matching: find.text(tab),
+          ),
+          findsOneWidget,
+        );
+      }
+      final title = find.byKey(const ValueKey('campaign-field-title'));
+      await tester.enterText(title, '');
+      await tester.tap(find.text('Publish'));
+      await tester.pumpAndSettle();
+      expect(find.text('Publication blocked'), findsOneWidget);
+      await tester.tap(find.text('Close'));
+      await tester.pumpAndSettle();
+      await tester.enterText(title, 'Sorting Basics Revised');
+      await tester.tap(find.text('Save draft'));
+      await tester.pumpAndSettle();
+      expect(find.text('Published · Draft'), findsOneWidget);
+      expect(find.text('v1'), findsOneWidget);
 
-    expect(find.text('Build a steady learning climb.'), findsOneWidget);
-    expect(find.text('First Sort'), findsOneWidget);
-    await tester.enterText(
-      find.byKey(const ValueKey('level-search')),
-      'Hazard',
-    );
-    await tester.tap(find.text('Filter'));
-    await tester.pumpAndSettle();
-    expect(find.text('Hazard Awareness'), findsOneWidget);
-    expect(find.text('First Sort'), findsNothing);
+      await tester.tap(open);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Publish'));
+      await tester.pumpAndSettle();
+      expect(find.text('Sorting Basics Revised'), findsOneWidget);
+      expect(find.text('v2'), findsOneWidget);
+      expect(find.text('Published · Draft'), findsNothing);
+      final actions = find.byKey(
+        const ValueKey('campaign-actions-wc-sorting-basics'),
+      );
+      await tester.tap(actions);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Version history'));
+      await tester.pumpAndSettle();
+      expect(find.text('Version 1 · Published'), findsOneWidget);
+      expect(find.text('Version 2 · Published'), findsOneWidget);
+    },
+  );
 
-    await tester.enterText(find.byKey(const ValueKey('level-search')), '');
-    await tester.tap(find.text('Filter'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Add New Level'));
-    await tester.pumpAndSettle();
-    await tester.enterText(
-      find.byKey(const ValueKey('level-title')),
-      'Neighborhood Sort',
-    );
-    await tester.enterText(
-      find.byKey(const ValueKey('level-description')),
-      'Practice sorting with everyday neighborhood items.',
-    );
-    await tester.tap(find.text('Create Level'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Neighborhood Sort'), findsOneWidget);
-  });
+  testWidgets(
+    'campaign stages and unlock requirements use the mobile catalog',
+    (tester) async {
+      tester.view.physicalSize = const Size(1280, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await _pumpAdminDashboard(tester);
+      await _openAdminModule(tester, 'levels', section: 'Stages');
+      expect(find.text('Depot Training'), findsOneWidget);
+      expect(find.text('Garden Foundations'), findsOneWidget);
+      expect(find.text('Research Foundations'), findsOneWidget);
+      expect(find.text('Edit stage'), findsNWidgets(12));
+      await _openAdminModule(tester, 'levels', section: 'Unlock Requirements');
+      expect(find.text('Depot Training'), findsOneWidget);
+      expect(find.text('Garden Foundations'), findsOneWidget);
+      expect(
+        find.textContaining('Complete Eco Sorting Master'),
+        findsOneWidget,
+      );
+    },
+  );
 
   testWidgets('remaining admin modules show their domain summaries', (
     tester,
@@ -239,8 +559,8 @@ void main() {
     await _pumpAdminDashboard(tester);
 
     final modules = [
-      ('levels', null, 'Build a steady learning climb.'),
-      ('waste', null, 'Give every waste item an accurate next step.'),
+      ('levels', null, 'Campaign management'),
+      ('waste', null, 'Centralized waste library'),
       ('waste', 'Categories', 'Make sorting streams unmistakable.'),
       ('quiz', null, 'Turn segregation knowledge into lasting habit.'),
       ('leaderboards', null, 'Celebrate steady learning progress.'),
@@ -308,6 +628,31 @@ void main() {
       find.text('Management tools for this workspace are pending.'),
       findsOneWidget,
     );
+
+    await tester.tap(find.byTooltip('Open navigation menu'));
+    await tester.pumpAndSettle();
+    await _openAdminModule(tester, 'waste');
+    expect(
+      find.byKey(const ValueKey('admin-quick-section-Waste Items')),
+      findsNothing,
+    );
+    expect(
+      find.byKey(const ValueKey('admin-quick-section-Categories')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey('admin-quick-section-Material Types')),
+      findsNothing,
+    );
+    expect(
+      find.byKey(const ValueKey('admin-quick-section-Game Bins')),
+      findsNothing,
+    );
+    final editBanana = find.byTooltip('Edit Banana peel');
+    await tester.ensureVisible(editBanana);
+    await tester.tap(editBanana);
+    await tester.pumpAndSettle();
+    expect(find.text('Edit Banana peel'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -446,7 +791,7 @@ void main() {
       expect(find.text('Game Mode Performance'), findsOneWidget);
       expect(find.text('Category Coverage'), findsOneWidget);
       expect(find.text('Frequently Missed Items'), findsOneWidget);
-      expect(find.text('Soiled paper tissue'), findsOneWidget);
+      expect(find.text('Used tissue'), findsOneWidget);
 
       await tester.ensureVisible(find.text('Print'));
       await tester.tap(find.text('Print'));
@@ -461,7 +806,7 @@ void main() {
       await tester.ensureVisible(find.text('Review guidance').first);
       await tester.tap(find.text('Review guidance').first);
       await tester.pumpAndSettle();
-      expect(find.text('Soiled paper tissue'), findsOneWidget);
+      expect(find.text('Used tissue'), findsOneWidget);
     },
   );
 
@@ -474,7 +819,7 @@ void main() {
     await _pumpAdminDashboard(tester);
     await _openAdminModule(tester, 'waste');
     await tester.pumpAndSettle();
-    expect(find.text('Fallen dry leaves'), findsOneWidget);
+    expect(find.text('Banana peel'), findsOneWidget);
 
     await tester.enterText(
       find.byKey(const ValueKey('waste-item-search')),
@@ -483,8 +828,8 @@ void main() {
     await tester.tap(find.text('Filter'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Fluorescent light tube'), findsOneWidget);
-    expect(find.text('Fallen dry leaves'), findsNothing);
+    expect(find.text('Used fluorescent tube'), findsOneWidget);
+    expect(find.text('Banana peel'), findsNothing);
   });
 
   testWidgets('category shortcut filters the waste item catalog', (
@@ -500,12 +845,97 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Category Classification Reference'), findsOneWidget);
 
-    await tester.tap(find.text('View 2 items →').first);
+    await tester.tap(find.text('View items').first);
     await tester.pumpAndSettle();
-    expect(find.text('Fallen dry leaves'), findsOneWidget);
+    expect(find.text('Dry leaf'), findsOneWidget);
     expect(find.text('Banana peel'), findsOneWidget);
-    expect(find.text('Plastic snack wrapper'), findsNothing);
+    expect(find.text('Non-recyclable snack wrapper'), findsNothing);
   });
+
+  testWidgets(
+    'waste drafts validate Maze mappings and publish a stable level assignment',
+    (tester) async {
+      tester.view.physicalSize = const Size(1750, 1050);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await _pumpAdminDashboard(tester);
+      await _openAdminModule(tester, 'waste');
+      expect(find.text('40 specimens · 40 published'), findsOneWidget);
+      await tester.tap(find.text('Add Waste Item'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const ValueKey('waste-item-name')),
+        'Test sorting specimen',
+      );
+      await tester.tap(find.text('Education'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const ValueKey('waste-item-description')),
+        'A practice specimen.',
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey('waste-item-guidance')),
+        'Use the designated collection stream.',
+      );
+      await tester.tap(find.text('Games and visibility'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Available in Maze Waste Sorting'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Save item'));
+      await tester.pumpAndSettle();
+
+      await tester.enterText(
+        find.byKey(const ValueKey('waste-item-search')),
+        'test-sorting-specimen',
+      );
+      await tester.tap(find.text('Filter'));
+      await tester.pumpAndSettle();
+      expect(find.text('Test sorting specimen'), findsOneWidget);
+      expect(find.text('Draft'), findsOneWidget);
+      await tester.tap(find.byTooltip('Actions for Test sorting specimen'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Publish'));
+      await tester.pumpAndSettle();
+      final id = find.byKey(const ValueKey('waste-item-id'));
+      expect(
+        tester.widget<TextFormField>(id).initialValue,
+        'test-sorting-specimen',
+      );
+      await tester.tap(find.text('Publish item'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text(
+          'Choose a Maze destination that matches the material and category.',
+        ),
+        findsOneWidget,
+      );
+
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Item image URL or bundled asset path'),
+        'assets/expedition/games/waste/banana.webp',
+      );
+      await tester.tap(find.text('Games and visibility'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Available in Maze Waste Sorting'));
+      final assignments = find.text('Assign levels · Waste Catcher');
+      await tester.ensureVisible(assignments);
+      await tester.tap(assignments);
+      await tester.pumpAndSettle();
+      final firstLevel = find.text('1. Sorting Basics');
+      await tester.ensureVisible(firstLevel);
+      await tester.tap(firstLevel);
+      await tester.tap(find.text('Publish item'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Test sorting specimen'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Waste Catcher · Sorting Basics · Published'),
+        findsOneWidget,
+      );
+    },
+  );
 
   testWidgets('quiz bank filters and adds a question', (tester) async {
     tester.view.physicalSize = const Size(1280, 900);
@@ -555,54 +985,250 @@ void main() {
     );
   });
 
-  testWidgets('player management filters, views, and updates players', (
-    tester,
-  ) async {
-    tester.view.physicalSize = const Size(1280, 900);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
+  testWidgets(
+    'player roster sorts, filters, paginates, and opens the demo profile',
+    (tester) async {
+      tester.view.physicalSize = const Size(1280, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
 
-    await _pumpAdminDashboard(tester);
-    await _openAdminModule(tester, 'players');
-    await tester.pumpAndSettle();
+      await _pumpAdminDashboard(tester);
+      await _openAdminModule(tester, 'players');
 
-    expect(find.text('Know who is learning.'), findsOneWidget);
-    expect(find.text('PLAYER ID'), findsOneWidget);
-    expect(find.text('Lucas Martin'), findsOneWidget);
-    expect(find.text('Amara Santos'), findsOneWidget);
+      expect(find.text('Player roster'), findsOneWidget);
+      expect(find.byTooltip('View Lucas Martin').hitTestable(), findsOneWidget);
+      for (final heading in [
+        'PLAYER ID',
+        'AVATAR',
+        'FULL NAME',
+        'USERNAME',
+        'EMAIL',
+        'PLAYER LEVEL',
+        'XP',
+        'STARS',
+        'ECOCOINS',
+        'GAMES PLAYED',
+        'LAST ACTIVE',
+        'ACCOUNT STATUS',
+        'ACTIONS',
+      ]) {
+        expect(find.text(heading), findsOneWidget);
+      }
+      expect(find.text('Lucas Martin'), findsOneWidget);
+      expect(find.text('Amara Santos'), findsNothing);
+      await tester.ensureVisible(find.byTooltip('Next player page'));
+      await tester.tap(find.byTooltip('Next player page'));
+      await tester.pumpAndSettle();
+      expect(find.text('Amara Santos'), findsOneWidget);
+      expect(find.text('Page 2 of 2'), findsOneWidget);
 
-    await tester.enterText(
-      find.byKey(const ValueKey('player-search')),
-      'ES-1047',
-    );
-    await tester.tap(find.text('Filter'));
-    await tester.pumpAndSettle();
-    expect(find.text('Liam Chen'), findsOneWidget);
-    expect(find.text('Lucas Martin'), findsNothing);
+      await tester.ensureVisible(find.text('FULL NAME'));
+      await tester.tap(find.text('FULL NAME'));
+      await tester.pumpAndSettle();
+      expect(find.text('Page 1 of 2'), findsOneWidget);
+      expect(find.text('Amara Santos'), findsOneWidget);
 
-    await tester.ensureVisible(find.byTooltip('View Liam Chen'));
-    await tester.tap(find.byTooltip('View Liam Chen'));
-    await tester.pumpAndSettle();
-    expect(find.text('liam@example.com'), findsOneWidget);
-    await tester.tap(find.text('Close'));
-    await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byKey(const ValueKey('player-search')));
+      await tester.enterText(
+        find.byKey(const ValueKey('player-search')),
+        'ES-1047',
+      );
+      await tester.tap(find.text('Filter'));
+      await tester.pumpAndSettle();
+      expect(find.text('Liam Chen'), findsOneWidget);
+      expect(find.text('Lucas Martin'), findsNothing);
 
-    await tester.enterText(find.byKey(const ValueKey('player-search')), '');
-    await tester.tap(find.byKey(const ValueKey('player-status-filter')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Inactive').last);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Filter'));
-    await tester.pumpAndSettle();
-    expect(find.text('Lucas Martin'), findsOneWidget);
-    expect(find.text('Maya Patel'), findsOneWidget);
-    expect(find.text('Olivia Kim'), findsNothing);
+      await tester.tap(find.text('Liam Chen'));
+      await tester.pumpAndSettle();
+      expect(find.text('Player Profile'), findsOneWidget);
+      expect(find.text('liam@example.com'), findsOneWidget);
+      for (final tab in [
+        'overview',
+        'progression',
+        'gameHistory',
+        'performance',
+        'wallet',
+        'collection',
+        'equipment',
+        'achievements',
+        'dailyChallenges',
+        'ecoArchive',
+        'accountActivity',
+      ]) {
+        expect(find.byKey(ValueKey('player-tab-$tab')), findsOneWidget);
+      }
+      await tester.tap(find.byKey(const ValueKey('player-tab-gameHistory')));
+      await tester.pumpAndSettle();
+      expect(find.text('1,985'), findsOneWidget);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
 
-    await tester.tap(find.byTooltip('Activate Lucas Martin'));
-    await tester.pumpAndSettle();
-    expect(find.text('Lucas Martin is now active.'), findsOneWidget);
-  });
+      await tester.enterText(find.byKey(const ValueKey('player-search')), '');
+      await tester.tap(find.byKey(const ValueKey('player-status-filter')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Deactivated').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Filter'));
+      await tester.pumpAndSettle();
+      expect(find.text('Lucas Martin'), findsOneWidget);
+      expect(find.text('Maya Patel'), findsOneWidget);
+      expect(find.text('Olivia Kim'), findsNothing);
+
+      final manage = find.byTooltip('Manage Lucas Martin');
+      await tester.ensureVisible(manage);
+      await tester.tap(manage);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Reactivate Account'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Confirm'));
+      await tester.pumpAndSettle();
+      expect(find.text('This field is required.'), findsOneWidget);
+      await tester.enterText(
+        find.byKey(const ValueKey('player-form-reason')),
+        'Demo reactivation test',
+      );
+      await tester.tap(find.text('Confirm'));
+      await tester.pumpAndSettle();
+      expect(find.text('Demo player updated.'), findsOneWidget);
+      expect(find.text('Active'), findsWidgets);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.text('Lucas Martin'), findsNothing);
+      expect(find.text('Maya Patel'), findsOneWidget);
+
+      tester.view.physicalSize = const Size(390, 844);
+      await tester.pumpAndSettle();
+      expect(find.text('Full table'), findsOneWidget);
+      final mobileView = find.byTooltip('View Maya Patel');
+      await tester.ensureVisible(mobileView);
+      expect(mobileView.hitTestable(), findsOneWidget);
+      await tester.tap(mobileView);
+      await tester.pumpAndSettle();
+      final selector = find.byKey(const ValueKey('player-profile-section'));
+      await tester.ensureVisible(selector);
+      await tester.tap(selector);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Game History').last);
+      await tester.pumpAndSettle();
+      expect(find.text('No records in this section.'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'player service permissions gate exports and documented corrections',
+    (tester) async {
+      tester.view.physicalSize = const Size(1280, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      const player = {
+        'id': 'P-123',
+        'fullName': 'Test Explorer',
+        'username': 'test-explorer',
+        'email': 'test@example.com',
+        'status': 'active',
+        'level': 4,
+        'xp': 120,
+        'ecoCoins': 55,
+        'permissions': ['reviewSessions', 'requestCorrection'],
+      };
+      final actions = <Object?>[];
+      final client = MockClient((request) async {
+        if (request.method == 'POST') {
+          expect(request.url.path, '/api/players/P-123/actions');
+          actions.add(jsonDecode(request.body));
+          return http.Response('', 202);
+        }
+        expect(request.method, 'GET');
+        final payload = request.url.path == '/api/players'
+            ? {
+                'players': [player],
+                'canExport': false,
+              }
+            : {
+                'player': player,
+                'sections': {
+                  'gameHistory': [
+                    {
+                      'title': 'Flagged session',
+                      'fields': {'Score': 7},
+                      'flagged': true,
+                    },
+                    {
+                      'title': 'Ordinary session',
+                      'fields': {'Score': 8},
+                    },
+                  ],
+                  'wallet': [],
+                },
+              };
+        return http.Response(jsonEncode(payload), 200);
+      });
+      addTearDown(client.close);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: AdminDashboard(
+            playersApiUrl: 'https://players.example.com/api/players',
+            playersClient: client,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await _openAdminModule(tester, 'players');
+      expect(find.text('Lucas Martin'), findsNothing);
+      final export = find.ancestor(
+        of: find.text('Export CSV'),
+        matching: find.byWidgetPredicate((widget) => widget is OutlinedButton),
+      );
+      expect(tester.widget<OutlinedButton>(export).onPressed, isNull);
+
+      await tester.tap(find.text('Test Explorer'));
+      await tester.pumpAndSettle();
+      final edit = find.byKey(const ValueKey('player-action-editProfile'));
+      expect(tester.widget<OutlinedButton>(edit).onPressed, isNull);
+      await tester.tap(
+        find.byKey(const ValueKey('player-action-reviewSessions')),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Suspicious Sessions'), findsOneWidget);
+      expect(find.text('Flagged session'), findsOneWidget);
+      expect(find.text('Ordinary session'), findsNothing);
+
+      tester.view.physicalSize = const Size(390, 844);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      final correction = find.byKey(
+        const ValueKey('player-action-requestCorrection'),
+      );
+      await tester.ensureVisible(correction);
+      await tester.tap(correction);
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const ValueKey('player-form-reference')),
+        'TICKET-123',
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey('player-form-reason')),
+        'Verify the recorded match.',
+      );
+      await tester.tap(find.text('Submit request'));
+      await tester.pumpAndSettle();
+      expect(actions, [
+        {
+          'action': 'requestCorrection',
+          'area': 'Scores',
+          'reference': 'TICKET-123',
+          'reason': 'Verify the recorded match.',
+        },
+      ]);
+      expect(
+        find.text('Correction request submitted for review.'),
+        findsOneWidget,
+      );
+    },
+  );
 
   testWidgets(
     'landing page hero section renders mascot, headline, ctas, and environment',

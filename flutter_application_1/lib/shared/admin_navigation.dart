@@ -12,11 +12,7 @@ enum _AdminModule {
     'System Overview',
     'Recent Activities',
   ]),
-  players('Player Management', Icons.groups_outlined, [
-    'All Players',
-    'Account Status',
-    'Player Details',
-  ]),
+  players('Player Management', Icons.groups_outlined, ['All Players']),
   games('Game Management', Icons.sports_esports_outlined, [
     'Waste Catcher',
     'Maze Waste Sorting',
@@ -27,12 +23,7 @@ enum _AdminModule {
     'Levels',
     'Unlock Requirements',
   ]),
-  waste('Waste Library', Icons.recycling_rounded, [
-    'Waste Items',
-    'Categories',
-    'Material Types',
-    'Game Bins',
-  ]),
+  waste('Waste Library', Icons.recycling_rounded, ['Categories']),
   quiz('Eco Quiz Management', Icons.quiz_outlined, [
     'Question Bank',
     'Topics',
@@ -317,8 +308,8 @@ extension _AdminNavigation on _AdminDashboardState {
             const SizedBox(width: 10),
             Expanded(
               child: Text(
-                _selectedSection != null
-                    ? '${_selectedModule.label} / $_selectedSection'
+                _visibleAdminSection != null
+                    ? '${_selectedModule.label} / $_visibleAdminSection'
                     : _selectedModule.label,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
