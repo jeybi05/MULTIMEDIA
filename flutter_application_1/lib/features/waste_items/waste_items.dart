@@ -578,12 +578,16 @@ extension _WasteItemsPage on _AdminDashboardState {
           ) ??
           const <_WasteItem>[];
       return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 16,
         children: [
-          Text(
-            'Specimen Library',
-            style: Theme.of(context).textTheme.headlineSmall,
+          const _AdminSurface(
+            padding: EdgeInsets.all(_adminInset),
+            child: _AdminPanelHeading(
+              'Specimen Library',
+              'Browse published specimens and educational guidance for the mobile Eco Archive.',
+              icon: Icons.auto_stories_rounded,
+            ),
           ),
           if (snapshot.connectionState == ConnectionState.waiting)
             const LinearProgressIndicator()
@@ -611,7 +615,7 @@ class _WasteDesktopRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-    color: header ? const Color(0xFFEAF4ED) : null,
+    color: header ? _adminTableHeader : null,
     padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
     child: DefaultTextStyle.merge(
       style: const TextStyle(
@@ -675,26 +679,12 @@ class _WasteStatusBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final (color, background) = switch (status) {
-      'Published' => (const Color(0xFF17613C), const Color(0xFFE3F2E7)),
-      'Draft' => (const Color(0xFF77591B), const Color(0xFFFAEFD3)),
-      _ => (const Color(0xFF496059), const Color(0xFFEBF0ED)),
+    final tone = switch (status) {
+      'Published' => _AdminTone.positive,
+      'Draft' => _AdminTone.caution,
+      _ => _AdminTone.neutral,
     };
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-      decoration: BoxDecoration(
-        color: background,
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Text(
-        status,
-        style: TextStyle(
-          color: color,
-          fontSize: 12,
-          fontWeight: FontWeight.w700,
-        ),
-      ),
-    );
+    return _AdminStatus(status, tone);
   }
 }
 

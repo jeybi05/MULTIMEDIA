@@ -65,8 +65,18 @@ flutter:
     - assets/images/
     - assets/expedition/
     - assets/expedition/games/
+    - assets/expedition/games/bins/
     - assets/expedition/games/stages/
     - assets/expedition/games/waste/
+    - assets/expedition/metrics/
+    - assets/expedition/players/
+    - assets/expedition/reports/
+    - assets/expedition/public/
+    - assets/fonts/Outfit-OFL.txt
+  fonts:
+    - family: Outfit
+      fonts:
+        - asset: assets/fonts/Outfit.ttf
 
   # To add assets to your application, add an assets section, like this:
   # assets:

@@ -1,9 +1,9 @@
 part of '../../main.dart';
 
 enum _ManagedGame {
-  catcher('Waste Catcher', Color(0xFF21894F)),
-  maze('Maze Waste Sorting', Color(0xFFB17520)),
-  quiz('Eco Quiz', Color(0xFF17647A));
+  catcher('Waste Catcher', Color(0xFFA65319)),
+  maze('Maze Waste Sorting', Color(0xFF217352)),
+  quiz('Eco Quiz', Color(0xFF6541A2));
 
   const _ManagedGame(this.nameOnMenu, this.color);
   final String nameOnMenu;

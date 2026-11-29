@@ -77,102 +77,530 @@ extension _GameModeManagementPage on _AdminDashboardState {
               final num value => value,
               _ => game.index + 1,
             };
-        final first = order(a);
-        final second = order(b);
-        return first.compareTo(second);
+        return order(a).compareTo(order(b));
       });
+
+    final totalLevels = _ManagedGame.values.fold<int>(
+      0,
+      (sum, g) => sum + catalog.levels(g).length,
+    );
+    final totalStars = totalLevels * 3;
+    final totalSpecimens = catalog.wasteLibrary?.items.length ?? 40;
+    final totalQuestions = catalog.questions.length;
+
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: 16,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 18,
       children: [
-        const Text(
-          'Official games',
-          style: TextStyle(
-            color: _adminRail,
-            fontSize: 27,
-            fontWeight: FontWeight.w800,
-          ),
+        _GameCinematicHero(
+          eyebrow: 'ECOSORT GAME CONTROL CENTER',
+          title: 'Game settings overview',
+          description:
+              'Inspect and manage the three official EcoSort game stations, campaign definitions, waste classifications, and quiz bank configurations.',
+          gradientColors: const [
+            Color(0xFF0E2A23),
+            Color(0xFF17493B),
+            Color(0xFF216651),
+          ],
+          accent: _playerJade,
+          backdropAsset: 'assets/expedition/games/campaign-depot.webp',
+          mascotAsset: 'assets/expedition/games/mascot-ocean-guardian.png',
+          bannerArt: 'assets/expedition/games/campaign-depot.webp',
+          badges: [
+            _GameSourceBadge(
+              label: _gameService == null
+                  ? 'Bundled mobile catalog · Session-local edits'
+                  : 'Remote game service',
+              color: _adminEmerald,
+              icon: _gameService == null
+                  ? Icons.laptop_mac_rounded
+                  : Icons.cloud_done_outlined,
+            ),
+          ],
+          metrics: [
+            ('Game stations', '${games.length}'),
+            ('Total stages', '12'),
+            ('Campaign levels', '$totalLevels'),
+            ('Available stars', '$totalStars'),
+          ],
         ),
         if (_gameService == null)
-          const Text(
-            'Demo settings stay in this console session.',
-            style: TextStyle(color: _muted),
+          _gameNotice(
+            icon: Icons.info_outline_rounded,
+            child: const Text('Demo settings stay in this console session.'),
           ),
         if (remote.values.any((game) => game == null))
-          const Text(
-            'Some records are unavailable. Bundled game information is shown where needed.',
-            style: TextStyle(color: _muted),
+          _gameNotice(
+            icon: Icons.cloud_off_outlined,
+            child: const Text(
+              'Some records are unavailable. Bundled game information is shown where needed.',
+            ),
           ),
-        LayoutBuilder(
-          builder: (context, constraints) {
-            final columns = constraints.maxWidth >= 800
-                ? 3
-                : constraints.maxWidth >= 480
-                ? 2
-                : 1;
-            const gap = 14.0;
-            final width =
-                (constraints.maxWidth - gap * (columns - 1)) / columns;
-            return Wrap(
-              spacing: gap,
-              runSpacing: gap,
-              children: [
-                for (final game in games)
-                  SizedBox(
-                    width: width,
-                    child: _PlayerSurface(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          _ManagedGameArt(
-                            value: information[game]?['thumbnail'],
-                            height: 142,
-                          ),
-                          Padding(
-                            padding: const EdgeInsets.all(14),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              spacing: 8,
-                              children: [
-                                Text(
-                                  information[game]?['title']?.toString() ??
-                                      game.nameOnMenu,
-                                  style: const TextStyle(
-                                    fontSize: 17,
-                                    fontWeight: FontWeight.w800,
-                                    color: _adminRail,
-                                  ),
-                                ),
-                                Text(
-                                  information[game]?['description']
-                                          ?.toString() ??
-                                      '',
-                                  style: const TextStyle(color: _muted),
-                                ),
-                                Text(
-                                  '${catalog.levels(game).where((level) => level.published).length} bundled campaign levels',
-                                ),
-                                FilledButton.tonal(
-                                  onPressed: () => _openAdminSection(
-                                    _AdminModule.games,
-                                    game.nameOnMenu,
-                                  ),
-                                  child: const Text('Manage game'),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-              ],
-            );
-          },
+        _GameEqualGrid(
+          desktopColumns: 6,
+          tabletColumns: 3,
+          desktopBreakpoint: 1180,
+          tabletBreakpoint: 560,
+          gap: 12,
+          children: [
+            _GameKpiCard(
+              label: 'Active stations',
+              value: '${games.length}',
+              icon: Icons.sports_esports_rounded,
+              color: _playerJade,
+            ),
+            const _GameKpiCard(
+              label: 'Campaign stages',
+              value: '12',
+              icon: Icons.flag_rounded,
+              color: _playerTeal,
+            ),
+            _GameKpiCard(
+              label: 'Campaign levels',
+              value: '$totalLevels',
+              icon: Icons.layers_rounded,
+              color: _playerLime,
+            ),
+            _GameKpiCard(
+              label: 'Available stars',
+              value: '$totalStars',
+              icon: Icons.star_rounded,
+              color: _playerGold,
+            ),
+            _GameKpiCard(
+              label: 'Waste specimens',
+              value: '$totalSpecimens',
+              icon: Icons.recycling_rounded,
+              color: const Color(0xFFC2590A),
+            ),
+            _GameKpiCard(
+              label: 'Quiz questions',
+              value: '$totalQuestions',
+              icon: Icons.quiz_rounded,
+              color: _playerViolet,
+            ),
+          ],
         ),
+        const _PlayerPanelTitle(
+          'Official games',
+          Icons.sports_esports_rounded,
+          subtitle: 'Select a game station to inspect rules, content, and availability',
+          color: _playerJade,
+        ),
+        _GameEqualGrid(
+          desktopColumns: 3,
+          tabletColumns: 2,
+          desktopBreakpoint: 960,
+          tabletBreakpoint: 600,
+          gap: 16,
+          children: [
+            for (final game in games)
+              _overviewGameCard(catalog, game, information[game] ?? const {}),
+          ],
+        ),
+        _overviewComparisonPanel(catalog, information),
+        _overviewActionsAndSyncPanel(catalog),
       ],
     );
   }
+
+  Widget _overviewGameCard(
+    _GameCatalog catalog,
+    _ManagedGame game,
+    _GameJson info,
+  ) {
+    final spec = _GameThemeSpec.of(game);
+    final available = info['available'] == true;
+    final levels = catalog.levels(game);
+    final publishedCount = levels.where((level) => level.published).length;
+    final title = info['title']?.toString() ?? game.nameOnMenu;
+    final description = info['description']?.toString() ?? '';
+
+    return _PlayerPanelSurface(
+      tint: spec.accent,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Stack(
+            children: [
+              ClipRRect(
+                borderRadius: const BorderRadius.vertical(
+                  top: Radius.circular(15),
+                ),
+                child: AspectRatio(
+                  aspectRatio: 16 / 9,
+                  child: _ManagedGameArt(value: info['thumbnail']),
+                ),
+              ),
+              Positioned(
+                top: 10,
+                left: 10,
+                child: _ManagedGameBadge(
+                  icon: available
+                      ? Icons.check_circle_outline
+                      : Icons.pause_circle_outline,
+                  label: available ? 'Enabled' : 'Disabled',
+                  color: available ? _adminEmerald : _adminGold,
+                  fill: Colors.black.withValues(alpha: .65),
+                ),
+              ),
+            ],
+          ),
+          _GameCardBody(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: 10,
+                children: [
+                  Row(
+                    spacing: 8,
+                    children: [
+                      _PlayerEmblem(spec.icon, spec.accent, size: 32),
+                      Expanded(
+                        child: Text(
+                          title,
+                          style: const TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w800,
+                            color: _adminRail,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  Text(
+                    description,
+                    style: const TextStyle(color: _muted, height: 1.4),
+                  ),
+                  const _GameCardSpacer(),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    children: [
+                      _GameSourceBadge(
+                        label: '$publishedCount bundled campaign levels',
+                        color: spec.accent,
+                        icon: Icons.layers_outlined,
+                      ),
+                      const _GameSourceBadge(
+                        label: '4 stages · 60 stars',
+                        color: _playerGold,
+                        icon: Icons.star_outline_rounded,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 2),
+                  Row(
+                    spacing: 8,
+                    children: [
+                      Expanded(
+                        child: FilledButton.icon(
+                          style: FilledButton.styleFrom(
+                            backgroundColor: spec.accent,
+                            foregroundColor: Colors.white,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                          ),
+                          onPressed: () => _openAdminSection(
+                            _AdminModule.games,
+                            game.nameOnMenu,
+                          ),
+                          icon: const Icon(Icons.settings_rounded, size: 17),
+                          label: const Text('Manage game'),
+                        ),
+                      ),
+                      OutlinedButton(
+                        onPressed: _savingGames.contains(game)
+                            ? null
+                            : () => _saveGame(game, {
+                                'general': {'available': !available},
+                              }),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: spec.accent,
+                          side: BorderSide(
+                            color: spec.accent.withValues(alpha: .35),
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                        ),
+                        child: Text(available ? 'Disable' : 'Enable'),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _overviewComparisonPanel(
+    _GameCatalog catalog,
+    Map<_ManagedGame, _GameJson> information,
+  ) {
+    return _PlayerPanelSurface(
+      child: Padding(
+        padding: const EdgeInsets.all(18),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 14,
+          children: [
+            const _PlayerPanelTitle(
+              'Configuration comparison',
+              Icons.table_chart_outlined,
+              subtitle: 'Side-by-side catalog structure and rules across all three official games',
+              color: _playerTeal,
+            ),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: DataTable(
+                headingRowColor: const WidgetStatePropertyAll(_expeditionMint),
+                columns: const [
+                  DataColumn(label: Text('Game')),
+                  DataColumn(label: Text('Stages')),
+                  DataColumn(label: Text('Levels')),
+                  DataColumn(label: Text('Max stars')),
+                  DataColumn(label: Text('Timer support')),
+                  DataColumn(label: Text('Content model')),
+                  DataColumn(label: Text('Source & sync')),
+                ],
+                rows: [
+                  for (final game in _ManagedGame.values)
+                    DataRow(
+                      cells: [
+                        DataCell(
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            spacing: 8,
+                            children: [
+                              _PlayerEmblem(
+                                _GameThemeSpec.of(game).icon,
+                                _GameThemeSpec.of(game).accent,
+                                size: 26,
+                              ),
+                              Text(
+                                game.nameOnMenu,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                  color: _adminRail,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const DataCell(Text('4')),
+                        DataCell(Text('${catalog.levels(game).length}')),
+                        DataCell(Text('${catalog.levels(game).length * 3}')),
+                        DataCell(
+                          Text(switch (game) {
+                            _ManagedGame.catcher => 'Timed rounds (seconds)',
+                            _ManagedGame.maze => 'Timed maze runs (seconds)',
+                            _ManagedGame.quiz => 'Untimed / optional timer',
+                          }),
+                        ),
+                        DataCell(
+                          Text(switch (game) {
+                            _ManagedGame.catcher =>
+                              '4 waste streams · ${catalog.itemsFor(game).length} specimens',
+                            _ManagedGame.maze =>
+                              '5 material bays · ${catalog.itemsFor(game).length} specimens',
+                            _ManagedGame.quiz =>
+                              '6 formats · ${catalog.questions.length} questions',
+                          }),
+                        ),
+                        DataCell(
+                          Text(
+                            _gameService == null
+                                ? 'Bundled mobile · Session-local'
+                                : 'Remote service connected',
+                          ),
+                        ),
+                      ],
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _overviewActionsAndSyncPanel(_GameCatalog catalog) {
+    final shortcuts = [
+      (
+        'Manage Waste Catcher',
+        Icons.delete_sweep_rounded,
+        _GameThemeSpec.of(_ManagedGame.catcher).accent,
+        () => _openAdminSection(_AdminModule.games, 'Waste Catcher'),
+      ),
+      (
+        'Manage Maze Waste Sorting',
+        Icons.route_rounded,
+        _GameThemeSpec.of(_ManagedGame.maze).accent,
+        () => _openAdminSection(_AdminModule.games, 'Maze Waste Sorting'),
+      ),
+      (
+        'Manage Eco Quiz',
+        Icons.school_rounded,
+        _GameThemeSpec.of(_ManagedGame.quiz).accent,
+        () => _openAdminSection(_AdminModule.games, 'Eco Quiz'),
+      ),
+      (
+        'Manage Stages',
+        Icons.flag_rounded,
+        _playerTeal,
+        () => _openAdminSection(_AdminModule.levels, 'Stages'),
+      ),
+      (
+        'Manage Levels',
+        Icons.layers_rounded,
+        _playerJade,
+        () => _openAdminSection(_AdminModule.levels, 'Levels'),
+      ),
+      (
+        'Review Unlock Requirements',
+        Icons.lock_open_rounded,
+        _playerGold,
+        () => _openAdminSection(_AdminModule.levels, 'Unlock Requirements'),
+      ),
+      (
+        'Open Question Bank',
+        Icons.quiz_rounded,
+        _playerViolet,
+        () => _openAdminSection(_AdminModule.quiz, 'Question Bank'),
+      ),
+      (
+        'Review Quiz Assignments',
+        Icons.assignment_turned_in_rounded,
+        _playerLime,
+        () => _openAdminSection(_AdminModule.quiz, 'Level Assignments'),
+      ),
+    ];
+
+    return _PlayerPanels([
+      _PlayerAnalyticsPanel(
+        title: const _PlayerPanelTitle(
+          'Quick management actions',
+          Icons.bolt_rounded,
+          subtitle: 'Jump directly to any Game Management workspace',
+          color: _playerJade,
+        ),
+        child: Wrap(
+          spacing: 10,
+          runSpacing: 10,
+          children: [
+            for (final (label, icon, color, onTap) in shortcuts)
+              OutlinedButton.icon(
+                onPressed: onTap,
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: color,
+                  side: BorderSide(color: color.withValues(alpha: .35)),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 12,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(11),
+                  ),
+                ),
+                icon: Icon(icon, size: 18),
+                label: Text(
+                  label,
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+              ),
+          ],
+        ),
+      ),
+      _PlayerAnalyticsPanel(
+        title: const _PlayerPanelTitle(
+          'Configuration & synchronization status',
+          Icons.sync_alt_rounded,
+          subtitle: 'Honest separation between bundled definitions, session edits, and Supabase',
+          color: _playerTeal,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 10,
+          children: [
+            _syncStatusRow(
+              'Bundled mobile catalog',
+              '60 levels, 12 stages, 40 specimens, and 126 Eco Quiz questions loaded from verified mobile definitions.',
+              Icons.inventory_2_outlined,
+              _playerJade,
+            ),
+            _syncStatusRow(
+              'Session-local administrative edits',
+              _gameService == null
+                  ? 'Edits to game availability, level rules, and drafts remain in this browser session.'
+                  : 'Connected to configured game HTTP endpoint for remote reads and patches.',
+              Icons.laptop_mac_rounded,
+              _playerGold,
+            ),
+            _syncStatusRow(
+              'Supabase online integration',
+              widget.supabase == null
+                  ? 'Not connected in local demo mode. Online Eco Quiz pilot and Auth roster remain read-only.'
+                  : 'Connected for read-only Auth roster, Eco Archive, and online Eco Quiz pilot submissions.',
+              Icons.cloud_outlined,
+              _playerTeal,
+            ),
+          ],
+        ),
+      ),
+    ], flex: const [3, 2]);
+  }
+
+  Widget _syncStatusRow(
+    String title,
+    String detail,
+    IconData icon,
+    Color color,
+  ) => Container(
+    padding: const EdgeInsets.all(12),
+    decoration: BoxDecoration(
+      color: color.withValues(alpha: .06),
+      borderRadius: BorderRadius.circular(12),
+      border: Border.all(color: color.withValues(alpha: .2)),
+    ),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 10,
+      children: [
+        Icon(icon, size: 18, color: color),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 2,
+            children: [
+              Text(
+                title,
+                style: const TextStyle(
+                  fontWeight: FontWeight.w800,
+                  color: _adminRail,
+                  fontSize: 13.5,
+                ),
+              ),
+              Text(
+                detail,
+                style: const TextStyle(
+                  color: _muted,
+                  fontSize: 12.5,
+                  height: 1.35,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    ),
+  );
 
   Widget _managedGame(_GameCatalog catalog, _ManagedGame game) {
     final service = _gameService;
@@ -209,12 +637,15 @@ extension _GameModeManagementPage on _AdminDashboardState {
               true;
         }).length;
         final available = information['available'] == true;
+        final spec = _GameThemeSpec.of(game);
 
         return _ManagedGameLayout(
+          accent: spec.accent,
           hero: _gameHero(
             game,
             information,
             publishedLevels: publishedLevels,
+            totalLevels: levels.length,
             canEdit: canEdit,
             onEdit: () => _editGame(catalog, game, information),
             onToggle: () => _saveGame(game, {
@@ -245,11 +676,21 @@ extension _GameModeManagementPage on _AdminDashboardState {
                 ),
               ),
           ],
-          information: _gameInformation(game, information),
+          kpis: _gameSummaryKpis(catalog, game, levels.length),
+          information: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 16,
+            children: [
+              _gameInformation(game, information),
+              _gameDomainShowcase(catalog, game),
+            ],
+          ),
           levels: _gamePanel(
             'Level configuration',
             icon: Icons.tune_rounded,
-            accent: game.color,
+            accent: spec.accent,
+            subtitle:
+                'Inspect bundled mobile parameters and adjust session-local rules per campaign level',
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: 18,
@@ -284,8 +725,12 @@ extension _GameModeManagementPage on _AdminDashboardState {
                     final edit = FilledButton.icon(
                       key: const ValueKey('edit-managed-level'),
                       style: FilledButton.styleFrom(
-                        backgroundColor: _adminRailSelected,
+                        backgroundColor: spec.accent,
                         foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 18,
+                          vertical: 14,
+                        ),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(10),
                         ),
@@ -311,7 +756,7 @@ extension _GameModeManagementPage on _AdminDashboardState {
                           );
                   },
                 ),
-                ..._levelSections(catalog, game, rules),
+                ..._levelSections(catalog, game, level, rules),
               ],
             ),
           ),
@@ -325,117 +770,593 @@ extension _GameModeManagementPage on _AdminDashboardState {
     _ManagedGame game,
     _GameJson information, {
     required int publishedLevels,
+    required int totalLevels,
     required bool canEdit,
     required VoidCallback onEdit,
     required VoidCallback onToggle,
   }) {
     final available = information['available'] == true;
     final title = information['title']?.toString() ?? game.nameOnMenu;
-    final art = ClipRRect(
-      borderRadius: BorderRadius.circular(12),
-      child: AspectRatio(
-        key: const ValueKey('managed-game-banner'),
-        aspectRatio: 2,
-        child: _ManagedGameArt(value: information['banner']),
-      ),
-    );
-    final intro = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: 12,
-      children: [
-        Wrap(
-          spacing: 8,
-          runSpacing: 6,
-          children: [
-            _ManagedGameBadge(
-              icon: available
-                  ? Icons.check_circle_outline
-                  : Icons.pause_circle_outline,
-              label: available ? 'Enabled' : 'Disabled',
-              color: available ? _adminEmerald : _adminGold,
-            ),
-            _ManagedGameBadge(
-              icon: Icons.layers_outlined,
-              label: '$publishedLevels published levels',
-              color: _adminRailText,
-            ),
-          ],
+    final spec = _GameThemeSpec.of(game);
+
+    return _GameCinematicHero(
+      eyebrow: spec.eyebrow,
+      title: title,
+      description: information['description']?.toString() ?? '',
+      gradientColors: spec.gradientColors,
+      accent: spec.accent,
+      backdropAsset: spec.backdropAsset,
+      mascotAsset: spec.mascotAsset,
+      bannerArt: information['banner'],
+      bannerKey: const ValueKey('managed-game-banner'),
+      badges: [
+        _ManagedGameBadge(
+          icon: available
+              ? Icons.check_circle_outline
+              : Icons.pause_circle_outline,
+          label: available ? 'Enabled' : 'Disabled',
+          color: available ? _adminEmerald : _adminGold,
         ),
-        Semantics(
-          header: true,
-          child: Text(
-            title,
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 32,
-              fontWeight: FontWeight.w800,
-              height: 1.1,
+        _ManagedGameBadge(
+          icon: Icons.layers_outlined,
+          label: '$publishedLevels published levels',
+          color: _adminRailText,
+        ),
+      ],
+      metrics: [
+        ('Stages', '4'),
+        ('Levels', '$totalLevels'),
+        ('Max stars', '${totalLevels * 3}'),
+      ],
+      actions: [
+        FilledButton.icon(
+          style: FilledButton.styleFrom(
+            backgroundColor: spec.highlight,
+            foregroundColor: const Color(0xFF13261F),
+            disabledBackgroundColor: Colors.white12,
+            disabledForegroundColor: _adminRailMuted,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(10),
             ),
           ),
+          onPressed: canEdit ? onEdit : null,
+          icon: const Icon(Icons.edit_outlined, size: 17),
+          label: const Text(
+            'Edit game information',
+            style: TextStyle(fontWeight: FontWeight.w700),
+          ),
         ),
-        Text(
-          information['description']?.toString() ?? '',
-          style: const TextStyle(color: _adminRailText, height: 1.5),
-        ),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            FilledButton.icon(
-              style: FilledButton.styleFrom(
-                backgroundColor: _adminEmerald,
-                foregroundColor: _adminRail,
-                disabledBackgroundColor: Colors.white12,
-                disabledForegroundColor: _adminRailMuted,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10),
-                ),
-              ),
-              onPressed: canEdit ? onEdit : null,
-              icon: const Icon(Icons.edit_outlined, size: 17),
-              label: const Text('Edit game information'),
+        OutlinedButton(
+          style: OutlinedButton.styleFrom(
+            foregroundColor: _adminRailText,
+            disabledForegroundColor: _adminRailMuted,
+            side: BorderSide(color: Colors.white.withValues(alpha: .35)),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(10),
             ),
-            OutlinedButton(
-              style: OutlinedButton.styleFrom(
-                foregroundColor: _adminRailText,
-                disabledForegroundColor: _adminRailMuted,
-                side: const BorderSide(color: Color(0xFF63958D)),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10),
-                ),
-              ),
-              onPressed: canEdit ? onToggle : null,
-              child: Text(available ? 'Disable Mode' : 'Enable Mode'),
-            ),
-          ],
+          ),
+          onPressed: canEdit ? onToggle : null,
+          child: Text(available ? 'Disable Mode' : 'Enable Mode'),
         ),
       ],
     );
+  }
 
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(16),
-        gradient: const LinearGradient(
-          colors: [_adminRail, _adminRailSelected],
+  Widget _gameSummaryKpis(
+    _GameCatalog catalog,
+    _ManagedGame game,
+    int levelCount,
+  ) {
+    final spec = _GameThemeSpec.of(game);
+    final itemsCount = catalog.itemsFor(game).length;
+    return _GameEqualGrid(
+      desktopColumns: 5,
+      tabletColumns: 3,
+      desktopBreakpoint: 1120,
+      tabletBreakpoint: 620,
+      gap: 12,
+      children: [
+        _GameKpiCard(
+          label: 'Total stages',
+          value: '4',
+          icon: Icons.flag_rounded,
+          color: spec.accent,
         ),
+        _GameKpiCard(
+          label: 'Total levels',
+          value: '$levelCount',
+          icon: Icons.layers_rounded,
+          color: _playerJade,
+        ),
+        _GameKpiCard(
+          label: 'Available stars',
+          value: '${levelCount * 3}',
+          icon: Icons.star_rounded,
+          color: _playerGold,
+        ),
+        if (game == _ManagedGame.catcher) ...[
+          const _GameKpiCard(
+            label: 'Waste categories',
+            value: '4',
+            icon: Icons.delete_outline_rounded,
+            color: _playerTeal,
+          ),
+          _GameKpiCard(
+            label: 'Eligible specimens',
+            value: '$itemsCount',
+            icon: Icons.recycling_rounded,
+            color: _playerLime,
+          ),
+        ] else if (game == _ManagedGame.maze) ...[
+          const _GameKpiCard(
+            label: 'Material destinations',
+            value: '5',
+            icon: Icons.place_rounded,
+            color: _playerTeal,
+          ),
+          _GameKpiCard(
+            label: 'Eligible specimens',
+            value: '$itemsCount',
+            icon: Icons.eco_rounded,
+            color: _playerLime,
+          ),
+        ] else ...[
+          _GameKpiCard(
+            label: 'Question formats',
+            value: '${catalog.formats.length}',
+            icon: Icons.category_rounded,
+            color: _playerViolet,
+          ),
+          _GameKpiCard(
+            label: 'Bundled questions',
+            value: '${catalog.questions.length}',
+            icon: Icons.quiz_rounded,
+            color: _playerTeal,
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget _gameDomainShowcase(_GameCatalog catalog, _ManagedGame game) {
+    if (game == _ManagedGame.catcher) {
+      return _catcherClassificationShowcase(catalog);
+    }
+    if (game == _ManagedGame.maze) {
+      return _mazeMaterialShowcase(catalog);
+    }
+    return _quizFormatsShowcase(catalog);
+  }
+
+  Widget _catcherClassificationShowcase(_GameCatalog catalog) {
+    final waste = catalog.wasteLibrary;
+    const bins = [
+      (
+        'biodegradable',
+        'Biodegradable',
+        'assets/expedition/games/bins/bin_green.png',
+        Color(0xFF1B7A43),
+        'Food scraps, yard trimmings, and natural organic materials suitable for composting.',
       ),
-      child: Padding(
-        padding: const EdgeInsets.all(18),
-        child: LayoutBuilder(
-          builder: (context, constraints) => constraints.maxWidth >= 680
-              ? Row(
-                  spacing: 24,
-                  children: [
-                    Expanded(flex: 5, child: intro),
-                    Expanded(flex: 5, child: art),
-                  ],
-                )
-              : Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  spacing: 16,
-                  children: [art, intro],
-                ),
-        ),
+      (
+        'recyclable',
+        'Recyclable',
+        'assets/expedition/games/bins/bin_blue.png',
+        Color(0xFF1D6FB8),
+        'Clean paper, cardboard, metal cans, glass containers, and rigid plastics.',
+      ),
+      (
+        'residual',
+        'Residual',
+        'assets/expedition/games/bins/bin_amber.png',
+        Color(0xFFB4690E),
+        'Soiled packaging, wrappers, tissues, and non-recoverable everyday waste.',
+      ),
+      (
+        'special',
+        'Special Waste',
+        'assets/expedition/games/bins/bin_red.png',
+        Color(0xFFB33939),
+        'Batteries, electronics, bulbs, and hazardous household items requiring special handling.',
+      ),
+    ];
+
+    return _gamePanel(
+      'Waste classification showcase',
+      icon: Icons.delete_sweep_rounded,
+      accent: _GameThemeSpec.of(_ManagedGame.catcher).accent,
+      subtitle:
+          'Official four-bin Waste Catcher classification mapping from the mobile catalog',
+      child: _GameEqualGrid(
+        desktopColumns: 4,
+        tabletColumns: 2,
+        desktopBreakpoint: 1020,
+        tabletBreakpoint: 580,
+        gap: 12,
+        children: [
+          for (final (key, label, asset, color, description) in bins)
+            Builder(
+              builder: (context) {
+                final matched =
+                    waste?.items.values
+                        .where(
+                          (item) =>
+                              item.active &&
+                              item.catcher &&
+                              item.text('category') == key,
+                        )
+                        .toList() ??
+                    const [];
+                return Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: color.withValues(alpha: .05),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: color.withValues(alpha: .28)),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: 10,
+                    children: [
+                      Row(
+                        spacing: 10,
+                        children: [
+                          Image.asset(
+                            asset,
+                            width: 48,
+                            height: 48,
+                            fit: BoxFit.contain,
+                            excludeFromSemantics: true,
+                          ),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  label,
+                                  style: TextStyle(
+                                    color: color,
+                                    fontWeight: FontWeight.w800,
+                                    fontSize: 15,
+                                  ),
+                                ),
+                                Text(
+                                  '${matched.length} eligible specimens',
+                                  style: const TextStyle(
+                                    color: _muted,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                      Text(
+                        description,
+                        style: const TextStyle(
+                          color: _ink,
+                          fontSize: 12.5,
+                          height: 1.4,
+                        ),
+                      ),
+                      if (matched.isNotEmpty)
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 6,
+                          children: [
+                            for (final item in matched.take(3))
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 4,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: Colors.white,
+                                  borderRadius: BorderRadius.circular(20),
+                                  border: Border.all(color: _border),
+                                ),
+                                child: Text(
+                                  item.name,
+                                  style: const TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                      const _GameCardSpacer(),
+                      OutlinedButton.icon(
+                        onPressed: () =>
+                            _openAdminSection(_AdminModule.waste),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: color,
+                          side: BorderSide(color: color.withValues(alpha: .35)),
+                        ),
+                        icon: const Icon(Icons.visibility_outlined, size: 16),
+                        label: const Text('View items'),
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _mazeMaterialShowcase(_GameCatalog catalog) {
+    final waste = catalog.wasteLibrary;
+    const materials = [
+      (
+        'paper',
+        'Paper',
+        Icons.description_rounded,
+        Color(0xFF2563EB),
+        'Clean and dry paper fibers recovered by accepted paper collection programs.',
+      ),
+      (
+        'organic',
+        'Organic',
+        Icons.compost_rounded,
+        Color(0xFF16A34A),
+        'Food scraps and plant matter that break down in accepted organics streams.',
+      ),
+      (
+        'plastic',
+        'Plastic',
+        Icons.local_drink_rounded,
+        Color(0xFFD97706),
+        'Rigid plastic bottles and containers accepted for material recovery.',
+      ),
+      (
+        'glass',
+        'Glass',
+        Icons.wine_bar_rounded,
+        Color(0xFF0891B2),
+        'Glass jars and bottles routed to accepted glass recovery streams.',
+      ),
+      (
+        'metal',
+        'Metal',
+        Icons.settings_input_component_rounded,
+        Color(0xFF475569),
+        'Aluminum and steel cans recovered through accepted metal streams.',
+      ),
+    ];
+
+    return _gamePanel(
+      'Material destination showcase',
+      icon: Icons.place_rounded,
+      accent: _GameThemeSpec.of(_ManagedGame.maze).accent,
+      subtitle:
+          'Five Maze Waste Sorting material destinations using the shared mobile waste catalog',
+      child: _GameEqualGrid(
+        desktopColumns: 5,
+        tabletColumns: 2,
+        desktopBreakpoint: 1120,
+        tabletBreakpoint: 560,
+        gap: 12,
+        children: [
+          for (final (key, label, icon, color, description) in materials)
+            Builder(
+              builder: (context) {
+                final matched =
+                    waste?.items.values
+                        .where(
+                          (item) =>
+                              item.active &&
+                              item.maze &&
+                              item.text('mazeBin') == key,
+                        )
+                        .toList() ??
+                    const [];
+                return Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: color.withValues(alpha: .05),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: color.withValues(alpha: .28)),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: 9,
+                    children: [
+                      Row(
+                        spacing: 10,
+                        children: [
+                          _PlayerEmblem(icon, color, size: 38),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  label,
+                                  style: TextStyle(
+                                    color: color,
+                                    fontWeight: FontWeight.w800,
+                                    fontSize: 15,
+                                  ),
+                                ),
+                                Text(
+                                  '${matched.length} specimens',
+                                  style: const TextStyle(
+                                    color: _muted,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                      Text(
+                        description,
+                        style: const TextStyle(
+                          color: _ink,
+                          fontSize: 12.5,
+                          height: 1.4,
+                        ),
+                      ),
+                      const _GameCardSpacer(),
+                      if (matched.isNotEmpty)
+                        Text(
+                          matched.take(3).map((e) => e.name).join(' · '),
+                          style: const TextStyle(
+                            color: _muted,
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                    ],
+                  ),
+                );
+              },
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _quizFormatsShowcase(_GameCatalog catalog) {
+    const formats = [
+      (
+        'visual',
+        'Waste Identification',
+        Icons.image_search_rounded,
+        Color(0xFF6541A2),
+        'Identify the correct waste classification from a specimen illustration.',
+      ),
+      (
+        'material',
+        'Material Recognition',
+        Icons.category_rounded,
+        Color(0xFF0E7452),
+        'Determine the primary material stream or recovery category.',
+      ),
+      (
+        'truth',
+        'True or False',
+        Icons.rule_rounded,
+        Color(0xFF2563EB),
+        'Evaluate sorting claims and environmental handling statements.',
+      ),
+      (
+        'scenario',
+        'Field Scenario',
+        Icons.explore_rounded,
+        Color(0xFFC2590A),
+        'Choose the best sorting or waste-prevention action in a realistic scenario.',
+      ),
+      (
+        'matching',
+        'Matching',
+        Icons.compare_arrows_rounded,
+        Color(0xFF0891B2),
+        'Pair multiple waste specimens with their corresponding destinations.',
+      ),
+      (
+        'sequence',
+        'Sequence',
+        Icons.format_list_numbered_rounded,
+        Color(0xFFB45309),
+        'Arrange waste preparation or handling steps in the proper order.',
+      ),
+    ];
+
+    return _gamePanel(
+      'Educational question formats',
+      icon: Icons.auto_stories_rounded,
+      accent: _GameThemeSpec.of(_ManagedGame.quiz).accent,
+      subtitle:
+          'All six Eco Quiz formats supported by the bundled question bank',
+      child: _GameEqualGrid(
+        desktopColumns: 3,
+        tabletColumns: 2,
+        desktopBreakpoint: 960,
+        tabletBreakpoint: 560,
+        gap: 12,
+        children: [
+          for (final (key, label, icon, color, description) in formats)
+            Builder(
+              builder: (context) {
+                final count = catalog.questions
+                    .where((q) => _quizText(q, 'kind') == key)
+                    .length;
+                return Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: color.withValues(alpha: .05),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: color.withValues(alpha: .26)),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: 10,
+                    children: [
+                      Row(
+                        spacing: 10,
+                        children: [
+                          _PlayerEmblem(icon, color, size: 38),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  label,
+                                  style: TextStyle(
+                                    color: color,
+                                    fontWeight: FontWeight.w800,
+                                    fontSize: 15,
+                                  ),
+                                ),
+                                Text(
+                                  '$count bundled questions',
+                                  style: const TextStyle(
+                                    color: _muted,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                      Text(
+                        description,
+                        style: const TextStyle(
+                          color: _ink,
+                          fontSize: 12.5,
+                          height: 1.4,
+                        ),
+                      ),
+                      const _GameCardSpacer(),
+                      OutlinedButton.icon(
+                        onPressed: () {
+                          _quizSearch.clear();
+                          _quizTopic = _quizStatus = null;
+                          _quizFormat = key;
+                          _quizPage = 0;
+                          _openAdminSection(_AdminModule.quiz, 'Question Bank');
+                        },
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: color,
+                          side: BorderSide(color: color.withValues(alpha: .35)),
+                        ),
+                        icon: const Icon(Icons.filter_list_rounded, size: 16),
+                        label: const Text('View questions'),
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
+        ],
       ),
     );
   }
@@ -445,7 +1366,7 @@ extension _GameModeManagementPage on _AdminDashboardState {
         decoration: BoxDecoration(
           color: _expeditionMint,
           border: Border.all(color: _border),
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(12),
         ),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
@@ -465,6 +1386,8 @@ extension _GameModeManagementPage on _AdminDashboardState {
       );
 
   Widget _gameInformation(_ManagedGame game, _GameJson information) {
+    final spec = _GameThemeSpec.of(game);
+    final available = information['available'] == true;
     final thumbnail = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 8,
@@ -474,9 +1397,9 @@ extension _GameModeManagementPage on _AdminDashboardState {
           style: TextStyle(color: _adminRail, fontWeight: FontWeight.w800),
         ),
         ClipRRect(
-          borderRadius: BorderRadius.circular(9),
+          borderRadius: BorderRadius.circular(12),
           child: AspectRatio(
-            aspectRatio: 2,
+            aspectRatio: 16 / 9,
             child: _ManagedGameArt(value: information['thumbnail']),
           ),
         ),
@@ -505,10 +1428,10 @@ extension _GameModeManagementPage on _AdminDashboardState {
                   spacing: 8,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Icon(
+                    Icon(
                       Icons.check_circle_outline,
                       size: 17,
-                      color: _adminRailSelected,
+                      color: spec.accent,
                     ),
                     Expanded(
                       child: Text(
@@ -527,7 +1450,8 @@ extension _GameModeManagementPage on _AdminDashboardState {
     return _gamePanel(
       'General game information',
       icon: Icons.info_outline_rounded,
-      accent: game.color,
+      accent: spec.accent,
+      subtitle: 'Identity, display ordering, instructions, and availability status',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 16,
@@ -535,6 +1459,7 @@ extension _GameModeManagementPage on _AdminDashboardState {
           _gameFactGrid([
             ('Game ID', game.name),
             ('Display order', information['displayOrder']),
+            ('Session status', available ? 'Active' : 'Paused'),
             (
               'Maintenance message',
               maintenance == null || maintenance == ''
@@ -545,11 +1470,11 @@ extension _GameModeManagementPage on _AdminDashboardState {
           const Divider(height: 1, color: _border),
           LayoutBuilder(
             builder: (context, constraints) {
-              final art = SizedBox(width: 258, child: thumbnail);
+              final art = SizedBox(width: 280, child: thumbnail);
               return constraints.maxWidth >= 680
                   ? Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
-                      spacing: 22,
+                      spacing: 24,
                       children: [
                         Expanded(child: instructions),
                         art,
@@ -570,11 +1495,17 @@ extension _GameModeManagementPage on _AdminDashboardState {
   List<Widget> _levelSections(
     _GameCatalog catalog,
     _ManagedGame game,
+    _GameLevelRecord level,
     _GameJson rules,
   ) {
     final combo = _gameObject(rules['comboMultipliers']);
-    final items = _gameList(rules['itemIds']);
+    final itemIds = _gameList(rules['itemIds']).whereType<String>().toList();
     final duration = rules['seconds'];
+    final spec = _GameThemeSpec.of(game);
+    final wasteItems = [
+      for (final id in itemIds) ?catalog.wasteLibrary?.items[id],
+    ];
+
     return [
       _gameSection('Round rules', [
         ('Difficulty', rules['difficulty']),
@@ -624,35 +1555,104 @@ extension _GameModeManagementPage on _AdminDashboardState {
         ('Target score', rules['targetScore']),
         ('Minimum accuracy', '${rules['minimumAccuracy']}%'),
       ]),
-      if (game == _ManagedGame.quiz)
+      if (game == _ManagedGame.quiz) ...[
         Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: 10,
+          spacing: 12,
           children: [
             const Text('Questions', style: _gameSectionHeading),
             _gameDatum(
               'Supported question formats',
               catalog.formats.values.join(', '),
             ),
-            _gameDatum(
-              'Question order',
-              _gameList(rules['slots'])
-                  .map(
-                    (slot) =>
-                        catalog.formats[_gameObject(slot)['kind']] ?? 'Unknown',
-                  )
-                  .join(' → '),
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF5F8F6),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: _border),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: 10,
+                children: [
+                  const Text(
+                    'Question order (round slot sequence)',
+                    style: TextStyle(
+                      color: _muted,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final (index, slot) in _gameList(rules['slots']).indexed)
+                        Builder(
+                          builder: (context) {
+                            final slotMap = _gameObject(slot);
+                            final kind = slotMap['kind']?.toString() ?? '';
+                            final label = catalog.formats[kind] ?? 'Unknown';
+                            return Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 7,
+                              ),
+                              decoration: BoxDecoration(
+                                color: Colors.white,
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(
+                                  color: spec.accent.withValues(alpha: .3),
+                                ),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                spacing: 7,
+                                children: [
+                                  CircleAvatar(
+                                    radius: 11,
+                                    backgroundColor: spec.accent,
+                                    child: Text(
+                                      '${index + 1}',
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                    ),
+                                  ),
+                                  Flexible(
+                                    child: Text(
+                                      label.toString(),
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w700,
+                                        color: _adminRail,
+                                        fontSize: 12.5,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            );
+                          },
+                        ),
+                    ],
+                  ),
+                ],
+              ),
             ),
+            _quizEligibleLevelPreview(catalog, level, rules),
           ],
-        )
-      else
+        ),
+      ] else ...[
         _gameSection('Game content', [
           if (game == _ManagedGame.maze) ...[
             (
               'Tested maze template',
               catalog
                   .levels(game)
-                  .where((level) => level.id == rules['templateId'])
+                  .where((item) => item.id == rules['templateId'])
                   .firstOrNull
                   ?.title,
             ),
@@ -668,9 +1668,145 @@ extension _GameModeManagementPage on _AdminDashboardState {
                   .join(', '),
             ),
           ],
-          ('Assigned waste items', '${items.length} selected'),
+          ('Assigned waste items', '${itemIds.length} selected'),
         ]),
+        if (game == _ManagedGame.maze) ...[
+          const Text('Maze layout preview', style: _gameSectionHeading),
+          _AdminMazePreviewWidget(
+            templateId: rules['templateId']?.toString() ?? level.id,
+            themeKey: rules['theme']?.toString() ?? 'maze-garden',
+            materials: _gameList(rules['materials']).whereType<String>().toList(),
+          ),
+        ],
+        if (game == _ManagedGame.catcher) ...[
+          const Text('Interactive gameplay preview', style: _gameSectionHeading),
+          _CatcherSandboxPreview(
+            items: wasteItems,
+            correctPoints: (rules['correctPoints'] as num?)?.toInt() ?? 100,
+            incorrectPenalty:
+                (rules['incorrectPenalty'] as num?)?.toInt() ?? 25,
+          ),
+        ],
+        _AssignedSpecimenPool(
+          items: wasteItems,
+          accent: spec.accent,
+          isMaze: game == _ManagedGame.maze,
+        ),
+      ],
     ];
+  }
+
+  Widget _quizEligibleLevelPreview(
+    _GameCatalog catalog,
+    _GameLevelRecord level,
+    _GameJson rules,
+  ) {
+    final slots = _quizOptions(rules['slots']);
+    final eligible = catalog.questions
+        .where(
+          (question) =>
+              _quizAssigned(question, level.id) &&
+              slots.any(
+                (slot) => _slotMatchesQuestion(slot, question, level.stage),
+              ),
+        )
+        .toList();
+
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: _GameThemeSpec.of(_ManagedGame.quiz).surfaceTint,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: _GameThemeSpec.of(_ManagedGame.quiz).accent.withValues(alpha: .25),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 10,
+        children: [
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 10,
+            runSpacing: 6,
+            children: [
+              const Text(
+                'Eligible question pool for selected level',
+                style: _gameSectionHeading,
+              ),
+              Text(
+                '${eligible.length} eligible · ${slots.length} selected per round',
+                style: const TextStyle(
+                  color: _muted,
+                  fontWeight: FontWeight.w700,
+                  fontSize: 12.5,
+                ),
+              ),
+            ],
+          ),
+          if (eligible.isEmpty)
+            const Text(
+              'No eligible published questions match this level configuration.',
+              style: TextStyle(color: _muted),
+            )
+          else
+            for (final question in eligible.take(5))
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: _border),
+                ),
+                child: Row(
+                  spacing: 10,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        spacing: 3,
+                        children: [
+                          Text(
+                            _quizText(question, 'prompt'),
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w700,
+                              color: _adminRail,
+                              fontSize: 13,
+                            ),
+                          ),
+                          Text(
+                            '${_quizFormats[question['kind']] ?? question['kind']} · ${_quizTopics[question['topic']] ?? question['topic']}',
+                            style: const TextStyle(color: _muted, fontSize: 12),
+                          ),
+                        ],
+                      ),
+                    ),
+                    _GameSourceBadge(
+                      label: _quizText(question, 'id'),
+                      color: _playerViolet,
+                      icon: Icons.tag_rounded,
+                    ),
+                  ],
+                ),
+              ),
+          if (eligible.length > 5)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: () => _openAdminSection(
+                  _AdminModule.quiz,
+                  'Level Assignments',
+                ),
+                icon: const Icon(Icons.open_in_new_rounded, size: 16),
+                label: Text(
+                  'Inspect all ${eligible.length} eligible questions in Level Assignments',
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
   }
 
   Widget _gameSection(String title, List<(String, Object?)> facts) => Column(
@@ -683,6 +1819,7 @@ extension _GameModeManagementPage on _AdminDashboardState {
   );
 
   Widget _gameStatistics(_ManagedGame game, _GameJson statistics) {
+    final spec = _GameThemeSpec.of(game);
     const metrics = {
       'totalAttempts': 'Total attempts',
       'completedSessions': 'Completed sessions',
@@ -700,7 +1837,10 @@ extension _GameModeManagementPage on _AdminDashboardState {
     return _gamePanel(
       'Game statistics',
       icon: Icons.bar_chart_rounded,
-      accent: game.color,
+      accent: spec.accent,
+      subtitle: game == _ManagedGame.quiz
+          ? 'Session telemetry vs bundled campaign definitions (online pilot tracked separately)'
+          : 'Live gameplay session metrics when synchronized from the game service',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 16,
@@ -725,20 +1865,13 @@ extension _GameModeManagementPage on _AdminDashboardState {
               ),
           ], emphasize: true),
           const Divider(height: 1, color: _border),
-          LayoutBuilder(
-            builder: (context, constraints) => constraints.maxWidth >= 680
-                ? Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    spacing: 12,
-                    children: [
-                      for (final summary in summaries) Expanded(child: summary),
-                    ],
-                  )
-                : Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    spacing: 12,
-                    children: summaries,
-                  ),
+          _GameEqualGrid(
+            desktopColumns: 3,
+            tabletColumns: 1,
+            desktopBreakpoint: 720,
+            tabletBreakpoint: 720,
+            gap: 12,
+            children: summaries,
           ),
         ],
       ),
@@ -748,11 +1881,12 @@ extension _GameModeManagementPage on _AdminDashboardState {
   Widget _gameStatList(_GameJson statistics, String key, String heading) {
     final data = statistics[key];
     return Container(
-      constraints: const BoxConstraints(minHeight: 75),
-      padding: const EdgeInsets.all(12),
+      constraints: const BoxConstraints(minHeight: 84),
+      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
+        color: const Color(0xFFF9FBFA),
         border: Border.all(color: _border),
-        borderRadius: BorderRadius.circular(9),
+        borderRadius: BorderRadius.circular(12),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -781,6 +1915,7 @@ extension _GameModeManagementPage on _AdminDashboardState {
   static const _gameSectionHeading = TextStyle(
     color: _adminRail,
     fontWeight: FontWeight.w800,
+    fontSize: 15,
   );
 
   Widget _gameFactGrid(
@@ -790,11 +1925,12 @@ extension _GameModeManagementPage on _AdminDashboardState {
     return LayoutBuilder(
       builder: (context, constraints) {
         final columns = switch (constraints.maxWidth) {
-          >= 690 => 3,
+          >= 820 => 4,
+          >= 540 => 3,
           >= 300 => 2,
           _ => 1,
         };
-        const gap = 9.0;
+        const gap = 10.0;
         final width = (constraints.maxWidth - gap * (columns - 1)) / columns;
         return Wrap(
           spacing: gap,
@@ -813,12 +1949,13 @@ extension _GameModeManagementPage on _AdminDashboardState {
 
   Widget _gameDatum(String label, Object? value, {bool emphasize = false}) =>
       Container(
-        constraints: const BoxConstraints(minHeight: 63),
+        constraints: const BoxConstraints(minHeight: 66),
         decoration: BoxDecoration(
           color: emphasize ? _expeditionMint : const Color(0xFFF5F8F6),
-          borderRadius: BorderRadius.circular(9),
+          border: Border.all(color: _border),
+          borderRadius: BorderRadius.circular(11),
         ),
-        padding: const EdgeInsets.all(11),
+        padding: const EdgeInsets.all(12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           spacing: 5,
@@ -835,7 +1972,7 @@ extension _GameModeManagementPage on _AdminDashboardState {
               value == null || value == '' ? '—' : value.toString(),
               style: TextStyle(
                 color: _adminRail,
-                fontSize: emphasize ? 21 : 14,
+                fontSize: emphasize ? 22 : 14,
                 fontWeight: emphasize ? FontWeight.w800 : FontWeight.w600,
                 height: 1.35,
               ),
@@ -849,36 +1986,41 @@ extension _GameModeManagementPage on _AdminDashboardState {
     required IconData icon,
     required Color accent,
     required Widget child,
-  }) => _PlayerSurface(
+    String? subtitle,
+  }) => _PlayerPanelSurface(
+    tint: accent,
     child: Padding(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(18),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 16,
         children: [
           Row(
-            spacing: 10,
+            spacing: 12,
             children: [
-              Container(
-                width: 36,
-                height: 36,
-                decoration: BoxDecoration(
-                  color: accent.withValues(alpha: .12),
-                  borderRadius: BorderRadius.circular(9),
-                ),
-                child: Icon(icon, color: accent, size: 19),
-              ),
+              _PlayerEmblem(icon, accent, size: 38),
               Expanded(
-                child: Semantics(
-                  header: true,
-                  child: Text(
-                    title,
-                    style: const TextStyle(
-                      color: _adminRail,
-                      fontSize: 19,
-                      fontWeight: FontWeight.w800,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 2,
+                  children: [
+                    Semantics(
+                      header: true,
+                      child: Text(
+                        title,
+                        style: const TextStyle(
+                          color: _adminRail,
+                          fontSize: 19,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
                     ),
-                  ),
+                    if (subtitle != null && subtitle.isNotEmpty)
+                      Text(
+                        subtitle,
+                        style: const TextStyle(color: _muted, fontSize: 12.5),
+                      ),
+                  ],
                 ),
               ),
             ],
@@ -959,17 +2101,187 @@ extension _GameModeManagementPage on _AdminDashboardState {
   }
 }
 
+class _AssignedSpecimenPool extends StatefulWidget {
+  const _AssignedSpecimenPool({
+    required this.items,
+    required this.accent,
+    required this.isMaze,
+  });
+
+  final List<_WasteItem> items;
+  final Color accent;
+  final bool isMaze;
+
+  @override
+  State<_AssignedSpecimenPool> createState() => _AssignedSpecimenPoolState();
+}
+
+class _AssignedSpecimenPoolState extends State<_AssignedSpecimenPool> {
+  String _search = '';
+  String _filter = 'All';
+
+  @override
+  Widget build(BuildContext context) {
+    final filterOptions = widget.isMaze
+        ? ['All', ..._wasteMaterials.values.where((v) => v != 'Other')]
+        : ['All', ..._wasteCategories.values];
+    final filtered = widget.items.where((item) {
+      final matchesFilter = _filter == 'All' ||
+          (widget.isMaze ? item.material == _filter : item.category == _filter);
+      final q = _search.trim().toLowerCase();
+      final matchesQuery = q.isEmpty ||
+          item.name.toLowerCase().contains(q) ||
+          item.id.toLowerCase().contains(q);
+      return matchesFilter && matchesQuery;
+    }).toList();
+
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF8FBF9),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: _border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 12,
+        children: [
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 10,
+            runSpacing: 8,
+            children: [
+              Text(
+                'Assigned specimen pool (${widget.items.length})',
+                style: const TextStyle(
+                  color: _adminRail,
+                  fontWeight: FontWeight.w800,
+                  fontSize: 14.5,
+                ),
+              ),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  SizedBox(
+                    width: 210,
+                    child: TextField(
+                      onChanged: (v) => setState(() => _search = v),
+                      decoration: const InputDecoration(
+                        hintText: 'Filter specimens...',
+                        prefixIcon: Icon(Icons.search, size: 18),
+                        border: OutlineInputBorder(),
+                        isDense: true,
+                      ),
+                    ),
+                  ),
+                  SizedBox(
+                    width: 170,
+                    child: DropdownButtonFormField<String>(
+                      initialValue: _filter,
+                      isExpanded: true,
+                      decoration: const InputDecoration(
+                        border: OutlineInputBorder(),
+                        isDense: true,
+                      ),
+                      items: [
+                        for (final option in filterOptions)
+                          DropdownMenuItem(value: option, child: Text(option)),
+                      ],
+                      onChanged: (value) {
+                        if (value != null) setState(() => _filter = value);
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          if (filtered.isEmpty)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 12),
+              child: Text(
+                'No assigned specimens match this filter.',
+                style: TextStyle(color: _muted),
+              ),
+            )
+          else
+            _GameEqualGrid(
+              desktopColumns: 4,
+              tabletColumns: 2,
+              desktopBreakpoint: 960,
+              tabletBreakpoint: 480,
+              gap: 10,
+              children: [
+                for (final item in filtered)
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(11),
+                      border: Border.all(color: _border),
+                    ),
+                    child: Row(
+                      spacing: 10,
+                      children: [
+                        _WasteThumbnail(path: item.text('image'), size: 42),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            spacing: 2,
+                            children: [
+                              Text(
+                                item.name,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                  color: _adminRail,
+                                  fontSize: 13,
+                                ),
+                              ),
+                              Text(
+                                widget.isMaze
+                                    ? '${item.material} · ${item.category}'
+                                    : '${item.category} · ${item.material}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  color: _muted,
+                                  fontSize: 11.5,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+        ],
+      ),
+    );
+  }
+}
+
 class _ManagedGameLayout extends StatefulWidget {
   const _ManagedGameLayout({
+    required this.accent,
     required this.hero,
     required this.notices,
+    required this.kpis,
     required this.information,
     required this.levels,
     required this.statistics,
   });
 
+  final Color accent;
   final Widget hero;
   final List<Widget> notices;
+  final Widget kpis;
   final Widget information;
   final Widget levels;
   final Widget statistics;
@@ -997,61 +2309,67 @@ class _ManagedGameLayoutState extends State<_ManagedGameLayout> {
 
   @override
   Widget build(BuildContext context) {
-    return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 1240),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: 16,
-          children: [
-            widget.hero,
-            ...widget.notices,
-            _PlayerSurface(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                child: Wrap(
-                  spacing: 6,
-                  runSpacing: 4,
-                  children: [
-                    for (final (key, label, icon, target) in [
-                      (
-                        'game-jump-information',
-                        'General info',
-                        Icons.info_outline_rounded,
-                        _information,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 16,
+      children: [
+        widget.hero,
+        ...widget.notices,
+        widget.kpis,
+        _PlayerPanelSurface(
+          tint: widget.accent,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              children: [
+                for (final (key, label, icon, target) in [
+                  (
+                    'game-jump-information',
+                    'General info',
+                    Icons.info_outline_rounded,
+                    _information,
+                  ),
+                  (
+                    'game-jump-levels',
+                    'Level rules',
+                    Icons.tune_rounded,
+                    _levels,
+                  ),
+                  (
+                    'game-jump-statistics',
+                    'Statistics',
+                    Icons.bar_chart_rounded,
+                    _statistics,
+                  ),
+                ])
+                  OutlinedButton.icon(
+                    key: ValueKey(key),
+                    onPressed: () => _showSection(target),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: widget.accent,
+                      side: BorderSide(
+                        color: widget.accent.withValues(alpha: .28),
                       ),
-                      (
-                        'game-jump-levels',
-                        'Level rules',
-                        Icons.tune_rounded,
-                        _levels,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
                       ),
-                      (
-                        'game-jump-statistics',
-                        'Statistics',
-                        Icons.bar_chart_rounded,
-                        _statistics,
-                      ),
-                    ])
-                      TextButton.icon(
-                        key: ValueKey(key),
-                        onPressed: () => _showSection(target),
-                        style: TextButton.styleFrom(
-                          foregroundColor: _adminRailSelected,
-                        ),
-                        icon: Icon(icon, size: 17),
-                        label: Text(label),
-                      ),
-                  ],
-                ),
-              ),
+                    ),
+                    icon: Icon(icon, size: 17),
+                    label: Text(
+                      label,
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                  ),
+              ],
             ),
-            KeyedSubtree(key: _information, child: widget.information),
-            KeyedSubtree(key: _levels, child: widget.levels),
-            KeyedSubtree(key: _statistics, child: widget.statistics),
-          ],
+          ),
         ),
-      ),
+        KeyedSubtree(key: _information, child: widget.information),
+        KeyedSubtree(key: _levels, child: widget.levels),
+        KeyedSubtree(key: _statistics, child: widget.statistics),
+      ],
     );
   }
 }
@@ -1061,18 +2379,20 @@ class _ManagedGameBadge extends StatelessWidget {
     required this.icon,
     required this.label,
     required this.color,
+    this.fill,
   });
 
   final IconData icon;
   final String label;
   final Color color;
+  final Color? fill;
 
   @override
   Widget build(BuildContext context) {
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: color.withValues(alpha: .12),
-        border: Border.all(color: color.withValues(alpha: .3)),
+        color: fill ?? color.withValues(alpha: .12),
+        border: Border.all(color: color.withValues(alpha: .35)),
         borderRadius: BorderRadius.circular(20),
       ),
       child: Padding(
@@ -1100,23 +2420,19 @@ class _ManagedGameBadge extends StatelessWidget {
 }
 
 class _ManagedGameArt extends StatelessWidget {
-  const _ManagedGameArt({required this.value, this.height});
+  const _ManagedGameArt({required this.value});
   final Object? value;
-  final double? height;
 
   @override
   Widget build(BuildContext context) {
     final path = value;
-    final fallback = ColoredBox(
+    const fallback = ColoredBox(
       color: _adminRail,
-      child: SizedBox(
-        height: height,
-        child: const Center(
-          child: Icon(
-            Icons.sports_esports_outlined,
-            color: _adminEmerald,
-            size: 32,
-          ),
+      child: Center(
+        child: Icon(
+          Icons.sports_esports_outlined,
+          color: _adminEmerald,
+          size: 32,
         ),
       ),
     );
@@ -1125,7 +2441,6 @@ class _ManagedGameArt extends StatelessWidget {
     if (path.startsWith('assets/')) {
       return Image.asset(
         path,
-        height: height,
         fit: BoxFit.cover,
         excludeFromSemantics: true,
         errorBuilder: (_, _, _) => fallback,
@@ -1133,7 +2448,6 @@ class _ManagedGameArt extends StatelessWidget {
     }
     return Image.network(
       path,
-      height: height,
       fit: BoxFit.cover,
       excludeFromSemantics: true,
       errorBuilder: (_, _, _) => fallback,

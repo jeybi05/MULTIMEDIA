@@ -129,36 +129,44 @@ class _ArchiveContentPanelState extends State<_ArchiveContentPanel> {
             else ...[
               const Divider(height: 1),
               if (kind == _ArchiveKind.specimen)
-                for (final item in widget.items)
-                  Builder(
-                    builder: (context) {
-                      final published = _gameObject(feed[item.id]);
-                      final values = <String, Object?>{
-                        'guidance': item.text('guidance'),
-                        ...published,
-                      };
-                      final artwork =
-                          published['image'] as String? ?? item.text('image');
-                      return ListTile(
-                        leading: _WasteThumbnail(path: artwork),
-                        title: Text(item.name),
-                        subtitle: Text(item.category),
-                        onTap: () => widget.onPreview?.call(
-                          _WasteItem({
-                            ...item.values,
-                            ...values,
-                            if (published['sources'] case final String sources)
-                              'reference': sources,
-                          }),
-                        ),
-                        trailing: IconButton(
-                          tooltip: 'Edit educational content for ${item.name}',
-                          onPressed: () => _edit(item.id, item.name, values),
-                          icon: const Icon(Icons.edit_outlined),
-                        ),
-                      );
-                    },
-                  ),
+                _ArchiveSpecimenGrid(
+                  children: [
+                    for (final item in widget.items)
+                      Builder(
+                        builder: (context) {
+                          final published = _gameObject(feed[item.id]);
+                          final values = <String, Object?>{
+                            'guidance': item.text('guidance'),
+                            ...published,
+                          };
+                          final artwork =
+                              published['image'] as String? ??
+                              item.text('image');
+                          return _ArchiveSpecimenTile(
+                            artwork: artwork,
+                            name: item.name,
+                            category: item.category,
+                            onTap: () => widget.onPreview?.call(
+                              _WasteItem({
+                                ...item.values,
+                                ...values,
+                                if (published['sources']
+                                    case final String sources)
+                                  'reference': sources,
+                              }),
+                            ),
+                            trailing: IconButton(
+                              tooltip:
+                                  'Edit educational content for ${item.name}',
+                              onPressed: () =>
+                                  _edit(item.id, item.name, values),
+                              icon: const Icon(Icons.edit_outlined),
+                            ),
+                          );
+                        },
+                      ),
+                  ],
+                ),
               if (kind == _ArchiveKind.classification)
                 for (final category in _wasteCategories.entries)
                   _entry(

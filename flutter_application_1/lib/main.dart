@@ -1,7 +1,11 @@
+import 'dart:async';
 import 'dart:convert';
-import 'dart:ui' show ImageDescriptor, ImmutableBuffer;
+import 'dart:math' as math;
+import 'dart:ui'
+    show FontFeature, ImageDescriptor, ImageFilter, ImmutableBuffer;
 
-import 'package:flutter/foundation.dart' show kDebugMode, kIsWeb;
+import 'package:flutter/foundation.dart'
+    show SynchronousFuture, kDebugMode, kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
@@ -10,18 +14,27 @@ import 'package:url_launcher/url_launcher.dart';
 
 import 'features/waste_items/waste_image_picker_stub.dart'
     if (dart.library.js_interop) 'features/waste_items/waste_image_picker_web.dart';
+import 'features/reports_analytics/report_print_stub.dart'
+    if (dart.library.js_interop) 'features/reports_analytics/report_print_web.dart';
 
 part 'shared/admin_navigation.dart';
+part 'shared/admin_design.dart';
+part 'shared/admin_router.dart';
 part 'shared/admin_workspaces.dart';
 part 'features/auth/login_page.dart';
+part 'features/auth/login_scene.dart';
 part 'features/dashboard/dashboard_data.dart';
 part 'features/dashboard/dashboard_ui.dart';
+part 'features/dashboard/dashboard_chart.dart';
 part 'features/players/player_data.dart';
 part 'features/players/player_widgets.dart';
 part 'features/players/player_profile.dart';
+part 'features/players/player_records.dart';
+part 'features/players/player_presentation.dart';
 part 'features/game_modes/game_mode_data.dart';
 part 'features/game_modes/game_mode_editor.dart';
 part 'features/game_modes/game_mode_widgets.dart';
+part 'features/game_modes/game_presentation.dart';
 part 'features/level_management/level_management.dart';
 part 'features/level_management/campaign_data.dart';
 part 'features/level_management/campaign_editor.dart';
@@ -38,12 +51,16 @@ part 'features/quiz_management/bundled_quiz_bank.dart';
 part 'features/quiz_management/quiz_question_editor.dart';
 part 'features/leaderboard/leaderboard.dart';
 part 'features/reports_analytics/reports_analytics.dart';
+part 'features/reports_analytics/report_presentation.dart';
 part 'features/game_configuration/game_configuration.dart';
 part 'features/security_logs/security_logs.dart';
 part 'features/shared/feature_table_widgets.dart';
 part 'features/public_site/turtle_mascot.dart';
 part 'features/public_site/about_page.dart';
 part 'features/public_site/public_home_page.dart';
+part 'features/public_site/public_design.dart';
+part 'features/public_site/public_discover.dart';
+part 'features/public_site/public_learn_records.dart';
 
 Future<void> main() async {
   var url = const String.fromEnvironment('ECOSORT_SUPABASE_URL');
@@ -92,13 +109,7 @@ Future<void> main() async {
   runApp(MyApp(supabase: supabase.client));
 }
 
-const _background = Color(0xFFF6F8F6);
-const _surface = Color(0xFFFFFFFF);
-const _border = Color(0xFFE2E9E3);
-const _muted = Color(0xFF7C8981);
-const _accent = Color(0xFF18894F);
-
-class MyApp extends StatelessWidget {
+class MyApp extends StatefulWidget {
   const MyApp({
     super.key,
     this.startAtAdmin = false,
@@ -111,8 +122,32 @@ class MyApp extends StatelessWidget {
   final SupabaseClient? supabase;
 
   @override
+  State<MyApp> createState() => _MyAppState();
+}
+
+class _MyAppState extends State<MyApp> {
+  late _EcoSortRouter _router = _EcoSortRouter(widget);
+
+  @override
+  void didUpdateWidget(covariant MyApp oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.supabase != widget.supabase ||
+        oldWidget.startAtAdmin != widget.startAtAdmin ||
+        oldWidget.autoAnimate != widget.autoAnimate) {
+      _router.dispose();
+      _router = _EcoSortRouter(widget);
+    }
+  }
+
+  @override
+  void dispose() {
+    _router.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return MaterialApp(
+    return MaterialApp.router(
       title: 'EcoSort',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
@@ -135,9 +170,8 @@ class MyApp extends StatelessWidget {
           child: child ?? const SizedBox.shrink(),
         );
       },
-      home: startAtAdmin
-          ? _LoginPage(supabase: supabase)
-          : PublicHomePage(autoAnimate: autoAnimate, supabase: supabase),
+      routeInformationParser: const _EcoSortRouteParser(),
+      routerDelegate: _router,
     );
   }
 }
@@ -218,6 +252,9 @@ class _AdminDashboardState extends State<AdminDashboard> {
   @override
   void didUpdateWidget(covariant AdminDashboard oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (widget.supabase != oldWidget.supabase) {
+      _reportsAnalyticsData.evidence = null;
+    }
     if (widget.dashboardApiUrl != oldWidget.dashboardApiUrl ||
         widget.dashboardClient != oldWidget.dashboardClient ||
         widget.supabase != oldWidget.supabase) {
@@ -246,23 +283,20 @@ class _AdminDashboardState extends State<AdminDashboard> {
     }
   }
 
-  _AdminModule _selectedModule = _AdminModule.dashboard;
-  _AdminModule? _expandedModule = _AdminModule.dashboard;
-  String? _selectedSection;
-  String? get _visibleAdminSection =>
-      _selectedModule == _AdminModule.waste &&
-          !_AdminModule.waste.sections.contains(_selectedSection)
-      ? null
-      : _selectedSection;
+  _AdminLocation _localLocation = _AdminLocation.workspace(
+    _AdminWorkspace.dashboard,
+  );
+  final _scaffoldKey = GlobalKey<ScaffoldState>();
+  bool _sidebarCollapsed = false;
   String _playerQuery = '';
   final _playerSearch = TextEditingController();
-  final _playerTableScroll = ScrollController();
   _PlayerStatus? _playerStatusFilter;
   _PlayerStatus? _playerStatusSelection;
+  bool _playerRecentRegistrations = false;
   _PlayerColumn _playerSort = _PlayerColumn.id;
   bool _playerSortAscending = true;
-  bool _showCompactPlayerTable = false;
   int _playerPage = 0;
+  int _playerRowsPerPage = 6;
   Future<_PlayerRoster?>? _playersRequest;
   late final _demoPlayerHandles = {
     for (final player in _players) player.id: player.username,
@@ -274,7 +308,6 @@ class _AdminDashboardState extends State<AdminDashboard> {
     _playerSearch.dispose();
     _wasteSearch.dispose();
     _quizSearch.dispose();
-    _playerTableScroll.dispose();
     super.dispose();
   }
 
@@ -462,43 +495,50 @@ class _AdminDashboardState extends State<AdminDashboard> {
   ];
 
   @override
-  Widget build(BuildContext context) {
-    return LayoutBuilder(
+  Widget build(BuildContext context) => Theme(
+    data: _adminTheme,
+    child: LayoutBuilder(
       builder: (context, constraints) {
-        final compact = constraints.maxWidth < 920;
+        final compact = constraints.maxWidth < _adminCompactWidth;
         return Scaffold(
+          key: _scaffoldKey,
           drawer: compact
               ? Drawer(
-                  width: 310,
+                  width: 276,
                   backgroundColor: _adminRail,
-                  child: SafeArea(child: _sidebar(compact: true)),
+                  shape: const RoundedRectangleBorder(),
+                  child: SafeArea(child: _sidebar(drawer: true)),
                 )
               : null,
           appBar: compact
               ? AppBar(
-                  backgroundColor: _adminRail,
-                  foregroundColor: _adminRailText,
-                  title: const _AdminBrand(),
+                  backgroundColor: _surface,
+                  foregroundColor: _ink,
+                  surfaceTintColor: Colors.transparent,
+                  title: _adminPageTitle(compact: true),
                   actions: [_notificationButton()],
                 )
               : null,
           body: Row(
             children: [
-              if (!compact) SizedBox(width: 310, child: _sidebar()),
+              if (!compact)
+                SizedBox(
+                  width: _sidebarCollapsed ? 72 : 248,
+                  child: _sidebar(collapsed: _sidebarCollapsed),
+                ),
               Expanded(
                 child: Column(
                   children: [
                     if (!compact) _topBar(),
                     Expanded(
                       child: SingleChildScrollView(
-                        key: ValueKey((_selectedModule, _visibleAdminSection)),
-                        padding: EdgeInsets.fromLTRB(
-                          compact ? 18 : 32,
-                          compact ? 16 : 28,
-                          compact ? 18 : 32,
-                          32,
+                        key: ValueKey(_location.uri),
+                        padding: _adminWorkspacePadding(constraints.maxWidth),
+                        child: SizedBox(
+                          key: const ValueKey('admin-workspace-content'),
+                          width: double.infinity,
+                          child: _adminContent(),
                         ),
-                        child: _adminContent(compact),
                       ),
                     ),
                   ],
@@ -508,43 +548,13 @@ class _AdminDashboardState extends State<AdminDashboard> {
           ),
         );
       },
-    );
-  }
+    ),
+  );
 
-  Widget _pageHeading(bool compact) {
-    return Row(
-      children: [
-        Expanded(
-          child: Text(
-            _selectedModule.label,
-            style: TextStyle(
-              fontSize: compact ? 23 : 28,
-              fontWeight: FontWeight.w800,
-              letterSpacing: -.7,
-            ),
-          ),
-        ),
-        if (!compact || MediaQuery.sizeOf(context).width > 460)
-          OutlinedButton.icon(
-            onPressed: _selectedModule == _AdminModule.leaderboards
-                ? _exportLeaderboard
-                : _exportReportCsv,
-            icon: const Icon(Icons.download_rounded, size: 16),
-            label: const Text('Export'),
-            style: OutlinedButton.styleFrom(
-              foregroundColor: _adminRailSelected,
-              side: const BorderSide(color: _border),
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-            ),
-          ),
-      ],
-    );
-  }
-
-  Widget _sectionPage(bool compact) {
-    final destination = (_selectedModule, _visibleAdminSection);
+  Widget _sectionPage() {
+    final destination = (_location.tab.module, _location.section);
     return switch (destination) {
-      (_AdminModule.dashboard, 'Recent Activities') => _dashboardDetails(),
+      (_AdminModule.dashboard, null) => _overview(),
       (_AdminModule.players, _) => _playerManagementPage(),
 
       (_AdminModule.games, final mode) => _gameModeManagementPage(mode: mode),
@@ -570,24 +580,15 @@ class _AdminDashboardState extends State<AdminDashboard> {
         _ArchiveAnalytics(
           client: widget.supabase,
           library: _wasteLibrary,
-          mastery: _visibleAdminSection == 'Mastery Analytics',
-          key: ValueKey(_visibleAdminSection),
+          mastery: _location.section == 'Mastery Analytics',
+          key: ValueKey(_location.section),
         ),
-      (_AdminModule.leaderboards, null || 'Rankings') ||
       (
-        _AdminModule.reports,
-        null || 'Player Reports' || 'Game Reports' || 'Learning Reports',
-      ) => Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _pageHeading(compact),
-          const SizedBox(height: 16),
-          if (_selectedModule == _AdminModule.leaderboards)
-            _leaderboardModule()
-          else
-            _reportsAnalyticsModule(),
-        ],
-      ),
+        _AdminModule.leaderboards,
+        'Rankings' || 'Waste Catcher' || 'Maze Waste Sorting' || 'Eco Quiz',
+      ) =>
+        _leaderboardModule(),
+      (_AdminModule.reports, _) => _reportsAnalyticsModule(),
       (_AdminModule.configuration, null || 'Global Settings') =>
         _gameConfigurationModule(),
       (_AdminModule.security, null || 'Admin Accounts') ||
@@ -596,7 +597,6 @@ class _AdminDashboardState extends State<AdminDashboard> {
         null || 'Profile' || 'Password',
       ) => _securityLogsModule(),
       (_AdminModule.security, 'Audit Logs') => _adminAuditWorkspace(),
-      (_AdminModule.account, 'Logout') => _signOutWorkspace(),
       (_AdminModule.media, _) => _mediaWorkspace(),
       (_AdminModule.website, 'Home' || 'About') => _websitePreviewWorkspace(),
       _ => _plannedAdminWorkspace(),

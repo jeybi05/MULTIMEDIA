@@ -2,32 +2,15 @@ part of '../../main.dart';
 
 InputDecoration _featureSearchDecoration(String hint) => InputDecoration(
   hintText: hint,
-  hintStyle: const TextStyle(fontSize: 12, color: _muted),
-  prefixIcon: const Icon(Icons.search_rounded, size: 15),
-  prefixIconConstraints: const BoxConstraints(minWidth: 29),
-  contentPadding: const EdgeInsets.symmetric(vertical: 9),
-  border: OutlineInputBorder(
-    borderRadius: BorderRadius.circular(4),
-    borderSide: const BorderSide(color: _border),
-  ),
-  enabledBorder: OutlineInputBorder(
-    borderRadius: BorderRadius.circular(4),
-    borderSide: const BorderSide(color: _border),
-  ),
+  hintStyle: const TextStyle(fontSize: 13, color: _muted),
+  prefixIcon: const Icon(Icons.search_rounded, size: 18),
+  prefixIconConstraints: const BoxConstraints(minWidth: 38),
+  contentPadding: const EdgeInsets.symmetric(vertical: 12),
 );
 
-Widget _featureFilterPanel(Widget child) => Container(
-  width: double.infinity,
-  padding: const EdgeInsets.all(10),
-  decoration: BoxDecoration(
-    color: _surface,
-    border: Border.all(color: _border),
-    borderRadius: BorderRadius.circular(10),
-    boxShadow: const [
-      BoxShadow(color: Color(0x080D3B20), blurRadius: 8, offset: Offset(0, 2)),
-    ],
-  ),
-  child: child,
+Widget _featureFilterPanel(Widget child) => _AdminSurface(
+  padding: const EdgeInsets.all(14),
+  child: SizedBox(width: double.infinity, child: child),
 );
 
 Widget _featureFilterButton(VoidCallback onPressed) => FilledButton(
@@ -36,7 +19,6 @@ Widget _featureFilterButton(VoidCallback onPressed) => FilledButton(
     backgroundColor: _accent,
     foregroundColor: Colors.white,
     padding: const EdgeInsets.symmetric(vertical: 10),
-    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
   ),
   child: const Text(
     'Filter',
@@ -49,32 +31,24 @@ Widget _featureTable({
   required Widget header,
   required List<Widget> rows,
   required bool isEmpty,
-}) => Container(
-  width: double.infinity,
-  decoration: BoxDecoration(
-    color: _surface,
-    border: Border.all(color: _border),
-    borderRadius: BorderRadius.circular(10),
-    boxShadow: const [
-      BoxShadow(color: Color(0x080D3B20), blurRadius: 8, offset: Offset(0, 2)),
-    ],
-  ),
-  child: ClipRRect(
-    borderRadius: BorderRadius.circular(10),
-    child: SingleChildScrollView(
+}) => _AdminSurface(
+  child: LayoutBuilder(
+    builder: (context, bounds) => SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       child: SizedBox(
-        width: width,
+        width: math.max(width, bounds.maxWidth),
         child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             header,
             ...rows,
             if (isEmpty)
               const Padding(
-                padding: EdgeInsets.all(22),
-                child: Text(
+                padding: EdgeInsets.all(16),
+                child: _AdminNotice(
                   'No records match the selected filters.',
-                  style: TextStyle(color: _muted, fontSize: 12),
+                  icon: Icons.search_off_rounded,
+                  inline: true,
                 ),
               ),
           ],
@@ -90,33 +64,46 @@ class _FeatureFilterDropdown extends StatelessWidget {
     required this.value,
     required this.items,
     required this.onChanged,
+    this.icon,
   });
 
   final String value;
   final List<String> items;
-  final ValueChanged<String> onChanged;
+  final ValueChanged<String>? onChanged;
+  final IconData? icon;
 
   @override
   Widget build(BuildContext context) => Container(
-    height: 34,
-    padding: const EdgeInsets.symmetric(horizontal: 7),
+    constraints: const BoxConstraints(minHeight: 42),
+    padding: const EdgeInsets.symmetric(horizontal: 10),
     decoration: BoxDecoration(
       border: Border.all(color: _border),
-      borderRadius: BorderRadius.circular(4),
+      color: const Color(0xFFF8FBF8),
+      borderRadius: BorderRadius.circular(10),
     ),
-    child: DropdownButtonHideUnderline(
-      child: DropdownButton<String>(
-        value: value,
-        isExpanded: true,
-        style: const TextStyle(color: Color(0xFF526159), fontSize: 12),
-        items: [
-          for (final item in items)
-            DropdownMenuItem(value: item, child: Text(item)),
-        ],
-        onChanged: (value) {
-          if (value != null) onChanged(value);
-        },
-      ),
+    child: Row(
+      spacing: 8,
+      children: [
+        if (icon case final glyph?) Icon(glyph, size: 17, color: _accent),
+        Expanded(
+          child: DropdownButtonHideUnderline(
+            child: DropdownButton<String>(
+              value: value,
+              isExpanded: true,
+              style: const TextStyle(color: _ink, fontSize: 13),
+              items: [
+                for (final item in items)
+                  DropdownMenuItem(value: item, child: Text(item)),
+              ],
+              onChanged: onChanged == null
+                  ? null
+                  : (value) {
+                      if (value != null) onChanged!(value);
+                    },
+            ),
+          ),
+        ),
+      ],
     ),
   );
 }

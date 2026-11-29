@@ -96,6 +96,14 @@ class _LeaderboardData {
 
 extension _LeaderboardPage on _AdminDashboardState {
   Widget _leaderboardModule() {
+    if (widget.supabase != null) {
+      return _workspaceCard(
+        icon: Icons.emoji_events_outlined,
+        title: 'Live rankings are pending',
+        description:
+            'Official rankings need eligible campaign sessions from Android.',
+      );
+    }
     final filtered = _rankedLeaderboardEntries();
 
     return Column(
@@ -116,10 +124,13 @@ extension _LeaderboardPage on _AdminDashboardState {
     final data = _leaderboardData;
     final now = DateTime.now();
     final dayLimit = data.appliedPeriod == 'Last 7 Days' ? 7 : 30;
+    final tabMode = _location.section;
+    final appliedMode = tabMode == 'Rankings' || tabMode == null
+        ? data.appliedMode
+        : tabMode;
     final entries = data.entries.where((entry) {
       final matchesMode =
-          data.appliedMode == 'All Modes Combined' ||
-          entry.gameMode == data.appliedMode;
+          appliedMode == 'All Modes Combined' || entry.gameMode == appliedMode;
       if (!matchesMode) return false;
       if (data.appliedPeriod == 'All Time') return true;
       final date = _parseReportDate(entry.latestSession);
@@ -138,30 +149,15 @@ extension _LeaderboardPage on _AdminDashboardState {
 
   Widget _leaderboardHeader() => LayoutBuilder(
     builder: (context, constraints) {
-      final heading = const Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Celebrate steady learning progress.',
-            style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
-          ),
-          SizedBox(height: 4),
-          Text(
-            'Rankings driven by actual recorded game sessions from the Flutter mobile application.',
-            style: TextStyle(color: _muted, fontSize: 10),
-          ),
-        ],
+      const heading = _PlayerPanelTitle(
+        'Celebrate steady learning progress.',
+        Icons.emoji_events_rounded,
+        subtitle: 'Sample rankings for the console preview.',
       );
       final export = OutlinedButton.icon(
         onPressed: _exportLeaderboard,
-        icon: const Icon(Icons.file_download_outlined, size: 14),
-        label: const Text('Export CSV'),
-        style: OutlinedButton.styleFrom(
-          foregroundColor: const Color(0xFF526159),
-          side: const BorderSide(color: _border),
-          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
-          textStyle: const TextStyle(fontSize: 9),
-        ),
+        icon: const Icon(Icons.file_download_outlined, size: 17),
+        label: const Text('Export'),
       );
       return constraints.maxWidth < 600
           ? Column(
@@ -178,93 +174,56 @@ extension _LeaderboardPage on _AdminDashboardState {
   );
 
   Widget _leaderboardPodium(List<_LeaderboardEntry> entries) {
-    final topThree = entries.take(3).toList();
-    final positions = <int, _LeaderboardEntry>{
-      for (var index = 0; index < topThree.length; index++)
-        index: topThree[index],
-    };
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(18, 14, 18, 16),
-      decoration: BoxDecoration(
-        color: const Color(0xFFEAF5EC),
-        border: Border.all(color: _border),
-        borderRadius: BorderRadius.circular(10),
-      ),
-      child: Column(
-        children: [
-          const Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(Icons.emoji_events_rounded, size: 13, color: Colors.amber),
-              SizedBox(width: 6),
-              Text(
-                'TOP PERFORMING LEARNERS · ALL',
-                style: TextStyle(
-                  color: _accent,
-                  fontSize: 9,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: .5,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 14),
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final compact = constraints.maxWidth < 520;
-              final second = positions[1];
-              final champion = positions[0];
-              final third = positions[2];
-              if (compact) {
-                return Column(
-                  children: [
-                    if (champion != null)
-                      _PodiumLearner(entry: champion, rank: 1),
-                    const SizedBox(height: 12),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                      children: [
-                        if (second != null)
-                          _PodiumLearner(entry: second, rank: 2),
-                        if (third != null)
-                          _PodiumLearner(entry: third, rank: 3),
-                      ],
-                    ),
-                  ],
-                );
-              }
-              return Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.end,
+    return _PlayerPanelSurface(
+      tint: _playerGold,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 14,
+          children: [
+            const _PlayerPanelTitle(
+              'Top Performing Learners',
+              Icons.military_tech_rounded,
+            ),
+            if (entries.isEmpty)
+              const _AdminNotice(
+                'There are no sample rankings for these filters.',
+                icon: Icons.leaderboard_outlined,
+                inline: true,
+              )
+            else
+              _AdminBalancedGrid(
+                desktopColumns: 3,
+                desktopWidth: 560,
                 children: [
-                  if (second != null)
-                    Expanded(child: _PodiumLearner(entry: second, rank: 2)),
-                  if (champion != null)
-                    Expanded(child: _PodiumLearner(entry: champion, rank: 1)),
-                  if (third != null)
-                    Expanded(child: _PodiumLearner(entry: third, rank: 3)),
+                  for (final (index, entry) in entries.take(3).indexed)
+                    _PodiumLearner(entry: entry, rank: index + 1),
                 ],
-              );
-            },
-          ),
-        ],
+              ),
+          ],
+        ),
       ),
     );
   }
 
   Widget _leaderboardFilters() {
     final data = _leaderboardData;
+    final mode = _location.section;
+    final modeTab = mode != null && mode != 'Rankings';
     final modes = _FeatureFilterDropdown(
       key: const ValueKey('leaderboard-mode-filter'),
-      value: data.modeSelection,
+      value: modeTab ? mode : data.modeSelection,
       items: const [
         'All Modes Combined',
         'Waste Catcher',
+        'Maze Waste Sorting',
         'Eco Quiz',
         'Waste Match',
       ],
-      onChanged: (value) => _update(() => data.modeSelection = value),
+      onChanged: modeTab
+          ? null
+          : (value) => _update(() => data.modeSelection = value),
     );
     final periods = _FeatureFilterDropdown(
       key: const ValueKey('leaderboard-period-filter'),
@@ -403,71 +362,48 @@ class _PodiumLearner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final initials = entry.player
-        .split(' ')
-        .map((part) => part[0])
-        .take(2)
-        .join();
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        if (rank == 1)
-          const Icon(Icons.emoji_events_rounded, color: Colors.amber, size: 23),
-        CircleAvatar(
-          radius: rank == 1 ? 22 : 18,
-          backgroundColor: const Color(0xFF278B56),
-          child: Text(
-            initials,
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
+    final tint = switch (rank) {
+      1 => _playerGold,
+      2 => _playerTeal,
+      _ => _playerJade,
+    };
+    return _PlayerPanelSurface(
+      tint: tint,
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Row(
+          spacing: 12,
+          children: [
+            _PlayerEmblem(
+              Icons.military_tech_rounded,
+              tint,
+              art: rank == 1 ? 'assets/expedition/metrics/trophy.png' : null,
+              size: 48,
             ),
-          ),
-        ),
-        const SizedBox(height: 5),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-          decoration: BoxDecoration(
-            color: rank == 1
-                ? const Color(0xFFFFC928)
-                : const Color(0xFF718078),
-            borderRadius: BorderRadius.circular(4),
-          ),
-          child: Text(
-            rank == 1
-                ? '#1 Champion'
-                : rank == 2
-                ? '#2 Second'
-                : '#3 Third',
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 8,
-              fontWeight: FontWeight.w700,
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: 4,
+                children: [
+                  Text(switch (rank) {
+                    1 => '#1 Champion',
+                    2 => '#2 Second',
+                    _ => '#3 Third',
+                  }, style: const TextStyle(color: _muted, fontSize: 12)),
+                  Text(
+                    entry.player,
+                    style: const TextStyle(fontWeight: FontWeight.w800),
+                  ),
+                  Text(
+                    '${_formatReportNumber(entry.score)} pts · ${entry.accuracy}% accuracy',
+                    style: const TextStyle(color: _muted, fontSize: 12),
+                  ),
+                ],
+              ),
             ),
-          ),
+          ],
         ),
-        const SizedBox(height: 4),
-        Text(
-          entry.player,
-          style: TextStyle(
-            fontSize: rank == 1 ? 13 : 11,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        Text(
-          '${entry.score} pts',
-          style: const TextStyle(
-            color: _accent,
-            fontSize: 9,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-        Text(
-          '${entry.accuracy}% accuracy',
-          style: const TextStyle(color: _muted, fontSize: 8),
-        ),
-      ],
+      ),
     );
   }
 }
@@ -486,17 +422,20 @@ class _LeaderboardTableHeader extends StatelessWidget {
     return Container(
       height: 44,
       padding: const EdgeInsets.symmetric(horizontal: 12),
-      color: const Color(0xFFF7F9F7),
+      color: _adminTableHeader,
       child: const Row(
         children: [
-          SizedBox(width: 65, child: Text('RANK', style: style)),
-          SizedBox(width: 190, child: Text('PLAYER', style: style)),
-          SizedBox(width: 150, child: Text('GAMES COMPLETED', style: style)),
-          SizedBox(width: 115, child: Text('SCORE', style: style)),
-          SizedBox(width: 105, child: Text('ACCURACY', style: style)),
-          SizedBox(width: 95, child: Text('STREAK', style: style)),
-          SizedBox(width: 170, child: Text('LATEST SESSION', style: style)),
-          SizedBox(width: 100, child: Text('ACTION', style: style)),
+          Expanded(flex: 6, child: Text('RANK', style: style)),
+          Expanded(flex: 19, child: Text('PLAYER', style: style)),
+          Expanded(flex: 15, child: Text('GAMES COMPLETED', style: style)),
+          Expanded(flex: 11, child: Text('SCORE', style: style)),
+          Expanded(flex: 10, child: Text('ACCURACY', style: style)),
+          Expanded(flex: 9, child: Text('STREAK', style: style)),
+          Expanded(flex: 17, child: Text('LATEST SESSION', style: style)),
+          SizedBox(
+            width: 100,
+            child: Text('ACTION', style: style, textAlign: TextAlign.center),
+          ),
         ],
       ),
     );
@@ -532,29 +471,32 @@ class _LeaderboardTableRow extends StatelessWidget {
       ),
       child: Row(
         children: [
-          SizedBox(
-            width: 65,
-            child: Container(
-              width: 28,
-              padding: const EdgeInsets.symmetric(vertical: 3),
-              decoration: BoxDecoration(
-                color: rank == 1
-                    ? const Color(0xFFFFC928)
-                    : const Color(0xFFE9EFF2),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Text(
-                '#$rank',
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
+          Expanded(
+            flex: 6,
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Container(
+                width: 28,
+                padding: const EdgeInsets.symmetric(vertical: 3),
+                decoration: BoxDecoration(
+                  color: rank == 1
+                      ? const Color(0xFFFFC928)
+                      : const Color(0xFFE9EFF2),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Text(
+                  '#$rank',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
             ),
           ),
-          SizedBox(
-            width: 190,
+          Expanded(
+            flex: 19,
             child: Row(
               children: [
                 CircleAvatar(
@@ -596,15 +538,15 @@ class _LeaderboardTableRow extends StatelessWidget {
               ],
             ),
           ),
-          SizedBox(
-            width: 150,
+          Expanded(
+            flex: 15,
             child: Text(
               '${entry.games} rounds',
               style: const TextStyle(fontSize: 13),
             ),
           ),
-          SizedBox(
-            width: 115,
+          Expanded(
+            flex: 11,
             child: Text.rich(
               TextSpan(
                 style: const TextStyle(fontSize: 14),
@@ -624,8 +566,8 @@ class _LeaderboardTableRow extends StatelessWidget {
               ),
             ),
           ),
-          SizedBox(
-            width: 105,
+          Expanded(
+            flex: 10,
             child: Text(
               '${entry.accuracy}%',
               style: TextStyle(
@@ -635,9 +577,15 @@ class _LeaderboardTableRow extends StatelessWidget {
               ),
             ),
           ),
-          SizedBox(width: 95, child: _StreakBadge(days: entry.streakDays)),
-          SizedBox(
-            width: 170,
+          Expanded(
+            flex: 9,
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: _StreakBadge(days: entry.streakDays),
+            ),
+          ),
+          Expanded(
+            flex: 17,
             child: Text(
               entry.latestSession,
               style: const TextStyle(color: _muted, fontSize: 13),

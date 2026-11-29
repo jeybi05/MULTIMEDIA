@@ -90,22 +90,20 @@ class _GameConfigurationScreenState extends State<_GameConfigurationScreen> {
       final title = const Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _ConfigurationEyebrow('SYSTEM ADMINISTRATION · CENTRALIZED RULES'),
-          SizedBox(height: 7),
           Text(
             'Set the conditions for good learning.',
             style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
           ),
           SizedBox(height: 4),
           Text(
-            'Centralized configuration values are queried by the Flutter mobile application at runtime.',
+            'Preview and validate configuration values for this console session.',
             style: TextStyle(color: _muted, fontSize: 12),
           ),
         ],
       );
       final updated = _ConfigurationNotice(
         icon: Icons.history_rounded,
-        message: 'Last updated: $_lastUpdated',
+        message: 'Preview updated: $_lastUpdated',
       );
       if (constraints.maxWidth < 760) {
         return Column(
@@ -303,7 +301,7 @@ class _GameConfigurationScreenState extends State<_GameConfigurationScreen> {
           SizedBox(width: 7),
           Expanded(
             child: Text(
-              'Preview only: settings are not saved to MySQL or synced to a mobile API.',
+              'Preview changes are available in this console session.',
               style: TextStyle(color: _muted, fontSize: 12),
             ),
           ),
@@ -414,53 +412,27 @@ class _ConfigurationCard extends StatelessWidget {
   final Widget child;
 
   @override
-  Widget build(BuildContext context) => Container(
-    width: double.infinity,
-    padding: const EdgeInsets.all(16),
-    decoration: BoxDecoration(
-      color: _surface,
-      border: Border.all(color: _border),
-      borderRadius: BorderRadius.circular(10),
-      boxShadow: const [
-        BoxShadow(
-          color: Color(0x080D3B20),
-          blurRadius: 8,
-          offset: Offset(0, 2),
-        ),
-      ],
-    ),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            Container(
-              width: 30,
-              height: 30,
-              decoration: BoxDecoration(
-                color: color.withValues(alpha: .1),
-                borderRadius: BorderRadius.circular(8),
+  Widget build(BuildContext context) => _PlayerPanelSurface(
+    tint: color,
+    child: Padding(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 12,
+        children: [
+          Row(
+            spacing: 10,
+            children: [
+              _PlayerEmblem(icon, color, size: 39),
+              Expanded(
+                child: Text(title, style: _adminTheme.textTheme.titleMedium),
               ),
-              child: Icon(icon, size: 16, color: color),
-            ),
-            const SizedBox(width: 9),
-            Expanded(
-              child: Text(
-                title,
-                style: const TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ),
-          ],
-        ),
-        const Padding(
-          padding: EdgeInsets.symmetric(vertical: 12),
-          child: Divider(height: 1, color: _border),
-        ),
-        child,
-      ],
+            ],
+          ),
+          const Divider(height: 1, color: _border),
+          child,
+        ],
+      ),
     ),
   );
 }
@@ -592,31 +564,5 @@ class _ConfigurationNotice extends StatelessWidget {
         Text(message, style: const TextStyle(color: _muted, fontSize: 12)),
       ],
     ),
-  );
-}
-
-class _ConfigurationEyebrow extends StatelessWidget {
-  const _ConfigurationEyebrow(this.text);
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) => Row(
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      const Icon(Icons.circle, size: 6, color: _accent),
-      const SizedBox(width: 6),
-      Flexible(
-        child: Text(
-          text,
-          style: const TextStyle(
-            color: _accent,
-            fontSize: 10,
-            fontWeight: FontWeight.w700,
-            letterSpacing: .5,
-          ),
-        ),
-      ),
-    ],
   );
 }

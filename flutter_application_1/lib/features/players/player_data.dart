@@ -4,7 +4,8 @@ enum _PlayerStatus {
   active('Active'),
   pending('Pending verification'),
   suspended('Suspended'),
-  deactivated('Deactivated');
+  deactivated('Deactivated'),
+  unknown('Unknown');
 
   const _PlayerStatus(this.label);
   final String label;
@@ -112,6 +113,39 @@ class _Player {
   final String email;
   final _PlayerStatus status;
   final String? registered;
+  DateTime? get registrationDate {
+    final value = registered;
+    if (value == null) return null;
+    final iso = DateTime.tryParse(
+      RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(value)
+          ? '${value}T00:00:00Z'
+          : value,
+    );
+    if (iso != null) return iso.toUtc();
+    final match = RegExp(r'^([A-Za-z]{3}) (\d{1,2}), (\d{4})$')
+        .firstMatch(value.trim());
+    if (match == null) return null;
+    const months = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
+    ];
+    final month = months.indexOf(match[1]!) + 1;
+    if (month == 0) return null;
+    final day = int.parse(match[2]!);
+    final date = DateTime.utc(int.parse(match[3]!), month, day);
+    return date.month == month && date.day == day ? date : null;
+  }
+
   final DateTime? lastActive;
   final String? avatarUrl;
   final int? level;
@@ -125,6 +159,12 @@ class _Player {
   final int? streakDays;
   final Set<_PlayerAction> permissions;
 
+  String? verificationLabel({required bool supabase}) => switch (status) {
+    _PlayerStatus.active when supabase => 'Verified',
+    _PlayerStatus.pending => 'Pending',
+    _ => null,
+  };
+
   factory _Player.fromJson(Object? value) {
     final row = _playerObject(value);
     final status = row['status'];
@@ -133,7 +173,10 @@ class _Player {
       name: row['fullName'] as String,
       username: row['username'] as String,
       email: row['email'] as String,
-      status: _PlayerStatus.values.byName(status as String),
+      status: _PlayerStatus.values.firstWhere(
+        (option) => option.name == status,
+        orElse: () => _PlayerStatus.unknown,
+      ),
       registered: row['registeredAt'] as String?,
       lastActive: DateTime.tryParse(row['lastActiveAt'] as String? ?? ''),
       avatarUrl: row['avatarUrl'] as String?,
@@ -185,6 +228,7 @@ enum _PlayerColumn {
   fullName('FULL NAME', 170),
   username('USERNAME', 134),
   email('EMAIL', 238),
+  registered('REGISTERED', 128),
   level('PLAYER LEVEL', 130),
   xp('XP', 94),
   stars('STARS', 95),
@@ -204,6 +248,7 @@ enum _PlayerColumn {
     fullName => player.name.toLowerCase(),
     username => player.username.toLowerCase(),
     email => player.email.toLowerCase(),
+    registered => player.registrationDate,
     level => player.level,
     xp => player.xp,
     stars => player.stars,
@@ -233,6 +278,25 @@ Map<String, Object?> _playerObject(Object? value) =>
     value is Map<String, Object?>
     ? value
     : throw const FormatException('Expected a player JSON object.');
+
+Map<String, Object?> _playerRecordFields(Object? value) {
+  final fields = _playerObject(value);
+  final sensitive = RegExp(
+    r'password|credential|secret|token|servicerole|privatekey',
+  );
+  return {
+    for (final MapEntry(:key, :value) in fields.entries)
+      if (!sensitive.hasMatch(
+        key.toLowerCase().replaceAll(RegExp(r'[^a-z]'), ''),
+      ))
+        if (value == null || value is String || value is num || value is bool)
+          key: value
+        else if (value is List<Object?>)
+          key: value
+              .where((item) => item is String || item is num || item is bool)
+              .toList(),
+  };
+}
 
 class _PlayerService {
   const _PlayerService(this.url, this.client) : supabase = null;
@@ -321,7 +385,7 @@ class _PlayerService {
                 final row = _playerObject(value);
                 return (
                   title: row['title'] as String,
-                  fields: _playerObject(row['fields']),
+                  fields: _playerRecordFields(row['fields']),
                   flagged: row['flagged'] == true,
                 );
               }).toList(),
@@ -362,7 +426,7 @@ class _PlayerService {
 
 String _playerDate(BuildContext context, DateTime? date) {
   if (date == null) return '—';
-  final local = date.toLocal();
+  final local = date.toUtc();
   final labels = MaterialLocalizations.of(context);
-  return '${labels.formatShortDate(local)} ${labels.formatTimeOfDay(TimeOfDay.fromDateTime(local))}';
+  return '${labels.formatShortDate(local)} · ${labels.formatTimeOfDay(TimeOfDay.fromDateTime(local))} UTC';
 }

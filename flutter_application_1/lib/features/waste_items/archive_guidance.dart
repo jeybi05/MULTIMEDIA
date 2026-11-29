@@ -1,5 +1,47 @@
 part of '../../main.dart';
 
+class _ArchiveSpecimenGrid extends StatelessWidget {
+  const _ArchiveSpecimenGrid({required this.children});
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.all(12),
+    child: _AdminBalancedGrid(
+      desktopColumns: 3,
+      desktopWidth: 1050,
+      tabletWidth: 640,
+      gap: 9,
+      children: children,
+    ),
+  );
+}
+
+class _ArchiveSpecimenTile extends StatelessWidget {
+  const _ArchiveSpecimenTile({
+    required this.name,
+    required this.category,
+    required this.artwork,
+    required this.onTap,
+    this.trailing,
+  });
+  final String name, category, artwork;
+  final VoidCallback onTap;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) => _AdminSurface(
+    child: ListTile(
+      contentPadding: const EdgeInsets.fromLTRB(10, 3, 6, 3),
+      leading: _WasteThumbnail(path: artwork),
+      title: Text(name, style: Theme.of(context).textTheme.titleSmall),
+      subtitle: Text(category, style: Theme.of(context).textTheme.bodySmall),
+      onTap: onTap,
+      trailing: trailing,
+    ),
+  );
+}
+
 class _ArchiveGuidanceList extends StatefulWidget {
   const _ArchiveGuidanceList({
     required this.client,
@@ -71,39 +113,44 @@ class _ArchiveGuidanceListState extends State<_ArchiveGuidanceList> {
               ),
               trailing: IconButton(
                 tooltip: 'Refresh Archive guidance',
-                    onPressed: _refresh,
+                onPressed: _refresh,
                 icon: const Icon(Icons.refresh),
               ),
             ),
           if (snapshot.connectionState == ConnectionState.waiting)
             const LinearProgressIndicator(),
-          for (final item in widget.items)
-            Builder(
-              builder: (context) {
-                final published = _gameObject(snapshot.data?[item.id]);
-                final current = _WasteItem({
-                  ...item.values,
-                  if (published['guidance'] case final String guidance)
-                    'guidance': guidance,
-                });
-                return ListTile(
-                  leading: _WasteThumbnail(path: item.text('image')),
-                  title: Text(item.name),
-                  subtitle: Text(item.category),
-                  onTap: () => widget.onPreview(current),
-                  trailing:
-                      widget.client != null &&
-                          snapshot.hasData &&
-                          snapshot.connectionState == ConnectionState.done
-                      ? IconButton(
-                          tooltip: 'Edit disposal guidance for ${item.name}',
-                          icon: const Icon(Icons.edit_outlined),
-                          onPressed: () => _edit(current, published),
-                        )
-                      : null,
-                );
-              },
-            ),
+          _ArchiveSpecimenGrid(
+            children: [
+              for (final item in widget.items)
+                Builder(
+                  builder: (context) {
+                    final published = _gameObject(snapshot.data?[item.id]);
+                    final current = _WasteItem({
+                      ...item.values,
+                      if (published['guidance'] case final String guidance)
+                        'guidance': guidance,
+                    });
+                    return _ArchiveSpecimenTile(
+                      artwork: item.text('image'),
+                      name: item.name,
+                      category: item.category,
+                      onTap: () => widget.onPreview(current),
+                      trailing:
+                          widget.client != null &&
+                              snapshot.hasData &&
+                              snapshot.connectionState == ConnectionState.done
+                          ? IconButton(
+                              tooltip:
+                                  'Edit disposal guidance for ${item.name}',
+                              icon: const Icon(Icons.edit_outlined),
+                              onPressed: () => _edit(current, published),
+                            )
+                          : null,
+                    );
+                  },
+                ),
+            ],
+          ),
         ],
       ),
     ),

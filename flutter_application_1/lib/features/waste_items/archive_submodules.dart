@@ -110,6 +110,17 @@ class _ArchiveSectionHeading extends StatelessWidget {
   );
 }
 
+Future<_GameJson?> _loadArchiveAnalytics(SupabaseClient? client) async {
+  if (client == null) return null;
+  final response = await client
+      .rpc('ecosort_archive_admin_analytics')
+      .timeout(const Duration(seconds: 10));
+  if (response is! _GameJson || response['specimens'] is! List) {
+    throw const FormatException('Invalid Eco Archive analytics.');
+  }
+  return response;
+}
+
 class _ArchiveAnalytics extends StatefulWidget {
   const _ArchiveAnalytics({
     super.key,
@@ -128,17 +139,7 @@ class _ArchiveAnalytics extends StatefulWidget {
 class _ArchiveAnalyticsState extends State<_ArchiveAnalytics> {
   late Future<_GameJson?> _request = _load();
 
-  Future<_GameJson?> _load() async {
-    final client = widget.client;
-    if (client == null) return null;
-    final response = await client
-        .rpc('ecosort_archive_admin_analytics')
-        .timeout(const Duration(seconds: 10));
-    if (response is! _GameJson || response['specimens'] is! List) {
-      throw const FormatException('Invalid Eco Archive analytics.');
-    }
-    return response;
-  }
+  Future<_GameJson?> _load() => _loadArchiveAnalytics(widget.client);
 
   void _refresh() {
     final request = _load();

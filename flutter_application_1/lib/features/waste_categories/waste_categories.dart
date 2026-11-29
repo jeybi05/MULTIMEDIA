@@ -118,44 +118,28 @@ extension _WasteCategoriesPage on _AdminDashboardState {
         ),
     ];
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const _WasteCategoryHeader(),
         const SizedBox(height: 22),
-        LayoutBuilder(
-          builder: (context, constraints) {
-            final columns = constraints.maxWidth >= 1200
-                ? 4
-                : constraints.maxWidth >= 650
-                ? 2
-                : 1;
-            const spacing = 14.0;
-            final width =
-                (constraints.maxWidth - spacing * (columns - 1)) / columns;
-            return Wrap(
-              spacing: spacing,
-              runSpacing: spacing,
-              children: [
-                for (final category in categories)
-                  SizedBox(
-                    width: width,
-                    child: _WasteCategoryCard(
-                      category: category,
-                      activeItems: library.items.values
-                          .where(
-                            (item) =>
-                                item.category == category.name && item.active,
-                          )
-                          .length,
-                      onViewItems: () => _viewCategoryItems(category),
-                      onEdit: library.canEdit && !_savingWaste
-                          ? () => _editWasteCategory(library, category)
-                          : null,
-                    ),
-                  ),
-              ],
-            );
-          },
+        _AdminBalancedGrid(
+          desktopWidth: 1060,
+          tabletWidth: 650,
+          children: [
+            for (final category in categories)
+              _WasteCategoryCard(
+                category: category,
+                activeItems: library.items.values
+                    .where(
+                      (item) => item.category == category.name && item.active,
+                    )
+                    .length,
+                onViewItems: () => _viewCategoryItems(category),
+                onEdit: library.canEdit && !_savingWaste
+                    ? () => _editWasteCategory(library, category)
+                    : null,
+              ),
+          ],
         ),
         const SizedBox(height: 18),
         _categoryReferenceTable(categories),
@@ -164,46 +148,24 @@ extension _WasteCategoriesPage on _AdminDashboardState {
   }
 
   Widget _categoryReferenceTable(List<_WasteCategory> categories) {
-    return Container(
-      width: double.infinity,
-      decoration: BoxDecoration(
-        color: _surface,
-        border: Border.all(color: _border),
-        borderRadius: BorderRadius.circular(10),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x080D3B20),
-            blurRadius: 8,
-            offset: Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Padding(
-            padding: EdgeInsets.all(14),
-            child: Text(
-              'Category Classification Reference',
-              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
-            ),
-          ),
-          const Divider(height: 1, color: _border),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: SizedBox(
-              width: 1120,
-              child: Column(
-                children: [
-                  const _WasteCategoryReferenceHeader(),
-                  for (final category in categories)
-                    _WasteCategoryReferenceRow(category: category),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 10,
+      children: [
+        Text(
+          'Category Classification Reference',
+          style: _adminTheme.textTheme.titleLarge,
+        ),
+        _featureTable(
+          width: 760,
+          header: const _WasteCategoryReferenceHeader(),
+          rows: [
+            for (final category in categories)
+              _WasteCategoryReferenceRow(category: category),
+          ],
+          isEmpty: categories.isEmpty,
+        ),
+      ],
     );
   }
 
@@ -213,10 +175,8 @@ extension _WasteCategoriesPage on _AdminDashboardState {
       _wasteSearch.clear();
       _wasteItemCatalog.categorySelection = category.name;
       _wasteItemCatalog.appliedCategory = category.name;
-      _selectedModule = _AdminModule.waste;
-      _selectedSection = null;
-      _expandedModule = _AdminModule.waste;
     });
+    _openAdminSection(_AdminModule.waste);
   }
 
   Future<void> _editWasteCategory(
@@ -342,27 +302,13 @@ class _WasteCategoryHeader extends StatelessWidget {
   const _WasteCategoryHeader();
 
   @override
-  Widget build(BuildContext context) => const _PlayerSurface(
-    child: Padding(
-      padding: EdgeInsets.all(22),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: 8,
-        children: [
-          Text(
-            'Official waste categories',
-            style: TextStyle(
-              color: _adminRail,
-              fontSize: 28,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-          Text(
-            'Manage educational guidance and artwork for the four categories used by Waste Catcher.',
-            style: TextStyle(color: _adminRailSelected),
-          ),
-        ],
-      ),
+  Widget build(BuildContext context) => const _AdminSurface(
+    raised: true,
+    padding: EdgeInsets.all(_adminInset),
+    child: _AdminPanelHeading(
+      'Official waste categories',
+      'Manage educational guidance and artwork for the four categories used by Waste Catcher.',
+      icon: Icons.recycling_rounded,
     ),
   );
 }
@@ -382,21 +328,10 @@ class _WasteCategoryCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: _surface,
-        border: Border.all(color: _border),
-        borderRadius: BorderRadius.circular(9),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x080D3B20),
-            blurRadius: 8,
-            offset: Offset(0, 2),
-          ),
-        ],
-      ),
+    return _AdminSurface(
+      raised: true,
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Container(
             height: 3,
@@ -429,7 +364,7 @@ class _WasteCategoryCard extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(
                   category.description,
@@ -458,6 +393,7 @@ class _WasteCategoryCard extends StatelessWidget {
               ],
             ),
           ),
+          const Spacer(),
           const Divider(height: 1, color: _border),
           Container(
             color: const Color(0xFFF8FAF8),
@@ -536,23 +472,21 @@ class _WasteCategoryReferenceHeader extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     height: 44,
     padding: EdgeInsets.symmetric(horizontal: 14),
-    color: Color(0xFFF7F9F7),
+    color: _adminTableHeader,
     child: const Row(
+      spacing: 12,
       children: [
-        SizedBox(
-          width: 140,
-          child: Text('STREAM', style: _categoryHeaderStyle),
-        ),
-        SizedBox(
-          width: 200,
+        Expanded(flex: 2, child: Text('STREAM', style: _categoryHeaderStyle)),
+        Expanded(
+          flex: 3,
           child: Text('DESIGNATED HEX COLOR', style: _categoryHeaderStyle),
         ),
-        SizedBox(
-          width: 330,
+        Expanded(
+          flex: 4,
           child: Text('PRIMARY OBJECTIVE', style: _categoryHeaderStyle),
         ),
-        SizedBox(
-          width: 420,
+        Expanded(
+          flex: 5,
           child: Text('ENVIRONMENTAL IMPACT', style: _categoryHeaderStyle),
         ),
       ],
@@ -574,15 +508,16 @@ class _WasteCategoryReferenceRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-    height: 56,
+    constraints: const BoxConstraints(minHeight: 56),
     padding: const EdgeInsets.symmetric(horizontal: 14),
     decoration: const BoxDecoration(
       border: Border(bottom: BorderSide(color: _border)),
     ),
     child: Row(
+      spacing: 12,
       children: [
-        SizedBox(
-          width: 140,
+        Expanded(
+          flex: 2,
           child: Text(
             category.name,
             style: TextStyle(
@@ -592,19 +527,19 @@ class _WasteCategoryReferenceRow extends StatelessWidget {
             ),
           ),
         ),
-        SizedBox(
-          width: 200,
+        Expanded(
+          flex: 3,
           child: Text(
             category.hexColor,
             style: TextStyle(color: category.color, fontSize: 13),
           ),
         ),
-        SizedBox(
-          width: 330,
+        Expanded(
+          flex: 4,
           child: Text(category.objective, style: const TextStyle(fontSize: 13)),
         ),
-        SizedBox(
-          width: 420,
+        Expanded(
+          flex: 5,
           child: Text(category.impact, style: const TextStyle(fontSize: 13)),
         ),
       ],

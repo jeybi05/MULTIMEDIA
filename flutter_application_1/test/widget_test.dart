@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -18,7 +19,10 @@ void main() {
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
       var adminGranted = false;
+      var rejectCredentials = false;
       var bankRequests = 0;
+      var signInRequests = 0;
+      final releaseFirstSignIn = Completer<void>();
       String? publishedGuidance;
       const player = {
         'id': 'c536668f-e211-42a4-963a-2672eaeb6061',
@@ -34,6 +38,17 @@ void main() {
           'sb_publishable_test',
           authOptions: const AuthClientOptions(autoRefreshToken: false),
           httpClient: MockClient((request) async {
+            if (request.url.path == '/auth/v1/token' && ++signInRequests == 1) {
+              await releaseFirstSignIn.future;
+            }
+            if (request.url.path == '/auth/v1/token' && rejectCredentials) {
+              return http.Response(
+                '{"message":"Invalid login credentials","error_code":"invalid_credentials"}',
+                400,
+                headers: {'content-type': 'application/json'},
+                request: request,
+              );
+            }
             final data = switch (request.url.path) {
               '/auth/v1/token' => {
                 'access_token': 'mock-access-token',
@@ -72,7 +87,15 @@ void main() {
                   'totalRegisteredPlayers': 1,
                   'onlineQuizAttempts': 2,
                 },
-                'charts': <String, Object?>{},
+                'charts': {
+                  'registrations': [
+                    {
+                      'label': (jsonDecode(request.body) as Map)['to_date'],
+                      'value': 1,
+                    },
+                  ],
+                  'onlineQuizAttempts': <Object?>[],
+                },
                 'activity': {
                   'registrations': [
                     {
@@ -112,10 +135,25 @@ void main() {
               '/rest/v1/rpc/ecosort_players_admin_profile' => {
                 'player': player,
                 'sections': {
+                  'gameHistory': [
+                    {
+                      'title': 'Submitted specimen question',
+                      'fields': {
+                        'Mode': 'Online quiz pilot',
+                        'Question ID': 'visual-banana',
+                        'Result': 'Correct',
+                        'Submitted (UTC)': '2026-11-29 12:15:00',
+                      },
+                    },
+                  ],
                   'performance': [
                     {
                       'title': 'Online quiz pilot',
-                      'fields': {'Accuracy': '100.0%'},
+                      'fields': {
+                        'Accuracy': '100.0%',
+                        'Correct': 1,
+                        'Incorrect': 0,
+                      },
                     },
                   ],
                 },
@@ -181,16 +219,41 @@ void main() {
       );
       final submit = find.byKey(const ValueKey('continue-to-dashboard'));
       await tester.tap(submit);
+      await tester.pump();
+      expect(tester.widget<FilledButton>(submit).onPressed, isNull);
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      releaseFirstSignIn.complete();
       await tester.pumpAndSettle();
       expect(
         find.text('This account has not been granted EcoSort admin access.'),
         findsOneWidget,
       );
       expect(client.auth.currentSession, isNull);
+      expect(signInRequests, 1);
+      rejectCredentials = true;
+      await tester.tap(submit);
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Sign-in failed. Check your email and password.'),
+        findsOneWidget,
+      );
+      rejectCredentials = false;
       adminGranted = true;
       await tester.tap(submit);
       await tester.pumpAndSettle();
       expect(find.text('Dashboard player registration'), findsOneWidget);
+      expect(
+        find.bySemanticsIdentifier('dashboard-chart-point-0'),
+        findsOneWidget,
+      );
+      final today = DateTime.now().toUtc();
+      final firstDay = today.subtract(const Duration(days: 6));
+      final firstLabel = firstDay.toIso8601String().split('T').first;
+      final firstPoint = find.bySemanticsIdentifier('dashboard-chart-point-0');
+      await tester.ensureVisible(firstPoint);
+      await tester.tap(firstPoint);
+      await tester.pumpAndSettle();
+      expect(find.text('$firstLabel · 0'), findsOneWidget);
       await _openAdminModule(tester, 'dashboard', section: 'Recent Activities');
       expect(find.text('Dashboard player registration'), findsOneWidget);
       await _openAdminModule(tester, 'quiz');
@@ -198,13 +261,38 @@ void main() {
       expect(bankRequests, greaterThanOrEqualTo(3));
       await _openAdminModule(tester, 'players');
       expect(find.text('Supabase Player'), findsOneWidget);
-      expect(find.text('QUIZ ATTEMPTS'), findsOneWidget);
+      expect(find.text('Quiz attempts'), findsOneWidget);
       expect(find.text('Lucas Martin'), findsNothing);
+      await tester.ensureVisible(find.text('Supabase Player'));
       await tester.tap(find.text('Supabase Player'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Performance'));
+      await tester.tap(find.text('Learning Performance'));
       await tester.pumpAndSettle();
       expect(find.text('Online quiz pilot'), findsOneWidget);
+      expect(find.text('Correct · 1'), findsOneWidget);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      await _openAdminModule(tester, 'players', section: 'Player Records');
+      final playerSearch = find.byKey(const ValueKey('player-record-search'));
+      await tester.ensureVisible(playerSearch);
+      await tester.enterText(playerSearch, 'Supabase Player');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Supabase Player').last);
+      await tester.pumpAndSettle();
+      expect(find.text('Submitted specimen question'), findsOneWidget);
+      await tester.ensureVisible(find.text('Submitted specimen question'));
+      await tester.tap(find.text('Submitted specimen question'));
+      await tester.pumpAndSettle();
+      expect(find.text('Record details'), findsOneWidget);
+      expect(find.text('visual-banana'), findsOneWidget);
+      await tester.tap(find.text('Close'));
+      await tester.pumpAndSettle();
+      await _openAdminModule(tester, 'players', section: 'Account Management');
+      await tester.ensureVisible(find.text('Supabase Player'));
+      await tester.tap(find.text('Supabase Player'));
+      await tester.pumpAndSettle();
+      expect(find.text('Email verification'), findsOneWidget);
+      expect(find.text('Suspend Account'), findsNothing);
       await tester.pageBack();
       await tester.pumpAndSettle();
       await _openAdminModule(tester, 'archive');
@@ -233,10 +321,19 @@ void main() {
       expect(find.text('1 player discovered 1 specimen'), findsOneWidget);
       await _openAdminModule(tester, 'archive', section: 'Mastery Analytics');
       expect(find.textContaining('80.0% accuracy · 4 correct'), findsOneWidget);
+      await _openAdminModule(tester, 'reports');
+      expect(find.text('20%'), findsOneWidget);
+      final review = find.widgetWithText(OutlinedButton, 'Review guidance');
+      await tester.ensureVisible(review);
+      await tester.tap(review);
+      await tester.pumpAndSettle();
+      expect(find.text('Disposal guidance'), findsOneWidget);
+      await tester.tap(find.widgetWithText(TextButton, 'Close'));
+      await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Sign out'));
       await tester.pumpAndSettle();
       expect(client.auth.currentSession, isNull);
-      expect(find.text('Admin email'), findsOneWidget);
+      expect(find.text('Admin Email'), findsOneWidget);
     },
   );
 
@@ -291,7 +388,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Those demo credentials do not match.'), findsOneWidget);
 
-    await tester.tap(find.text('Forgot Password'));
+    await tester.tap(find.text('Preview credentials'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Fill demo credentials'));
     await tester.pumpAndSettle();
@@ -343,10 +440,22 @@ void main() {
       const Size(512, 720),
       const Size(960, 720),
       const Size(1100, 720),
+      const Size(1366, 768),
+      const Size(1440, 900),
+      const Size(1600, 900),
+      const Size(1920, 1080),
     ]) {
       tester.view.physicalSize = viewport;
       await tester.pumpWidget(const MyApp(startAtAdmin: true));
       await tester.pumpAndSettle();
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('login-back-to-website')),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('login-back-to-website')).hitTestable(),
+        findsOneWidget,
+      );
       expect(tester.takeException(), isNull);
     }
   });
@@ -407,10 +516,12 @@ void main() {
 
       await tester.tap(find.text('View Reports'));
       await tester.pumpAndSettle();
-      expect(find.text('Reports and Analytics'), findsWidgets);
+      expect(find.text('Reports & Analytics'), findsWidgets);
 
       await _openAdminModule(tester, 'dashboard');
-      await tester.tap(find.text('Add Waste Item'));
+      final addWasteItem = find.text('Add Waste Item');
+      await tester.ensureVisible(addWasteItem);
+      await tester.tap(addWasteItem);
       await tester.pumpAndSettle();
       expect(
         find.widgetWithText(AlertDialog, 'Add Waste Item'),
@@ -495,6 +606,7 @@ void main() {
       await tester.tap(find.text('EcoCoins Earned vs. Spent').last);
       await tester.pumpAndSettle();
       expect(find.text('Nov 29 · Earned 12 · Spent 4'), findsOneWidget);
+      expect(find.text('One observation in this period'), findsOneWidget);
       await tester.tap(charts);
       await tester.pumpAndSettle();
       await tester.tap(find.text('Player Registration Trends').last);
@@ -707,6 +819,7 @@ void main() {
       final open = find.byKey(
         const ValueKey('campaign-open-wc-sorting-basics'),
       );
+      await tester.ensureVisible(open);
       await tester.tap(open);
       await tester.pumpAndSettle();
       for (final tab in [
@@ -806,7 +919,7 @@ void main() {
     }
   });
 
-  testWidgets('admin sidebar lists every workspace and navigates on a phone', (
+  testWidgets('admin drawer lists the ten workspaces and opens their tabs', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(390, 844);
@@ -818,67 +931,46 @@ void main() {
     await tester.pumpAndSettle();
 
     final sidebar = find.byKey(const ValueKey('admin-sidebar-scroll'));
-    for (final label in [
+    const labels = [
       'Dashboard',
-      'Player Management',
+      'Players',
       'Game Management',
-      'Level Management',
       'Waste Library',
-      'Eco Quiz Management',
-      'Eco Archive',
-      'Player Progression',
-      'Eco Shop',
-      'Economy Management',
-      'Collection Management',
-      'Daily Challenges',
-      'Hall of Honors',
+      'Shop & Economy',
+      'Challenges & Achievements',
       'Leaderboards',
-      'Reports and Analytics',
-      'Announcements',
-      'Website Management',
-      'Support Center',
-      'Media Library',
-      'System Configuration',
-      'Security',
-      'My Account',
-    ]) {
+      'Reports & Analytics',
+      'Content Management',
+      'System Settings',
+    ];
+    final items = tester.widgetList<TextButton>(
+      find.descendant(of: sidebar, matching: find.byType(TextButton)),
+    );
+    expect(items, hasLength(10));
+    for (final label in labels) {
       expect(
         find.descendant(of: sidebar, matching: find.text(label)),
         findsOneWidget,
       );
+      expect(find.byTooltip('Show $label sections'), findsNothing);
     }
+    expect(find.byKey(const ValueKey('admin-account-area')), findsOneWidget);
+    expect(find.byTooltip('Sign out'), findsOneWidget);
 
-    await _openAdminModule(tester, 'dailyChallenges');
+    await _openAdminModule(tester, 'dailyChallenges', section: 'Scheduling');
     final scheduling = find.byKey(
-      const ValueKey('admin-quick-section-Scheduling'),
+      const ValueKey('admin-section-dailyChallenges-Scheduling'),
     );
-    await tester.tap(scheduling);
-    await tester.pumpAndSettle();
     expect(tester.widget<ChoiceChip>(scheduling).selected, isTrue);
-    expect(
-      find.text('Management tools for this workspace are pending.'),
-      findsOneWidget,
-    );
+    expect(find.textContaining('This section is planned.'), findsOneWidget);
 
-    await tester.tap(find.byTooltip('Open navigation menu'));
-    await tester.pumpAndSettle();
     await _openAdminModule(tester, 'waste');
+    expect(find.byKey(const ValueKey('admin-tab-waste-items')), findsOneWidget);
     expect(
-      find.byKey(const ValueKey('admin-quick-section-Waste Items')),
-      findsNothing,
-    );
-    expect(
-      find.byKey(const ValueKey('admin-quick-section-Categories')),
+      find.byKey(const ValueKey('admin-tab-categories-materials')),
       findsOneWidget,
     );
-    expect(
-      find.byKey(const ValueKey('admin-quick-section-Material Types')),
-      findsNothing,
-    );
-    expect(
-      find.byKey(const ValueKey('admin-quick-section-Game Bins')),
-      findsNothing,
-    );
+    expect(find.byKey(const ValueKey('admin-tab-eco-archive')), findsOneWidget);
     final editBanana = find.byTooltip('Edit Banana peel');
     await tester.ensureVisible(editBanana);
     await tester.tap(editBanana);
@@ -886,7 +978,6 @@ void main() {
     expect(find.text('Edit Banana peel'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
-
   testWidgets('game configuration edits the local preview settings', (
     tester,
   ) async {
@@ -953,12 +1044,15 @@ void main() {
     await _openAdminModule(tester, 'leaderboards');
     await tester.pumpAndSettle();
     expect(find.text('Amara Santos'), findsWidgets);
-    expect(find.text('TOP PERFORMING LEARNERS · ALL'), findsOneWidget);
+    expect(find.text('Top Performing Learners'), findsOneWidget);
 
-    await tester.tap(find.byKey(const ValueKey('leaderboard-mode-filter')));
+    final modeFilter = find.byKey(const ValueKey('leaderboard-mode-filter'));
+    await tester.ensureVisible(modeFilter);
+    await tester.tap(modeFilter);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Eco Quiz').last);
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Apply Filters'));
     await tester.tap(find.text('Apply Filters'));
     await tester.pumpAndSettle();
 
@@ -1008,7 +1102,7 @@ void main() {
   });
 
   testWidgets(
-    'analytics shows game and content reports with guidance shortcut',
+    'analytics labels preview records and applies reporting periods',
     (tester) async {
       tester.view.physicalSize = const Size(1280, 900);
       tester.view.devicePixelRatio = 1;
@@ -1021,8 +1115,14 @@ void main() {
 
       expect(find.text('Game Mode Performance'), findsOneWidget);
       expect(find.text('Category Coverage'), findsOneWidget);
+      final bars = tester.widgetList<LinearProgressIndicator>(
+        find.byType(LinearProgressIndicator),
+      );
+      expect(bars.map((bar) => bar.value), everyElement(.25));
+      expect(bars, hasLength(4));
       expect(find.text('Frequently Missed Items'), findsOneWidget);
-      expect(find.text('Used tissue'), findsOneWidget);
+      expect(find.text('Used tissue'), findsNothing);
+      expect(find.textContaining('verified specimen attempts'), findsOneWidget);
 
       await tester.ensureVisible(find.text('Print'));
       await tester.tap(find.text('Print'));
@@ -1034,10 +1134,16 @@ void main() {
       await tester.pump(const Duration(seconds: 5));
       await tester.pumpAndSettle();
 
-      await tester.ensureVisible(find.text('Review guidance').first);
-      await tester.tap(find.text('Review guidance').first);
+      final period = find.byKey(const ValueKey('reports-date-range'));
+      await tester.ensureVisible(period);
+      await tester.tap(period);
       await tester.pumpAndSettle();
-      expect(find.text('Used tissue'), findsOneWidget);
+      await tester.tap(find.text('Last 7 Days').last);
+      await tester.pumpAndSettle();
+      expect(find.text('Showing all time'), findsOneWidget);
+      await tester.tap(find.text('Apply Date Range'));
+      await tester.pumpAndSettle();
+      expect(find.text('Showing last 7 days'), findsOneWidget);
     },
   );
 
@@ -1216,6 +1322,9 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('Clean glass jars can be recyclable.'), findsOneWidget);
+    await tester.ensureVisible(
+      find.text('Clean glass jars can be recyclable.'),
+    );
     await tester.tap(find.text('Clean glass jars can be recyclable.'));
     await tester.pumpAndSettle();
     expect(find.text('True'), findsOneWidget);
@@ -1271,22 +1380,16 @@ void main() {
       await _pumpAdminDashboard(tester);
       await _openAdminModule(tester, 'players');
 
-      expect(find.text('Player roster'), findsOneWidget);
+      expect(find.text('Player directory'), findsOneWidget);
+      await tester.ensureVisible(find.byTooltip('View Lucas Martin'));
       expect(find.byTooltip('View Lucas Martin').hitTestable(), findsOneWidget);
       for (final heading in [
-        'PLAYER ID',
-        'AVATAR',
-        'FULL NAME',
-        'USERNAME',
-        'EMAIL',
-        'PLAYER LEVEL',
-        'XP',
-        'STARS',
-        'ECOCOINS',
-        'GAMES PLAYED',
-        'LAST ACTIVE',
-        'ACCOUNT STATUS',
-        'ACTIONS',
+        'Player',
+        'Email address',
+        'Registered',
+        'Last activity',
+        'Quiz attempts',
+        'Actions',
       ]) {
         expect(find.text(heading), findsOneWidget);
       }
@@ -1298,8 +1401,10 @@ void main() {
       expect(find.text('Amara Santos'), findsOneWidget);
       expect(find.text('Page 2 of 2'), findsOneWidget);
 
-      await tester.ensureVisible(find.text('FULL NAME'));
-      await tester.tap(find.text('FULL NAME'));
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('player-sort-fullName')),
+      );
+      await tester.tap(find.byKey(const ValueKey('player-sort-fullName')));
       await tester.pumpAndSettle();
       expect(find.text('Page 1 of 2'), findsOneWidget);
       expect(find.text('Amara Santos'), findsOneWidget);
@@ -1314,28 +1419,25 @@ void main() {
       expect(find.text('Liam Chen'), findsOneWidget);
       expect(find.text('Lucas Martin'), findsNothing);
 
+      await tester.ensureVisible(find.text('Liam Chen'));
       await tester.tap(find.text('Liam Chen'));
       await tester.pumpAndSettle();
       expect(find.text('Player Profile'), findsOneWidget);
       expect(find.text('liam@example.com'), findsOneWidget);
       for (final tab in [
         'overview',
-        'progression',
-        'gameHistory',
-        'performance',
-        'wallet',
-        'collection',
-        'equipment',
-        'achievements',
-        'dailyChallenges',
-        'ecoArchive',
-        'accountActivity',
+        'gameplay',
+        'learning',
+        'rewards',
+        'account',
       ]) {
-        expect(find.byKey(ValueKey('player-tab-$tab')), findsOneWidget);
+        expect(find.byKey(ValueKey('player-profile-$tab')), findsOneWidget);
       }
-      await tester.tap(find.byKey(const ValueKey('player-tab-gameHistory')));
+      final gameplay = find.byKey(const ValueKey('player-profile-gameplay'));
+      await tester.ensureVisible(gameplay);
+      await tester.tap(gameplay);
       await tester.pumpAndSettle();
-      expect(find.text('1,985'), findsOneWidget);
+      expect(find.textContaining('Score 1,985'), findsOneWidget);
       await tester.pageBack();
       await tester.pumpAndSettle();
 
@@ -1374,20 +1476,112 @@ void main() {
 
       tester.view.physicalSize = const Size(390, 844);
       await tester.pumpAndSettle();
-      expect(find.text('Full table'), findsOneWidget);
+      expect(find.text('Sort by'), findsOneWidget);
       final mobileView = find.byTooltip('View Maya Patel');
       await tester.ensureVisible(mobileView);
       expect(mobileView.hitTestable(), findsOneWidget);
       await tester.tap(mobileView);
       await tester.pumpAndSettle();
-      final selector = find.byKey(const ValueKey('player-profile-section'));
+      final selector = find.byKey(const ValueKey('player-profile-gameplay'));
       await tester.ensureVisible(selector);
       await tester.tap(selector);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Game History').last);
-      await tester.pumpAndSettle();
       expect(find.text('No records in this section.'), findsOneWidget);
       expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'player roster refresh recovers, filters recent registrations and exports safely',
+    (tester) async {
+      tester.view.physicalSize = const Size(1440, 1000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      var reads = 0;
+      final client = MockClient((request) async {
+        if (++reads == 1) return http.Response('', 503);
+        return http.Response(
+          jsonEncode({
+            'canExport': true,
+            'players': [
+              {
+                'id': 'EX-100',
+                'fullName': '=Recent Explorer',
+                'username': 'recent',
+                'email': 'recent@example.test',
+                'status': 'active',
+                'registeredAt': DateTime.now().toUtc().toIso8601String(),
+              },
+              {
+                'id': 'EX-200',
+                'fullName': 'Older Explorer',
+                'username': 'older',
+                'email': 'older@example.test',
+                'status': 'pending',
+                'registeredAt': 'Jan 01, 2020',
+              },
+            ],
+          }),
+          200,
+        );
+      });
+      addTearDown(client.close);
+      String? exported;
+      var rejectCopy = false;
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'Clipboard.setData') {
+          if (rejectCopy) throw PlatformException(code: 'clipboard-blocked');
+          exported = (call.arguments as Map)['text'] as String;
+        }
+        return null;
+      });
+      addTearDown(
+        () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          home: AdminDashboard(
+            playersApiUrl: 'https://players.example.test/api/players',
+            playersClient: client,
+          ),
+        ),
+      );
+      await _openAdminModule(tester, 'players');
+      expect(
+        find.text('Player records are unavailable. Refresh to try again.'),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Refresh'));
+      await tester.pumpAndSettle();
+      expect(reads, 2);
+      expect(find.text('Older Explorer'), findsOneWidget);
+      await tester.ensureVisible(find.text('Registered in last 30 days'));
+      await tester.tap(find.text('Registered in last 30 days'));
+      await tester.pumpAndSettle();
+      expect(find.text('Older Explorer'), findsNothing);
+      final export = find.text('Export CSV');
+      await tester.ensureVisible(export);
+      await tester.tap(export);
+      await tester.pumpAndSettle();
+      expect(exported, contains("'=Recent Explorer"));
+      expect(exported, isNot(contains('Older Explorer')));
+      expect(
+        find.text('Filtered player CSV copied to clipboard.'),
+        findsOneWidget,
+      );
+      tester
+          .state<ScaffoldMessengerState>(find.byType(ScaffoldMessenger).first)
+          .removeCurrentSnackBar();
+      await tester.pumpAndSettle();
+      rejectCopy = true;
+      await tester.tap(export);
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Could not copy Filtered player CSV. Try again.'),
+        findsOneWidget,
+      );
     },
   );
 
@@ -1459,13 +1653,14 @@ void main() {
       );
       expect(tester.widget<OutlinedButton>(export).onPressed, isNull);
 
+      await tester.ensureVisible(find.text('Test Explorer'));
       await tester.tap(find.text('Test Explorer'));
       await tester.pumpAndSettle();
       final edit = find.byKey(const ValueKey('player-action-editProfile'));
-      expect(tester.widget<OutlinedButton>(edit).onPressed, isNull);
-      await tester.tap(
-        find.byKey(const ValueKey('player-action-reviewSessions')),
-      );
+      expect(edit, findsNothing);
+      final review = find.byKey(const ValueKey('player-action-reviewSessions'));
+      await tester.ensureVisible(review);
+      await tester.tap(review);
       await tester.pumpAndSettle();
       expect(find.text('Suspicious Sessions'), findsOneWidget);
       expect(find.text('Flagged session'), findsOneWidget);
@@ -1519,15 +1714,23 @@ void main() {
       // Official EcoSort logo and brand text
       expect(find.byKey(const ValueKey('public-header-logo')), findsOneWidget);
 
-      // Mascot presence
+      final mascot = find.byKey(const ValueKey('public-hero-mascot'));
+      expect(mascot, findsOneWidget);
+      expect(tester.getSize(mascot).height, greaterThan(440));
+      expect(tester.getCenter(mascot).dx, closeTo(640, .5));
       expect(
-        find.textContaining('Captain Shelly • Official Island Mascot'),
+        find.byKey(const ValueKey('public-hero-wordmark')),
         findsOneWidget,
       );
+      expect(
+        tester.getSize(find.byKey(const ValueKey('public-hero-stage'))).height,
+        closeTo(827, 1),
+      );
+      expect(find.textContaining('Captain Shelly'), findsNothing);
 
       // Headline and Intro
       expect(find.text('THE ECO ADVENTURE STARTS HERE'), findsOneWidget);
-      expect(find.text('Explore. Learn. Protect.'), findsOneWidget);
+      expect(find.text('Explore.\nLearn. Protect.'), findsOneWidget);
       expect(
         find.text(
           'Master waste segregation through an exciting educational gaming adventure.',
@@ -1546,15 +1749,8 @@ void main() {
       );
       expect(find.byKey(const ValueKey('hero-trailer-card')), findsOneWidget);
 
-      // The illustrated mascot still introduces itself on tap.
-      await tester.tap(
-        find.textContaining('Captain Shelly • Official Island Mascot'),
-      );
-      await tester.pumpAndSettle();
-      expect(
-        find.textContaining('I am Shelly, your island field guide'),
-        findsOneWidget,
-      );
+      expect(find.byKey(const ValueKey('header-download-app')), findsNothing);
+      expect(find.textContaining('itch.io'), findsNothing);
 
       // The portrait layout keeps the primary action visible on a phone.
       tester.view.physicalSize = const Size(390, 844);
@@ -1565,12 +1761,16 @@ void main() {
       );
 
       final backToTop = find.text('Back to Top');
-      await tester.ensureVisible(backToTop);
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('footer-download-app')),
+      );
       await tester.pumpAndSettle();
       expect(
         find.byKey(const ValueKey('footer-download-app')).hitTestable(),
         findsOneWidget,
       );
+      await tester.ensureVisible(backToTop);
+      await tester.pumpAndSettle();
       await tester.tap(backToTop);
       await tester.pumpAndSettle();
       expect(
@@ -1589,43 +1789,26 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    const launcherChannel = MethodChannel('plugins.flutter.io/url_launcher');
-    final messenger = tester.binding.defaultBinaryMessenger;
-    final openedUrls = <String>[];
-    messenger.setMockMethodCallHandler(launcherChannel, (call) async {
-      expect(call.method, 'launch');
-      openedUrls.add(call.arguments['url'] as String);
-      return true;
-    });
-    addTearDown(
-      () => messenger.setMockMethodCallHandler(launcherChannel, null),
-    );
-
     await tester.pumpWidget(const MyApp(autoAnimate: false));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('angryturtl.itch.io'));
-    await tester.tap(find.byKey(const ValueKey('header-download-app')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Close'));
-    await tester.pumpAndSettle();
-    expect(openedUrls, ['https://angryturtl.itch.io']);
 
     for (final (label, heading) in [
       ('Learn', 'The 4-Stream Waste Classification Matrix'),
       ('Leaderboard', 'EcoSort Leaderboard'),
       ('Contact', 'Contact EcoSort'),
     ]) {
-      await tester.tap(find.text(label));
+      await tester.tap(
+        find.byKey(ValueKey('public-nav-${label.toLowerCase()}')),
+      );
       await tester.pumpAndSettle();
       expect(find.text(heading).hitTestable(), findsOneWidget);
     }
 
     tester.view.physicalSize = const Size(390, 844);
     await tester.pumpAndSettle();
-    expect(
-      find.byKey(const ValueKey('header-download-app')).hitTestable(),
-      findsOneWidget,
-    );
+    expect(find.byKey(const ValueKey('header-download-app')), findsNothing);
+    expect(find.byIcon(Icons.menu_rounded), findsOneWidget);
+    expect(find.byIcon(Icons.menu), findsNothing);
     await tester.tap(find.byTooltip('Open Menu'));
     await tester.pumpAndSettle();
     for (final label in [
@@ -1687,21 +1870,103 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('hero-trailer-card')));
     await tester.pumpAndSettle();
     expect(find.text('EcoSort Gameplay Preview'), findsOneWidget);
-    expect(find.text('0:00 - Island Arrival'), findsWidgets);
+    expect(find.byType(Dialog), findsOneWidget);
 
     // Switch scenes in trailer
-    await tester.tap(find.text('0:38 - Waste Catcher Action').last);
+    await tester.tap(find.byKey(const ValueKey('public-preview-maze')));
     await tester.pumpAndSettle();
-    expect(find.textContaining('Rapid sorting mechanics'), findsOneWidget);
+    expect(
+      find.textContaining('Guide collected waste through the maze'),
+      findsOneWidget,
+    );
 
     // Toggle captions
     await tester.tap(find.byTooltip('Toggle Closed Captions'));
     await tester.pumpAndSettle();
 
     // Close modal
-    await tester.tap(find.byIcon(Icons.close_rounded));
+    await tester.tap(find.byTooltip('Close preview'));
     await tester.pumpAndSettle();
     expect(find.text('EcoSort Gameplay Preview'), findsNothing);
+  });
+
+  testWidgets('public showcases use campaign and publication data', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1440, 900);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    final guideRequest = Completer<void>();
+    final mobileArchive = (await tester.runAsync(
+      () async => SupabaseClient(
+        'https://example.supabase.co',
+        'sb_publishable_test',
+        authOptions: const AuthClientOptions(autoRefreshToken: false),
+        httpClient: MockClient((request) async {
+          expect(request.url.path, '/rest/v1/rpc/ecosort_archive_content');
+          if (!guideRequest.isCompleted) guideRequest.complete();
+          return http.Response(
+            jsonEncode({
+              'classifications': {
+                'special': {
+                  'guidance': 'Check your municipal collection schedule.',
+                },
+              },
+            }),
+            200,
+            headers: {'content-type': 'application/json'},
+            request: request,
+          );
+        }),
+      ),
+    ))!;
+    addTearDown(mobileArchive.dispose);
+    await tester.pumpWidget(MyApp(autoAnimate: false, supabase: mobileArchive));
+    await tester.runAsync(() async {
+      await guideRequest.future.timeout(const Duration(seconds: 3));
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    });
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('hero-explore-games-button')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.bySemanticsIdentifier('public-game-maze'));
+    await tester.pumpAndSettle();
+    expect(find.text('20 levels • 4 stages'), findsOneWidget);
+    expect(find.textContaining('Guide collected waste'), findsOneWidget);
+    final details = find.bySemanticsIdentifier('public-game-details');
+    await tester.tap(details);
+    await tester.pumpAndSettle();
+    expect(find.text('Learning objectives'), findsOneWidget);
+    await tester.tap(find.text('Close'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('public-nav-learn')));
+    await tester.pumpAndSettle();
+    final special = find.bySemanticsIdentifier('public-learn-special');
+    await tester.ensureVisible(special);
+    await tester.tap(special);
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Check your municipal collection schedule.'),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Close'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('public-nav-leaderboard')));
+    await tester.pumpAndSettle();
+    expect(
+      find.textContaining('Public campaign rankings are unavailable'),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('View Demo Standings'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Demonstration data'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('public-rank-maze')));
+    await tester.pumpAndSettle();
+    expect(find.text('No demonstration scores for this game.'), findsOneWidget);
   });
 
   testWidgets('lagoon background honors the site and system motion settings', (
@@ -1768,9 +2033,7 @@ void main() {
       await tester.tap(find.text('Why Waste Segregation Matters').first);
       await tester.pumpAndSettle();
       expect(
-        find.textContaining(
-          'Over 8 million tons of plastic enter our oceans yearly',
-        ),
+        find.textContaining('Sorting at the source keeps food waste'),
         findsOneWidget,
       );
 
@@ -1795,9 +2058,9 @@ void main() {
       );
       expect(find.text('Biodegradable'), findsOneWidget);
       expect(find.text('Recyclable'), findsOneWidget);
-      expect(find.text('Hazardous & E-Waste'), findsOneWidget);
-      expect(find.text('Residual / Non-Recyclable'), findsOneWidget);
-      expect(find.text('Meet Captain Shelly'), findsOneWidget);
+      expect(find.text('Special Waste'), findsOneWidget);
+      expect(find.text('Residual'), findsOneWidget);
+      expect(find.textContaining('Captain Shelly'), findsNothing);
       expect(find.byTooltip('Back to Home').hitTestable(), findsOneWidget);
 
       // The full page stacks on a phone and the closing action returns home.
@@ -1825,6 +2088,13 @@ void main() {
       await tester.pumpAndSettle();
 
       final adminLogin = find.byKey(const ValueKey('public-admin-btn'));
+      await tester.tap(find.byKey(const ValueKey('motion-toggle-btn')));
+      await tester.pumpAndSettle();
+      await tester.tap(adminLogin);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('login-back-to-website')));
+      await tester.pumpAndSettle();
+      expect(find.text('Motion: Off'), findsOneWidget);
       await tester.tap(adminLogin);
       await tester.pumpAndSettle();
       expect(find.text('Default Demo Credentials'), findsOneWidget);
@@ -1872,17 +2142,49 @@ Future<void> _openAdminModule(
   String module, {
   String? section,
 }) async {
+  final (workspace, tab, subsection) = switch ((module, section)) {
+    ('games', null) => ('games', 'game-settings-overview', null),
+    ('games', 'Waste Catcher') => ('games', 'waste-catcher', null),
+    ('games', 'Maze Waste Sorting') => ('games', 'maze-waste-sorting', null),
+    ('games', 'Eco Quiz') => ('games', 'eco-quiz', null),
+    ('levels', _) => ('games', 'stages-levels', section),
+    ('waste', 'Categories') => ('waste', 'categories-materials', null),
+    ('archive', _) => ('waste', 'eco-archive', section),
+    ('quiz', _) => ('games', 'question-bank', section),
+    ('dailyChallenges', _) => ('challenges', 'daily-challenges', section),
+    ('configuration', _) => ('settings', 'general', null),
+    ('security', _) => ('settings', 'security', null),
+    ('players', 'Player Records') => ('players', 'player-records', null),
+    ('players', 'Account Management') => (
+      'players',
+      'account-management',
+      null,
+    ),
+    _ => (module, null, null),
+  };
+  final sidebar = find.byKey(const ValueKey('admin-sidebar-scroll'));
+  if (sidebar.evaluate().isEmpty) {
+    await tester.tap(find.byTooltip('Open navigation menu'));
+    await tester.pumpAndSettle();
+  }
   final destination = find.descendant(
-    of: find.byKey(ValueKey('admin-nav-$module')),
+    of: find.byKey(ValueKey('admin-nav-$workspace')),
     matching: find.byWidgetPredicate((widget) => widget is TextButton),
   );
   await tester.ensureVisible(destination);
   await tester.tap(destination);
   await tester.pumpAndSettle();
-  if (section != null) {
-    final subsection = find.byKey(ValueKey('admin-section-$module-$section'));
-    await tester.ensureVisible(subsection);
-    await tester.tap(subsection);
+
+  if (tab != null) {
+    final target = find.byKey(ValueKey('admin-tab-$tab'));
+    await tester.ensureVisible(target);
+    await tester.tap(target);
+    await tester.pumpAndSettle();
+  }
+  if (subsection != null) {
+    final target = find.byKey(ValueKey('admin-section-$module-$subsection'));
+    await tester.ensureVisible(target);
+    await tester.tap(target);
     await tester.pumpAndSettle();
   }
 }

@@ -149,11 +149,13 @@ class _DashboardSnapshot {
     required this.summary,
     required this.charts,
     required this.activity,
+    required this.fetchedAt,
   });
 
   final Map<_DashboardSummary, num> summary;
   final Map<_DashboardChart, List<_DashboardPoint>> charts;
   final Map<_DashboardActivity, List<_DashboardEvent>> activity;
+  final DateTime fetchedAt;
 
   factory _DashboardSnapshot.fromJson(Object? value) {
     final document = _dashboardObject(value);
@@ -162,6 +164,7 @@ class _DashboardSnapshot {
     final activity = _dashboardObject(document['activity']);
 
     return _DashboardSnapshot(
+      fetchedAt: DateTime.now(),
       summary: {
         for (final metric in _DashboardSummary.values)
           if (summary[metric.name] case final num value) metric: value,

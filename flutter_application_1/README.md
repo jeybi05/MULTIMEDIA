@@ -1,6 +1,12 @@
-# flutter_application_1
+# EcoSort Web
 
-A new Flutter project.
+This Flutter project serves the EcoSort public website and administration console. See the [handover](HANDOVER.md) for the audit, route map and verification results, the [web design system](WEB_DESIGN_SYSTEM.md) for the Phase 02 visual foundation, and the [roadmap](WEB_ADMIN_ROADMAP.md) for upcoming phases.
+
+Run the connected admin locally with the ignored Supabase configuration described in the [backend setup](../supabase/README.md).
+
+```powershell
+flutter run --no-pub -d chrome --dart-define-from-file=web/supabase.local.json
+```
 
 ## Admin dashboard data
 

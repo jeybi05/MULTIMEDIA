@@ -1,8 +1,15 @@
 part of '../../main.dart';
 
 class _LoginPage extends StatefulWidget {
-  const _LoginPage({this.supabase});
+  const _LoginPage({
+    this.supabase,
+    this.onSignedIn,
+    this.onPublicSite,
+    this.reducedMotion = false,
+  });
   final SupabaseClient? supabase;
+  final bool reducedMotion;
+  final VoidCallback? onSignedIn, onPublicSite;
 
   @override
   State<_LoginPage> createState() => _LoginPageState();
@@ -64,18 +71,12 @@ class _LoginPageState extends State<_LoginPage> {
             code: '42501',
           );
         }
-      } on AuthException {
-        error = 'Sign-in failed. Check your email and password.';
-        if (mounted) {
-          setState(() {
-            _signingIn = false;
-            _loginError = error;
-          });
-        }
-        return;
       } on Exception catch (failure) {
         if (failure is PostgrestException && failure.code == '42501') {
           error = 'This account has not been granted EcoSort admin access.';
+        } else if (failure is AuthApiException &&
+            (int.tryParse(failure.statusCode ?? '') ?? 500) < 500) {
+          error = 'Sign-in failed. Check your email and password.';
         }
         if (signedIn) {
           try {
@@ -100,6 +101,10 @@ class _LoginPageState extends State<_LoginPage> {
 
     if (!mounted) return;
     _rememberedIdentifier = _rememberMe ? identifier : null;
+    if (widget.onSignedIn case final signedIn?) {
+      signedIn();
+      return;
+    }
     Navigator.of(context).pushReplacement(
       MaterialPageRoute<void>(
         builder: (_) => AdminDashboard(supabase: supabase),
@@ -107,11 +112,11 @@ class _LoginPageState extends State<_LoginPage> {
     );
   }
 
-  Future<void> _showPasswordRecovery() async {
+  Future<void> _showPreviewCredentials() async {
     final useDemoCredentials = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Forgot Password'),
+        title: const Text('Preview credentials'),
         content: const Text(
           'This console uses demo credentials. Fill them in to continue to the preview.',
         ),
@@ -138,339 +143,312 @@ class _LoginPageState extends State<_LoginPage> {
   }
 
   @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, constraints) {
-      final compact = constraints.maxWidth < 460;
-      final verticalPadding = 24.0;
-      final availableHeight = constraints.maxHeight - verticalPadding * 2;
+  Widget build(BuildContext context) =>
+      _LoginScene(reducedMotion: widget.reducedMotion, form: _loginForm);
 
-      return Scaffold(
-        backgroundColor: _adminRail,
-        body: SafeArea(
-          child: SingleChildScrollView(
-            padding: EdgeInsets.symmetric(
-              horizontal: compact ? 18 : 32,
-              vertical: verticalPadding,
-            ),
-            child: ConstrainedBox(
-              constraints: BoxConstraints(
-                minHeight: availableHeight > 0 ? availableHeight : 0,
-              ),
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 468),
-                  child: Container(
-                    width: double.infinity,
-                    padding: EdgeInsets.fromLTRB(
-                      compact ? 24 : 52,
-                      42,
-                      compact ? 24 : 52,
-                      38,
-                    ),
-                    decoration: BoxDecoration(
-                      color: _surface,
-                      borderRadius: BorderRadius.circular(16),
-                      boxShadow: const [
-                        BoxShadow(
-                          color: Color(0x1A24442D),
-                          blurRadius: 34,
-                          offset: Offset(0, 16),
-                        ),
-                      ],
-                    ),
-                    child: _loginForm(),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      );
-    },
-  );
-
-  Widget _loginForm() => Form(
-    key: _formKey,
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Align(
-          child: Image.asset(
-            'assets/expedition/logo.png',
-            key: const ValueKey('admin-login-logo'),
-            width: 174,
-            height: 79,
-            fit: BoxFit.contain,
-            semanticLabel: 'EcoSort',
-          ),
-        ),
-        const SizedBox(height: 18),
-        const Text(
-          'EcoSort Admin',
-          textAlign: TextAlign.center,
-          style: TextStyle(fontSize: 30, fontWeight: FontWeight.w700),
-        ),
-        const SizedBox(height: 5),
-        const Text(
-          'Waste Segregation Educational Platform Console',
-          textAlign: TextAlign.center,
-          style: TextStyle(color: _muted, fontSize: 13),
-        ),
-        const SizedBox(height: 30),
-        Text(
-          widget.supabase == null ? 'Username or Email' : 'Admin email',
-          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
-        ),
-        const SizedBox(height: 8),
-        TextFormField(
-          key: const ValueKey('login-email'),
-          controller: _usernameController,
-          keyboardType: TextInputType.emailAddress,
-          textInputAction: TextInputAction.next,
-          autofillHints: const [AutofillHints.username],
-          style: const TextStyle(fontSize: 14),
-          decoration: _loginInputDecoration(
-            hintText: widget.supabase == null
-                ? 'admin or email'
-                : 'Enter your admin email',
-            prefixIcon: Icons.person_outline_rounded,
-          ),
-          validator: (value) {
-            final usernameOrEmail = value?.trim() ?? '';
-            if (usernameOrEmail.isEmpty) {
-              return widget.supabase == null
-                  ? 'Enter your username or email.'
-                  : 'Enter your admin email.';
-            }
-            if ((widget.supabase != null || usernameOrEmail.contains('@')) &&
-                !RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$')
-                    .hasMatch(usernameOrEmail)) {
-              return 'Enter a valid email address.';
-            }
-            return null;
-          },
-          onChanged: (_) {
-            if (_loginError != null) setState(() => _loginError = null);
-          },
-        ),
-        const SizedBox(height: 18),
-        const Text(
-          'Password',
-          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
-        ),
-        const SizedBox(height: 8),
-        TextFormField(
-          key: const ValueKey('login-password'),
-          controller: _passwordController,
-          obscureText: _obscurePassword,
-          textInputAction: TextInputAction.done,
-          autofillHints: const [AutofillHints.password],
-          style: const TextStyle(fontSize: 14),
-          onFieldSubmitted: (_) => _continueToPreview(),
-          decoration: _loginInputDecoration(
-            hintText: 'Enter password',
-            prefixIcon: Icons.lock_rounded,
-            suffixIcon: IconButton(
-              tooltip: _obscurePassword ? 'Show password' : 'Hide password',
-              onPressed: () =>
-                  setState(() => _obscurePassword = !_obscurePassword),
-              icon: Icon(
-                _obscurePassword
-                    ? Icons.visibility_outlined
-                    : Icons.visibility_off_outlined,
-                size: 19,
-              ),
-            ),
-          ),
-          validator: (value) =>
-              value == null || value.isEmpty ? 'Enter your password.' : null,
-          onChanged: (_) {
-            if (_loginError != null) setState(() => _loginError = null);
-          },
-        ),
-        const SizedBox(height: 12),
-        Row(
+  Widget _loginForm(bool compact) {
+    final preview = widget.supabase == null;
+    return AutofillGroup(
+      onDisposeAction: AutofillContextAction.cancel,
+      child: Form(
+        key: _formKey,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.center,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            SizedBox(
-              width: 24,
-              height: 28,
-              child: Checkbox(
-                value: _rememberMe,
-                visualDensity: VisualDensity.compact,
-                onChanged: (value) =>
-                    setState(() => _rememberMe = value ?? false),
+            Center(
+              child: Image.asset(
+                'assets/expedition/public/logo.webp',
+                key: const ValueKey('admin-login-logo'),
+                width: compact ? 202 : 260,
+                height: compact ? 88 : 112,
+                fit: BoxFit.contain,
+                semanticLabel: 'EcoSort',
               ),
             ),
-            const SizedBox(width: 4),
-            Expanded(
-              child: GestureDetector(
-                onTap: () => setState(() => _rememberMe = !_rememberMe),
-                child: const Tooltip(
-                  message:
-                      'Remember your username or email for this app session.',
-                  child: Text(
-                    'Remember me',
-                    style: TextStyle(color: _muted, fontSize: 12),
-                  ),
+            const SizedBox(height: 9),
+            Semantics(
+              header: true,
+              child: Text(
+                'EcoSort Admin',
+                textAlign: TextAlign.center,
+                style: _publicType(
+                  compact ? 39 : 49,
+                  color: _loginForest,
+                  weight: FontWeight.w900,
+                  spacing: -1.8,
+                  height: 1.03,
                 ),
               ),
             ),
-            if (widget.supabase == null)
-              Flexible(
-                child: TextButton(
-                  onPressed: _showPasswordRecovery,
-                  style: TextButton.styleFrom(
-                    foregroundColor: _adminRailSelected,
-                    padding: const EdgeInsets.symmetric(horizontal: 4),
-                    textStyle: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
+            const SizedBox(height: 7),
+            Text(
+              'Waste Segregation Educational Platform Console',
+              textAlign: TextAlign.center,
+              style: _publicType(
+                compact ? 14 : 17,
+                color: _loginForest,
+                height: 1.2,
+              ),
+            ),
+            SizedBox(height: compact ? 23 : 30),
+            _fieldLabel(
+              preview ? 'Username or Email' : 'Admin Email',
+              Icons.mail_outline_rounded,
+            ),
+            TextFormField(
+              key: const ValueKey('login-email'),
+              controller: _usernameController,
+              keyboardType: TextInputType.emailAddress,
+              textInputAction: TextInputAction.next,
+              autofillHints: const [AutofillHints.username],
+              readOnly: _signingIn,
+              style: _publicType(16, color: _loginForest),
+              decoration: _loginInputDecoration(
+                hintText: preview ? 'admin or email' : 'Enter your admin email',
+                prefixIcon: Icons.mail_outline_rounded,
+              ),
+              validator: (value) {
+                final identifier = value?.trim() ?? '';
+                if (identifier.isEmpty) {
+                  return preview
+                      ? 'Enter your username or email.'
+                      : 'Enter your admin email.';
+                }
+                if ((!preview || identifier.contains('@')) &&
+                    !RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$')
+                        .hasMatch(identifier)) {
+                  return 'Enter a valid email address.';
+                }
+                return null;
+              },
+              onChanged: _clearLoginError,
+            ),
+            SizedBox(height: compact ? 13 : 17),
+            _fieldLabel('Password', Icons.lock_outline_rounded),
+            TextFormField(
+              key: const ValueKey('login-password'),
+              controller: _passwordController,
+              obscureText: _obscurePassword,
+              textInputAction: TextInputAction.done,
+              autofillHints: const [AutofillHints.password],
+              readOnly: _signingIn,
+              style: _publicType(16, color: _loginForest),
+              onFieldSubmitted: (_) => _continueToPreview(),
+              decoration: _loginInputDecoration(
+                hintText: 'Enter your password',
+                prefixIcon: Icons.lock_outline_rounded,
+                suffixIcon: IconButton(
+                  tooltip: _obscurePassword ? 'Show password' : 'Hide password',
+                  onPressed: () =>
+                      setState(() => _obscurePassword = !_obscurePassword),
+                  color: _loginGreen,
+                  icon: Icon(
+                    _obscurePassword
+                        ? Icons.visibility_outlined
+                        : Icons.visibility_off_outlined,
+                    size: 21,
+                  ),
+                ),
+              ),
+              validator: (value) => value == null || value.isEmpty
+                  ? 'Enter your password.'
+                  : null,
+              onChanged: _clearLoginError,
+            ),
+            const SizedBox(height: 6),
+            Row(
+              children: [
+                Expanded(
+                  child: Tooltip(
+                    message: 'Remember the email or username until this app session ends.',
+                    child: CheckboxListTile(
+                      key: const ValueKey('login-remember'),
+                      value: _rememberMe,
+                      onChanged: _signingIn
+                          ? null
+                          : (value) =>
+                                setState(() => _rememberMe = value ?? false),
+                      contentPadding: EdgeInsets.zero,
+                      controlAffinity: ListTileControlAffinity.leading,
+                      visualDensity: VisualDensity.compact,
+                      fillColor: WidgetStateProperty.resolveWith(
+                        (states) => states.contains(WidgetState.selected)
+                            ? _loginGreen
+                            : Colors.transparent,
+                      ),
+                      side: const BorderSide(color: _loginForest, width: 1.7),
+                      title: Text(
+                        'Remember me',
+                        style: _publicType(15, color: _loginForest),
+                      ),
                     ),
                   ),
-                  child: const Text(
-                    'Forgot Password',
-                    textAlign: TextAlign.end,
-                  ),
                 ),
-              ),
-          ],
-        ),
-        if (_loginError != null) ...[
-          const SizedBox(height: 8),
-          Text(
-            _loginError!,
-            style: const TextStyle(
-              color: Color(0xFFB3261E),
-              fontSize: 12,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-        ],
-        const SizedBox(height: 20),
-        SizedBox(
-          height: 52,
-          child: FilledButton(
-            key: const ValueKey('continue-to-dashboard'),
-            onPressed: _signingIn ? null : _continueToPreview,
-            style: FilledButton.styleFrom(
-              backgroundColor: _accent,
-              foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(9),
-              ),
-            ),
-            child: _signingIn
-                ? const SizedBox.square(
-                    dimension: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Flexible(
-                        child: Text(
-                          'Log In',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
+                if (preview)
+                  Flexible(
+                    child: TextButton(
+                      onPressed: _showPreviewCredentials,
+                      style: TextButton.styleFrom(foregroundColor: _loginGreen),
+                      child: const Text(
+                        'Preview credentials',
+                        textAlign: TextAlign.right,
                       ),
-                      SizedBox(width: 9),
-                      Icon(Icons.arrow_forward_rounded, size: 19),
-                    ],
+                    ),
                   ),
-          ),
-        ),
-        if (widget.supabase == null) ...[
-          const SizedBox(height: 24),
-          const Divider(height: 1, color: _border),
-          const SizedBox(height: 18),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            decoration: BoxDecoration(
-              color: const Color(0xFFF8FAFB),
-              border: Border.all(color: _border),
-              borderRadius: BorderRadius.circular(7),
-            ),
-            child: Column(
-              children: [
-                const Text(
-                  'Default Demo Credentials',
-                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
-                ),
-                const SizedBox(height: 3),
-                Text.rich(
-                  TextSpan(
-                    style: const TextStyle(color: _muted, fontSize: 12),
-                    children: [
-                      const TextSpan(text: 'Username: '),
-                      const TextSpan(
-                        text: _demoUsername,
-                        style: TextStyle(
-                          color: Color(0xFF314139),
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      const TextSpan(text: ' · Password: '),
-                      const TextSpan(
-                        text: _demoPassword,
-                        style: TextStyle(
-                          color: Color(0xFFB3261E),
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ],
-                  ),
-                  textAlign: TextAlign.center,
-                ),
-                const Text(
-                  'Email: $_demoEmail',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: _muted, fontSize: 12),
-                ),
               ],
             ),
-          ),
-          const SizedBox(height: 10),
-          const Text(
-            'Presentation preview only. Authentication is not connected.',
-            textAlign: TextAlign.center,
-            style: TextStyle(color: _muted, fontSize: 12),
-          ),
-        ],
-        const SizedBox(height: 18),
-        Center(
-          child: TextButton.icon(
-            key: const ValueKey('login-back-to-website'),
-            onPressed: () {
-              if (Navigator.of(context).canPop()) {
-                Navigator.of(context).pop();
-              } else {
-                Navigator.of(context).pushReplacement(
-                  MaterialPageRoute<void>(
-                    builder: (_) => PublicHomePage(
-                      autoAnimate: false,
-                      supabase: widget.supabase,
-                    ),
+            if (_loginError case final error?)
+              Semantics(
+                liveRegion: true,
+                child: Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: Text(
+                    error,
+                    style: _publicType(14, color: const Color(0xFF9E2920)),
                   ),
-                );
-              }
-            },
-            icon: const Icon(
-              Icons.arrow_back_rounded,
-              size: 16,
-              color: _accent,
-            ),
-            label: const Text(
-              'Back to EcoSort Public Website',
-              style: TextStyle(
-                color: _accent,
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
+                ),
               ),
+            const SizedBox(height: 10),
+            _loginButton(),
+            if (preview) ...[
+              const SizedBox(height: 10),
+              Center(
+                child: Text(
+                  'Default Demo Credentials',
+                  style: _publicType(12, weight: FontWeight.w700),
+                ),
+              ),
+              const SizedBox(height: 3),
+              Text(
+                'Presentation preview only. Authentication is not connected.',
+                textAlign: TextAlign.center,
+                style: _publicType(12, color: _publicMuted),
+              ),
+            ],
+            SizedBox(height: compact ? 12 : 17),
+            Row(
+              spacing: 12,
+              children: [
+                const Expanded(child: Divider(color: _loginLine)),
+                Text('or', style: _publicType(14, color: _loginForest)),
+                const Expanded(child: Divider(color: _loginLine)),
+              ],
+            ),
+            const SizedBox(height: 11),
+            OutlinedButton.icon(
+              key: const ValueKey('login-back-to-website'),
+              onPressed: _signingIn ? null : _goToPublicSite,
+              icon: const Icon(Icons.language_rounded, size: 20),
+              label: const Text(
+                'Back to EcoSort Public Website',
+                textAlign: TextAlign.center,
+              ),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: _loginForest,
+                side: const BorderSide(color: Color(0xFF74B792)),
+                shape: const StadiumBorder(),
+                minimumSize: const Size(0, 54),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 13,
+                  vertical: 11,
+                ),
+                textStyle: _publicType(
+                  compact ? 14 : 16,
+                  weight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _loginButton() => DecoratedBox(
+    decoration: BoxDecoration(
+      borderRadius: BorderRadius.circular(32),
+      boxShadow: const [
+        BoxShadow(
+          color: Color(0x3E69A617),
+          blurRadius: 15,
+          offset: Offset(0, 6),
+        ),
+      ],
+    ),
+    child: FilledButton(
+      key: const ValueKey('continue-to-dashboard'),
+      onPressed: _signingIn ? null : _continueToPreview,
+      style: FilledButton.styleFrom(
+        minimumSize: const Size(0, 57),
+        backgroundColor: _loginLime,
+        foregroundColor: _loginForest,
+        disabledBackgroundColor: const Color(0xFFD0EAB1),
+        disabledForegroundColor: _loginForest,
+        shape: const StadiumBorder(),
+      ),
+      child: _signingIn
+          ? Semantics(
+              liveRegion: true,
+              label: 'Signing in',
+              child: const SizedBox.square(
+                dimension: 22,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2.4,
+                  color: _loginGreen,
+                ),
+              ),
+            )
+          : Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              spacing: 10,
+              children: [
+                const Icon(Icons.login_rounded, size: 23),
+                Flexible(
+                  child: Text(
+                    'Log In',
+                    style: _publicType(22, weight: FontWeight.w800),
+                  ),
+                ),
+                const Icon(Icons.arrow_forward_rounded, size: 23),
+              ],
+            ),
+    ),
+  );
+
+  void _clearLoginError(String _) {
+    if (_loginError != null) setState(() => _loginError = null);
+  }
+
+  void _goToPublicSite() {
+    if (widget.onPublicSite case final openPublicSite?) {
+      openPublicSite();
+    } else if (Navigator.of(context).canPop()) {
+      Navigator.of(context).pop();
+    } else {
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute<void>(
+          builder: (_) =>
+              PublicHomePage(autoAnimate: false, supabase: widget.supabase),
+        ),
+      );
+    }
+  }
+
+  Widget _fieldLabel(String label, IconData icon) => Padding(
+    padding: const EdgeInsets.only(bottom: 7),
+    child: Row(
+      spacing: 8,
+      children: [
+        Icon(icon, color: _loginForest, size: 19),
+        Expanded(
+          child: Text(
+            label,
+            style: _publicType(
+              17,
+              color: _loginForest,
+              weight: FontWeight.w700,
             ),
           ),
         ),
@@ -482,34 +460,23 @@ class _LoginPageState extends State<_LoginPage> {
     required String hintText,
     required IconData prefixIcon,
     Widget? suffixIcon,
-  }) => InputDecoration(
-    hintText: hintText,
-    hintStyle: const TextStyle(color: _muted, fontSize: 14),
-    prefixIcon: Icon(prefixIcon, size: 19, color: const Color(0xFF53665B)),
-    suffixIcon: suffixIcon,
-    filled: true,
-    fillColor: Colors.white,
-    isDense: true,
-    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 13),
-    border: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(7),
-      borderSide: const BorderSide(color: _border),
-    ),
-    enabledBorder: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(7),
-      borderSide: const BorderSide(color: _border),
-    ),
-    focusedBorder: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(7),
-      borderSide: const BorderSide(color: _accent, width: 1.5),
-    ),
-    errorBorder: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(7),
-      borderSide: const BorderSide(color: Color(0xFFB3261E)),
-    ),
-    focusedErrorBorder: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(7),
-      borderSide: const BorderSide(color: Color(0xFFB3261E), width: 1.5),
-    ),
-  );
+  }) {
+    final shape = OutlineInputBorder(borderRadius: BorderRadius.circular(13));
+    return InputDecoration(
+      hintText: hintText,
+      hintStyle: _publicType(15, color: const Color(0xFF617A71)),
+      prefixIcon: Icon(prefixIcon, size: 21, color: _loginGreen),
+      suffixIcon: suffixIcon,
+      filled: true,
+      fillColor: Colors.white,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 13, vertical: 15),
+      border: shape,
+      enabledBorder: shape.copyWith(
+        borderSide: const BorderSide(color: _loginLine),
+      ),
+      focusedBorder: shape.copyWith(
+        borderSide: const BorderSide(color: _loginGreen, width: 2),
+      ),
+    );
+  }
 }

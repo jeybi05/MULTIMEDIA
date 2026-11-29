@@ -1,70 +1,317 @@
 part of '../main.dart';
 
 extension _AdminWorkspaces on _AdminDashboardState {
-  Widget _adminContent(bool compact) {
-    final overview =
-        _selectedModule == _AdminModule.dashboard &&
-        (_selectedSection == null || _selectedSection == 'System Overview');
-    final content = overview ? _overview() : _sectionPage(compact);
-    if (!compact) return content;
-
+  Widget _adminContent() {
+    final location = _location;
+    if (location.workspace == _AdminWorkspace.dashboard) return _overview();
+    if (location.workspace == _AdminWorkspace.reports) return _sectionPage();
+    if (location.workspace == _AdminWorkspace.players) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 13,
+        children: [
+          Align(
+            alignment: Alignment.centerLeft,
+            child: _PlayerPanelSurface(
+              child: Padding(
+                padding: const EdgeInsets.all(5),
+                child: Wrap(
+                  key: const ValueKey('admin-workspace-tabs'),
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    for (final (index, tab) in location.workspace.tabs.indexed)
+                      _PlayersSegment(
+                        key: ValueKey('admin-tab-${tab.slug}'),
+                        label: tab.label,
+                        icon: _PlayerScene.values[index].icon,
+                        selected: location.tab == tab,
+                        onPressed: () => _navigateAdmin(
+                          _AdminLocation.forTab(location.workspace, tab),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          _playerManagementPage(),
+        ],
+      );
+    }
+    if (location.workspace == _AdminWorkspace.games) {
+      const icons = [
+        Icons.delete_sweep_rounded,
+        Icons.route_rounded,
+        Icons.school_rounded,
+        Icons.layers_rounded,
+        Icons.quiz_rounded,
+        Icons.tune_rounded,
+      ];
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 14,
+        children: [
+          Align(
+            alignment: Alignment.centerLeft,
+            child: _PlayerPanelSurface(
+              child: Padding(
+                padding: const EdgeInsets.all(6),
+                child: Wrap(
+                  key: const ValueKey('admin-workspace-tabs'),
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    for (final (index, tab) in location.workspace.tabs.indexed)
+                      _PlayersSegment(
+                        key: ValueKey('admin-tab-${tab.slug}'),
+                        label: tab.label,
+                        icon: icons[index % icons.length],
+                        selected: location.tab == tab,
+                        onPressed: () => _navigateAdmin(
+                          _AdminLocation.forTab(location.workspace, tab),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          if (location.tab.sections.isNotEmpty)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: _PlayerPanelSurface(
+                tint: _playerTeal,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 6,
+                  ),
+                  child: Wrap(
+                    key: const ValueKey('admin-workspace-sections'),
+                    spacing: 8,
+                    runSpacing: 6,
+                    children: [
+                      for (final section in location.tab.sections)
+                        _AdminTabChip(
+                          identifier: 'admin-section-${_adminSlug(section)}',
+                          chipKey: ValueKey(
+                            'admin-section-${location.tab.module.name}-$section',
+                          ),
+                          label: section == location.tab.label
+                              ? 'Overview'
+                              : section,
+                          selected: location.section == section,
+                          secondary: true,
+                          onSelected: () => _navigateAdmin(
+                            _AdminLocation(
+                              location.workspace,
+                              location.tab,
+                              section,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          _sectionPage(),
+        ],
+      );
+    }
+    final scene = switch (location.workspace) {
+      _AdminWorkspace.waste => (
+        _PlayerScene.records,
+        _playerTeal,
+        'Manage specimens, waste classifications, and learning guidance for EcoSort.',
+        'assets/expedition/games/mascot-scientist.png',
+        [
+          Icons.recycling_rounded,
+          Icons.layers_outlined,
+          Icons.menu_book_outlined,
+        ],
+      ),
+      _AdminWorkspace.shop => (
+        _PlayerScene.records,
+        _playerGold,
+        'Explore cosmetics, EcoCoin activity, and player progression.',
+        'assets/expedition/reports/economy.webp',
+        [
+          Icons.storefront_outlined,
+          Icons.paid_outlined,
+          Icons.receipt_long_outlined,
+          Icons.inventory_2_outlined,
+          Icons.trending_up_rounded,
+        ],
+      ),
+      _AdminWorkspace.challenges => (
+        _PlayerScene.directory,
+        _playerGold,
+        'Review daily objectives, Hall of Honors milestones, and reward claims.',
+        'assets/expedition/games/mascot-forest.png',
+        [
+          Icons.event_available_outlined,
+          Icons.military_tech_outlined,
+          Icons.redeem_rounded,
+        ],
+      ),
+      _AdminWorkspace.leaderboards => (
+        _PlayerScene.directory,
+        _playerJade,
+        'Review rankings and compare performance across the three EcoSort games.',
+        'assets/expedition/games/mascot-coastal.png',
+        [
+          Icons.leaderboard_outlined,
+          Icons.delete_sweep_outlined,
+          Icons.route_outlined,
+          Icons.quiz_outlined,
+        ],
+      ),
+      _AdminWorkspace.content => (
+        _PlayerScene.records,
+        _playerTeal,
+        'Preview the public website and browse mobile content, announcements, and assets.',
+        'assets/expedition/players/records.webp',
+        [
+          Icons.language_rounded,
+          Icons.phone_android_outlined,
+          Icons.campaign_outlined,
+          Icons.perm_media_outlined,
+        ],
+      ),
+      _AdminWorkspace.settings => (
+        _PlayerScene.accounts,
+        _playerJade,
+        'Manage application identity, admin access, and operational settings.',
+        'assets/expedition/players/accounts.webp',
+        [
+          Icons.settings_outlined,
+          Icons.support_agent_rounded,
+          Icons.system_update_outlined,
+          Icons.shield_outlined,
+          Icons.history_rounded,
+        ],
+      ),
+      _ => null,
+    };
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 13,
       children: [
-        Text(
-          _selectedModule.label,
-          style: const TextStyle(
-            color: _adminRail,
-            fontSize: 20,
-            fontWeight: FontWeight.w800,
+        Align(
+          alignment: Alignment.centerLeft,
+          child: _PlayerPanelSurface(
+            child: Padding(
+              padding: const EdgeInsets.all(6),
+              child: Wrap(
+                key: const ValueKey('admin-workspace-tabs'),
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  for (final (index, tab) in location.workspace.tabs.indexed)
+                    Semantics(
+                      identifier: 'admin-tab-${tab.slug}',
+                      child: _PlayersSegment(
+                        key: ValueKey('admin-tab-${tab.slug}'),
+                        label: tab.label,
+                        icon: scene?.$5[index] ?? location.workspace.icon,
+                        selected: location.tab == tab,
+                        onPressed: () => _navigateAdmin(
+                          _AdminLocation.forTab(location.workspace, tab),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
           ),
         ),
-        const SizedBox(height: 8),
-        Wrap(
-          spacing: 6,
-          runSpacing: 6,
-          children: [
-            for (final section in _selectedModule.sections)
-              ChoiceChip(
-                key: ValueKey('admin-quick-section-$section'),
-                label: Text(section),
-                selected:
-                    _selectedSection == section ||
-                    (overview && section == 'System Overview'),
-                onSelected: (_) => _openAdminSection(_selectedModule, section),
+        if (scene case final branding?)
+          _AdminExpeditionHero(
+            title: location.workspace.label,
+            description: branding.$3,
+            icon: location.workspace.icon,
+            color: branding.$2,
+            scene: branding.$1,
+            mascotAsset: branding.$4,
+            height: 133,
+          ),
+        if (location.tab.sections.isNotEmpty)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: _PlayerPanelSurface(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                child: Wrap(
+                  key: const ValueKey('admin-workspace-sections'),
+                  spacing: 8,
+                  runSpacing: 4,
+                  children: [
+                    for (final section in location.tab.sections)
+                      _AdminTabChip(
+                        identifier: 'admin-section-${_adminSlug(section)}',
+                        chipKey: ValueKey(
+                          'admin-section-${location.tab.module.name}-$section',
+                        ),
+                        label: section == location.tab.label
+                            ? 'Overview'
+                            : section,
+                        selected: location.section == section,
+                        secondary: true,
+                        onSelected: () => _navigateAdmin(
+                          _AdminLocation(
+                            location.workspace,
+                            location.tab,
+                            section,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
               ),
-          ],
-        ),
-        const SizedBox(height: 18),
-        content,
+            ),
+          ),
+        _sectionPage(),
       ],
     );
   }
 
   Widget _plannedAdminWorkspace() {
     return _workspaceCard(
-      icon: _selectedModule.icon,
-      title: _selectedSection ?? _selectedModule.label,
-      description: 'Management tools for this workspace are pending.',
-      child: _selectedSection == null
-          ? Wrap(
-              spacing: 8,
-              runSpacing: 6,
-              children: [
-                for (final section in _selectedModule.sections)
-                  OutlinedButton(
-                    onPressed: () =>
-                        _openAdminSection(_selectedModule, section),
-                    child: Text(section),
-                  ),
-              ],
-            )
-          : null,
+      icon: _location.workspace.icon,
+      title: _location.section ?? _location.tab.label,
+      description: switch (_location.workspace) {
+        _AdminWorkspace.shop => 'The mobile app supplies its bundled cosmetic catalog and local wallet. Shared inventory and economy records are pending.',
+        _AdminWorkspace.challenges => 'This section is planned. The mobile app currently handles challenge definitions, achievement progress and reward claims.',
+        _AdminWorkspace.leaderboards => 'Session validation and moderation need a verified campaign-session source.',
+        _AdminWorkspace.reports => 'This report needs a live economy data source. Implementation follows the dashboard work in Phase 04.',
+        _AdminWorkspace.content =>
+          'Publishing controls for this section need a connected content feed.',
+        _AdminWorkspace.settings =>
+          'This configuration requires a connected administration service.',
+        _ => 'Management controls are planned for this section.',
+      },
+      child: Wrap(
+        spacing: 12,
+        runSpacing: 8,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          const _AdminStatus('Planned', _AdminTone.neutral),
+          if (_location.workspace == _AdminWorkspace.shop)
+            OutlinedButton.icon(
+              onPressed: () =>
+                  _openAdminSection(_AdminModule.reports, 'Economy Reports'),
+              icon: const Icon(Icons.insights_outlined, size: 17),
+              label: const Text('View Economy Analytics'),
+            ),
+        ],
+      ),
     );
   }
 
   Widget _websitePreviewWorkspace() {
-    final about = _selectedSection == 'About';
+    final about = _location.section == 'About';
     return _workspaceCard(
       icon: Icons.language_rounded,
       title: about ? 'About EcoSort' : 'Public Home',
@@ -72,9 +319,16 @@ extension _AdminWorkspaces on _AdminDashboardState {
       child: FilledButton.icon(
         onPressed: () => Navigator.of(context).push(
           MaterialPageRoute<void>(
-            builder: (_) => about
+            builder: (previewContext) => about
                 ? const EcoSortAboutPage()
-                : PublicHomePage(autoAnimate: false, supabase: widget.supabase),
+                : PublicHomePage(
+                    autoAnimate: false,
+                    supabase: widget.supabase,
+                    onAdminLogin: () {
+                      Navigator.of(previewContext).pop();
+                      _openAdminSection(_AdminModule.dashboard);
+                    },
+                  ),
           ),
         ),
         icon: const Icon(Icons.open_in_new_rounded, size: 16),
@@ -102,16 +356,6 @@ extension _AdminWorkspaces on _AdminDashboardState {
     );
   }
 
-  Widget _signOutWorkspace() {
-    return _workspaceCard(
-      icon: Icons.logout_rounded,
-      title: 'Logout',
-      description:
-          'End the current admin session and return to the login screen.',
-      child: FilledButton(onPressed: _signOut, child: const Text('Log out')),
-    );
-  }
-
   Widget _mediaWorkspace() {
     const assets = [
       (
@@ -129,8 +373,18 @@ extension _AdminWorkspaces on _AdminDashboardState {
         'assets/expedition/shelly.png',
         ['Images', 'Artwork', 'Game Assets'],
       ),
+      (
+        'Shelly with analytics tablet',
+        'assets/expedition/players/records.webp',
+        ['Images', 'Artwork'],
+      ),
+      (
+        'Shelly and EcoCoins',
+        'assets/expedition/reports/economy.webp',
+        ['Images', 'Artwork'],
+      ),
     ];
-    final section = _selectedSection;
+    final section = _location.section == 'All Media' ? null : _location.section;
     if (section == 'Icons') {
       return _workspaceCard(
         icon: Icons.interests_outlined,
@@ -153,28 +407,26 @@ extension _AdminWorkspaces on _AdminDashboardState {
       icon: Icons.perm_media_outlined,
       title: section ?? 'Media Library',
       description: 'Browse artwork bundled with EcoSort.',
-      child: Wrap(
-        spacing: 12,
-        runSpacing: 12,
+      child: _AdminBalancedGrid(
+        desktopColumns: 3,
+        desktopWidth: 800,
+        gap: 12,
         children: [
           for (final (name, path, sections) in assets)
             if (section == null || sections.contains(section))
-              Container(
-                width: 208,
-                clipBehavior: Clip.antiAlias,
-                decoration: BoxDecoration(
-                  color: _surface,
-                  border: Border.all(color: _border),
-                  borderRadius: BorderRadius.circular(12),
-                ),
+              _PlayerPanelSurface(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    ColoredBox(
-                      color: _adminRail,
+                    DecoratedBox(
+                      decoration: const BoxDecoration(
+                        gradient: RadialGradient(
+                          colors: [Color(0xFF177B5D), Color(0xFF062D25)],
+                        ),
+                      ),
                       child: Image.asset(
                         path,
-                        height: 124,
+                        height: 155,
                         fit: BoxFit.contain,
                         excludeFromSemantics: true,
                       ),
@@ -200,34 +452,16 @@ extension _AdminWorkspaces on _AdminDashboardState {
     required String description,
     Widget? child,
   }) {
-    return SizedBox(
-      width: double.infinity,
-      child: Container(
-        padding: const EdgeInsets.all(22),
-        decoration: BoxDecoration(
-          color: _surface,
-          border: Border.all(color: _border),
-          borderRadius: BorderRadius.circular(14),
-        ),
+    return _PlayerPanelSurface(
+      child: Padding(
+        padding: const EdgeInsets.all(_adminInset),
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 16,
           children: [
-            _ExpeditionIcon(icon: icon),
-            const SizedBox(height: 12),
-            Text(
-              title,
-              style: const TextStyle(
-                color: _adminRail,
-                fontSize: 24,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              description,
-              style: const TextStyle(color: _muted, height: 1.45),
-            ),
-            if (child != null) ...[const SizedBox(height: 18), child],
+            _PlayerPanelTitle(title, icon, subtitle: description),
+            if (child != null)
+              Align(alignment: Alignment.centerLeft, child: child),
           ],
         ),
       ),

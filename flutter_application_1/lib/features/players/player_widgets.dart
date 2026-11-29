@@ -1,7 +1,7 @@
 part of '../../main.dart';
 
 extension _PlayerManagementPage on _AdminDashboardState {
-  static const _playerPageSize = 6;
+  static const _playerActionWidth = 96.0;
 
   _PlayerService? get _playersService {
     final url = widget.playersApiUrl.trim();
@@ -13,11 +13,11 @@ extension _PlayerManagementPage on _AdminDashboardState {
   Widget _playerManagementPage() {
     final service = _playersService;
     if (service == null) {
-      return _playerRoster((players: _players, canExport: true), service);
+      return _playersWorkspace((players: _players, canExport: true), service);
     }
     return FutureBuilder<_PlayerRoster?>(
       future: _playersRequest ??= service.roster(),
-      builder: (context, result) => _playerRoster(
+      builder: (context, result) => _playersWorkspace(
         result.connectionState == ConnectionState.done ? result.data : null,
         service,
         loading: result.connectionState == ConnectionState.waiting,
@@ -25,173 +25,130 @@ extension _PlayerManagementPage on _AdminDashboardState {
     );
   }
 
-  List<_Player> _matchingPlayers(List<_Player> players) {
-    final query = _playerQuery.toLowerCase();
-    final filtered = players.where((player) {
-      final text =
-          '${player.name} ${player.username} ${player.email} ${player.id}';
-      return (_playerStatusFilter == null ||
-              player.status == _playerStatusFilter) &&
-          text.toLowerCase().contains(query);
-    }).toList();
-    filtered.sort((a, b) {
-      final first = _playerSort.value(a);
-      final second = _playerSort.value(b);
-      if (first == null && second != null) return 1;
-      if (second == null && first != null) return -1;
-      final comparison = first != null && second != null
-          ? first.compareTo(second)
-          : 0;
-      return comparison == 0
-          ? a.id.compareTo(b.id)
-          : (_playerSortAscending ? comparison : -comparison);
-    });
-    return filtered;
-  }
-
-  Widget _playerRoster(
+  Widget _playersWorkspace(
     _PlayerRoster? roster,
     _PlayerService? service, {
     bool loading = false,
   }) {
+    final records = _location.section == 'Player Records';
+    final accounts = _location.section == 'Account Management';
+    final title = records
+        ? 'Player Records'
+        : accounts
+        ? 'Account Management'
+        : 'Player directory';
+    final description = records
+        ? 'Inspect submitted records and review individual results.'
+        : accounts
+        ? 'Review verification status, registration and recorded account activity.'
+        : 'Find registered explorers and review their accounts and online activity.';
+    final refresh = service == null || loading
+        ? null
+        : () {
+            final request = service.roster();
+            _update(() {
+              _playersRequest = request;
+            });
+          };
+
+    if (records) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 16,
+        children: [
+          _playersHeading(title, description, service, _PlayerScene.records),
+          if (roster != null)
+            _PlayersRecordsWorkspace(
+              players: roster.players,
+              service: service,
+              canExport: roster.canExport,
+              refreshRoster: refresh,
+              demoRuns: _playerDemoSessions,
+              openProfile: (player) =>
+                  _viewPlayer(player, service, tab: _PlayerTab.gameHistory),
+            )
+          else
+            _playerRosterState(
+              loading: loading,
+              message: 'Player records are unavailable. Refresh to try again.',
+            ),
+          if (roster == null && refresh != null)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: OutlinedButton.icon(
+                onPressed: refresh,
+                icon: const Icon(Icons.refresh_rounded),
+                label: const Text('Refresh'),
+              ),
+            ),
+        ],
+      );
+    }
+
     final players = _matchingPlayers(roster?.players ?? const []);
-    final pages = players.isEmpty
-        ? 1
-        : (players.length + _playerPageSize - 1) ~/ _playerPageSize;
+    final pages = math.max(
+      1,
+      (players.length + _playerRowsPerPage - 1) ~/ _playerRowsPerPage,
+    );
     final page = _playerPage.clamp(0, pages - 1);
     final visible = players
-        .skip(page * _playerPageSize)
-        .take(_playerPageSize)
+        .skip(page * _playerRowsPerPage)
+        .take(_playerRowsPerPage)
         .toList();
-
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 16,
       children: [
-        _PlayerBanner(
-          child: Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: 22,
-            runSpacing: 16,
-            children: [
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: 6,
-                children: [
-                  const Text(
-                    'Player roster',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 28,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                  if (service == null)
-                    const Text(
-                      'Demo roster · Changes stay in this console session.',
-                      style: TextStyle(color: _adminRailText, height: 1.4),
-                    )
-                  else if (service.supabase != null)
-                    const Text(
-                      'Supabase accounts and submitted online quiz attempts',
-                      style: TextStyle(color: _adminRailText, height: 1.4),
-                    ),
-                ],
-              ),
-              Wrap(
-                spacing: 8,
-                runSpacing: 6,
-                children: [
-                  if (service != null)
-                    OutlinedButton.icon(
-                      style: _playerBannerButton(),
-                      onPressed: loading
-                          ? null
-                          : () => _update(
-                              () => _playersRequest = service.roster(),
-                            ),
-                      icon: const Icon(Icons.refresh_rounded, size: 18),
-                      label: const Text('Refresh'),
-                    ),
-                  OutlinedButton.icon(
-                    style: _playerBannerButton(),
-                    onPressed: roster?.canExport == true && players.isNotEmpty
-                        ? () => _exportPlayersCsv(players)
-                        : null,
-                    icon: const Icon(Icons.file_download_outlined, size: 18),
-                    label: const Text('Export CSV'),
-                  ),
-                ],
-              ),
-            ],
-          ),
+        _playersHeading(
+          title,
+          description,
+          service,
+          accounts ? _PlayerScene.accounts : _PlayerScene.directory,
         ),
-        _playerFilterBar(),
-        if (loading)
-          const LinearProgressIndicator(
-            semanticsLabel: 'Loading player records',
-          )
-        else if (visible.isEmpty)
-          _PlayerSurface(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 24),
-              child: Text(
-                roster == null
-                    ? 'Player records are unavailable. Refresh to try again.'
-                    : roster.players.isEmpty
-                    ? 'No player accounts have been registered yet.'
-                    : 'No players match the selected filters.',
-                style: const TextStyle(color: _muted),
+        if (roster != null) _playerSummary(roster.players, accounts: accounts),
+        if (roster != null)
+          _PlayerRosterAnalytics(
+            key: ValueKey(accounts),
+            players: roster.players,
+            accounts: accounts,
+            loadDashboard: switch (service?.supabase) {
+              final database? => (range) => _requestSupabaseDashboard(
+                database,
+                range,
               ),
-            ),
+              null => null,
+            },
+          ),
+        _playerFilterBar(
+          refresh: refresh,
+          hasService: service != null,
+          export: roster?.canExport == true && players.isNotEmpty
+              ? () => _exportPlayersCsv(players)
+              : null,
+          hasRegistration:
+              roster?.players.any(
+                (player) => player.registrationDate != null,
+              ) ??
+              false,
+        ),
+        if (loading || visible.isEmpty)
+          _playerRosterState(
+            loading: loading,
+            message: roster == null
+                ? 'Player records are unavailable. Refresh to try again.'
+                : roster.players.isEmpty
+                ? 'No player accounts have been registered yet.'
+                : 'No players match the selected filters.',
           )
         else
-          _PlayerSurface(
+          _PlayerPanelSurface(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 LayoutBuilder(
-                  builder: (context, constraints) {
-                    if (constraints.maxWidth >= 630) {
-                      return _playerTable(visible, service);
-                    }
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Align(
-                          alignment: Alignment.centerRight,
-                          child: Padding(
-                            padding: const EdgeInsets.only(right: 8),
-                            child: TextButton.icon(
-                              onPressed: () => _update(
-                                () => _showCompactPlayerTable =
-                                    !_showCompactPlayerTable,
-                              ),
-                              icon: Icon(
-                                _showCompactPlayerTable
-                                    ? Icons.view_agenda_outlined
-                                    : Icons.table_rows_outlined,
-                                size: 17,
-                              ),
-                              label: Text(
-                                _showCompactPlayerTable
-                                    ? 'Card view'
-                                    : 'Full table',
-                              ),
-                              style: TextButton.styleFrom(
-                                foregroundColor: _adminRailSelected,
-                              ),
-                            ),
-                          ),
-                        ),
-                        if (_showCompactPlayerTable)
-                          _playerTable(visible, service)
-                        else
-                          _playerCards(visible, service),
-                      ],
-                    );
-                  },
+                  builder: (context, bounds) => bounds.maxWidth < 780
+                      ? _playerCards(visible, service, accounts: accounts)
+                      : _playerTable(visible, service, accounts: accounts),
                 ),
                 const Divider(height: 1, color: _border),
                 Padding(
@@ -199,11 +156,37 @@ extension _PlayerManagementPage on _AdminDashboardState {
                   child: Wrap(
                     alignment: WrapAlignment.spaceBetween,
                     crossAxisAlignment: WrapCrossAlignment.center,
-                    spacing: 12,
+                    spacing: 10,
                     children: [
                       Text(
-                        '${page * _playerPageSize + 1}–${page * _playerPageSize + visible.length} of ${players.length} players',
+                        '${page * _playerRowsPerPage + 1}–${page * _playerRowsPerPage + visible.length} of ${players.length} players',
                         style: const TextStyle(color: _muted, fontSize: 13),
+                      ),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        spacing: 6,
+                        children: [
+                          const Text(
+                            'Rows per page',
+                            style: TextStyle(fontSize: 12, color: _muted),
+                          ),
+                          DropdownButton<int>(
+                            value: _playerRowsPerPage,
+                            isDense: true,
+                            items: const [
+                              DropdownMenuItem(value: 6, child: Text('6')),
+                              DropdownMenuItem(value: 10, child: Text('10')),
+                              DropdownMenuItem(value: 25, child: Text('25')),
+                            ],
+                            onChanged: (size) {
+                              if (size == null) return;
+                              _update(() {
+                                _playerRowsPerPage = size;
+                                _playerPage = 0;
+                              });
+                            },
+                          ),
+                        ],
                       ),
                       Row(
                         mainAxisSize: MainAxisSize.min,
@@ -217,10 +200,7 @@ extension _PlayerManagementPage on _AdminDashboardState {
                           ),
                           Text(
                             'Page ${page + 1} of $pages',
-                            style: const TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w700,
-                            ),
+                            style: _adminNumber.copyWith(fontSize: 13),
                           ),
                           IconButton(
                             tooltip: 'Next player page',
@@ -241,104 +221,299 @@ extension _PlayerManagementPage on _AdminDashboardState {
     );
   }
 
-  ButtonStyle _playerBannerButton() => OutlinedButton.styleFrom(
-    backgroundColor: _adminRailSelected,
-    foregroundColor: Colors.white,
-    disabledForegroundColor: _adminRailMuted,
-    side: const BorderSide(color: Color(0xFF65958C)),
-    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+  Widget _playersHeading(
+    String title,
+    String description,
+    _PlayerService? service,
+    _PlayerScene scene,
+  ) => _PlayerCinematicHero(
+    scene: scene,
+    child: LayoutBuilder(
+      builder: (context, bounds) => Row(
+        spacing: 15,
+        children: [
+          if (bounds.maxWidth >= 440)
+            _PlayerEmblem(scene.icon, scene.color, size: 66),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 7,
+              children: [
+                Text(
+                  title,
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontFamily: 'Outfit',
+                    fontSize: bounds.maxWidth >= 440 ? 37 : 28,
+                    fontWeight: FontWeight.w800,
+                    height: 1.05,
+                  ),
+                ),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 470),
+                  child: Text(
+                    description,
+                    style: const TextStyle(
+                      color: _adminRailText,
+                      height: 1.35,
+                      fontSize: 14,
+                    ),
+                  ),
+                ),
+                if (service == null)
+                  const Text(
+                    'Demo workspace · Session-local preview',
+                    style: TextStyle(color: Color(0xFFBCE6D0), fontSize: 12),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    ),
   );
 
-  Widget _playerFilterBar() {
-    final inputShape = OutlineInputBorder(
-      borderRadius: BorderRadius.circular(9),
-      borderSide: const BorderSide(color: _border),
-    );
-    final search = TextField(
-      key: const ValueKey('player-search'),
-      controller: _playerSearch,
-      onSubmitted: (_) => _applyPlayerFilters(),
-      decoration: InputDecoration(
-        labelText: 'Search players',
-        hintText: 'Name, username, email, or ID',
-        prefixIcon: const Icon(
-          Icons.search_rounded,
-          size: 18,
-          color: _adminRailSelected,
+  Widget _playerRosterState({required bool loading, required String message}) =>
+      _PlayerPanelSurface(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: loading
+              ? const LinearProgressIndicator(
+                  semanticsLabel: 'Loading player records',
+                )
+              : _AdminNotice(message, icon: Icons.group_outlined, inline: true),
         ),
-        border: inputShape,
-        enabledBorder: inputShape,
-        isDense: true,
-      ),
-    );
-    final status = InputDecorator(
-      decoration: InputDecoration(
-        labelText: 'Account status',
-        border: inputShape,
-        enabledBorder: inputShape,
-        isDense: true,
-      ),
-      child: DropdownButtonHideUnderline(
-        child: DropdownButton<_PlayerStatus>(
-          key: const ValueKey('player-status-filter'),
-          value: _playerStatusSelection,
-          hint: const Text('All Statuses'),
-          isDense: true,
-          isExpanded: true,
-          items: [
-            const DropdownMenuItem<_PlayerStatus>(child: Text('All Statuses')),
-            for (final option in _PlayerStatus.values)
-              DropdownMenuItem(value: option, child: Text(option.label)),
-          ],
-          onChanged: (status) => _update(() => _playerStatusSelection = status),
-        ),
-      ),
-    );
-    final apply = FilledButton(
-      style: FilledButton.styleFrom(
-        backgroundColor: _adminRailSelected,
-        foregroundColor: Colors.white,
-        minimumSize: const Size(84, 44),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)),
-      ),
-      onPressed: _applyPlayerFilters,
-      child: const Text('Filter'),
-    );
+      );
 
-    return _PlayerSurface(
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            if (constraints.maxWidth >= 570) {
-              return Row(
-                spacing: 12,
-                children: [
-                  Expanded(child: search),
-                  SizedBox(width: 188, child: status),
-                  apply,
-                ],
-              );
-            }
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: 12,
-              children: [
-                search,
-                Row(
-                  spacing: 10,
-                  children: [
-                    Expanded(child: status),
-                    apply,
-                  ],
-                ),
-              ],
-            );
-          },
+  Widget _playerSummary(List<_Player> players, {required bool accounts}) {
+    final countedActivity = players.where(
+      (player) => player.quizAttempts != null,
+    );
+    final dated = players.where((player) => player.registrationDate != null);
+    final verified = players
+        .where((player) => player.status == _PlayerStatus.active)
+        .length;
+    String count(bool known, int value) =>
+        known || players.isEmpty ? '$value' : 'Unavailable';
+    return _PlayerMetricGrid(
+      metrics: [
+        (
+          'Registered players',
+          '${players.length}',
+          'Accounts returned by the directory',
+          Icons.groups_2_outlined,
         ),
-      ),
+        if (accounts) ...[
+          (
+            'Active accounts',
+            '$verified',
+            'Account status · not online presence',
+            Icons.verified_user_outlined,
+          ),
+          (
+            'Pending verification',
+            '${players.where((player) => player.status == _PlayerStatus.pending).length}',
+            'Accounts awaiting verification',
+            Icons.mark_email_unread_outlined,
+          ),
+          (
+            'Suspended accounts',
+            '${players.where((player) => player.status == _PlayerStatus.suspended).length}',
+            'Current recorded account status',
+            Icons.pause_circle_outline,
+          ),
+        ] else ...[
+          (
+            'Recently active',
+            count(
+              players.any((player) => player.lastActive != null),
+              players
+                  .where((player) => _playerWithin30Days(player.lastActive))
+                  .length,
+            ),
+            'Recorded activity · last 30 days',
+            Icons.schedule_rounded,
+          ),
+          (
+            'New registrations',
+            count(
+              dated.isNotEmpty,
+              dated
+                  .where(
+                    (player) => _playerWithin30Days(player.registrationDate),
+                  )
+                  .length,
+            ),
+            'Registration date · last 30 days',
+            Icons.person_add_alt_1_outlined,
+          ),
+          (
+            'Online quiz participants',
+            count(
+              countedActivity.isNotEmpty,
+              countedActivity
+                  .where((player) => player.quizAttempts! > 0)
+                  .length,
+            ),
+            'At least one submitted pilot answer',
+            Icons.quiz_outlined,
+          ),
+        ],
+      ],
     );
   }
+
+  List<_Player> _matchingPlayers(List<_Player> players) {
+    final query = _playerQuery.toLowerCase();
+    final filtered = players.where((player) {
+      final text =
+          '${player.name} ${player.username} ${player.email} ${player.id}';
+      return (_playerStatusFilter == null ||
+              player.status == _playerStatusFilter) &&
+          (!_playerRecentRegistrations ||
+              _playerWithin30Days(player.registrationDate)) &&
+          text.toLowerCase().contains(query);
+    }).toList();
+    filtered.sort((a, b) {
+      final first = _playerSort.value(a);
+      final second = _playerSort.value(b);
+      if (first == null && second != null) return 1;
+      if (second == null && first != null) return -1;
+      final comparison = first != null && second != null
+          ? first.compareTo(second)
+          : 0;
+      return comparison == 0
+          ? a.id.compareTo(b.id)
+          : (_playerSortAscending ? comparison : -comparison);
+    });
+    return filtered;
+  }
+
+  Widget _playerFilterBar({
+    required bool hasRegistration,
+    required bool hasService,
+    VoidCallback? refresh,
+    VoidCallback? export,
+  }) => _PlayerPanelSurface(
+    child: Padding(
+      padding: const EdgeInsets.all(14),
+      child: LayoutBuilder(
+        builder: (context, bounds) {
+          double width(double preferred) =>
+              math.min(preferred, bounds.maxWidth);
+          return Wrap(
+            spacing: 10,
+            runSpacing: 10,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              SizedBox(
+                width: width(300),
+                child: TextField(
+                  key: const ValueKey('player-search'),
+                  controller: _playerSearch,
+                  onSubmitted: (_) => _applyPlayerFilters(),
+                  decoration: const InputDecoration(
+                    labelText: 'Search players',
+                    hintText: 'Name, username, email, or ID',
+                    prefixIcon: Icon(Icons.search_rounded, size: 18),
+                    isDense: true,
+                  ),
+                ),
+              ),
+              SizedBox(
+                width: width(194),
+                child: InputDecorator(
+                  decoration: const InputDecoration(
+                    labelText: 'Account status',
+                    isDense: true,
+                  ),
+                  child: DropdownButtonHideUnderline(
+                    child: DropdownButton<_PlayerStatus>(
+                      key: const ValueKey('player-status-filter'),
+                      value: _playerStatusSelection,
+                      hint: const Text('All Statuses'),
+                      isDense: true,
+                      isExpanded: true,
+                      items: [
+                        const DropdownMenuItem(child: Text('All Statuses')),
+                        for (final status in _PlayerStatus.values)
+                          DropdownMenuItem(
+                            value: status,
+                            child: Text(status.label),
+                          ),
+                      ],
+                      onChanged: (value) =>
+                          _update(() => _playerStatusSelection = value),
+                    ),
+                  ),
+                ),
+              ),
+              if (hasRegistration)
+                FilterChip(
+                  selected: _playerRecentRegistrations,
+                  label: const Text('Registered in last 30 days'),
+                  onSelected: (value) => _update(() {
+                    _playerRecentRegistrations = value;
+                    _playerPage = 0;
+                  }),
+                ),
+              FilledButton(
+                onPressed: _applyPlayerFilters,
+                style: FilledButton.styleFrom(
+                  backgroundColor: _playerJade,
+                  minimumSize: const Size(0, 42),
+                ),
+                child: const Row(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: 7,
+                  children: [
+                    Icon(Icons.filter_alt_outlined, size: 18),
+                    Text('Filter'),
+                  ],
+                ),
+              ),
+              ValueListenableBuilder(
+                valueListenable: _playerSearch,
+                builder: (context, value, child) => TextButton(
+                  onPressed:
+                      value.text.isEmpty &&
+                          _playerQuery.isEmpty &&
+                          _playerStatusSelection == null &&
+                          !_playerRecentRegistrations
+                      ? null
+                      : () {
+                          _playerSearch.clear();
+                          _update(() {
+                            _playerQuery = '';
+                            _playerStatusSelection = null;
+                            _playerStatusFilter = null;
+                            _playerRecentRegistrations = false;
+                            _playerPage = 0;
+                          });
+                        },
+                  child: const Text('Clear filters'),
+                ),
+              ),
+              if (hasService)
+                OutlinedButton.icon(
+                  onPressed: refresh,
+                  icon: const Icon(Icons.refresh_rounded, size: 18),
+                  label: const Text('Refresh'),
+                ),
+              Tooltip(
+                message: 'Copy all matching authorized rows across pages',
+                child: OutlinedButton.icon(
+                  onPressed: export,
+                  icon: const Icon(Icons.file_download_outlined, size: 18),
+                  label: const Text('Export CSV'),
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    ),
+  );
 
   void _sortPlayers(_PlayerColumn column, bool ascending) => _update(() {
     _playerSort = column;
@@ -346,92 +521,284 @@ extension _PlayerManagementPage on _AdminDashboardState {
     _playerPage = 0;
   });
 
-  Widget _playerCards(List<_Player> players, _PlayerService? service) {
+  Widget _playerCards(
+    List<_Player> players,
+    _PlayerService? service, {
+    required bool accounts,
+  }) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(14, 8, 8, 8),
+        child: Row(
+          spacing: 10,
+          children: [
+            const Text('Sort by'),
+            Expanded(
+              child: DropdownButtonHideUnderline(
+                child: DropdownButton<_PlayerColumn>(
+                  value: _playerSort,
+                  isExpanded: true,
+                  items: [
+                    for (final column in [
+                      _PlayerColumn.id,
+                      _PlayerColumn.fullName,
+                      _PlayerColumn.registered,
+                      _PlayerColumn.status,
+                      _PlayerColumn.lastActive,
+                      _PlayerColumn.email,
+                      _PlayerColumn.quizAttempts,
+                    ])
+                      DropdownMenuItem(
+                        value: column,
+                        child: Text(
+                          column == _PlayerColumn.fullName
+                              ? 'Player'
+                              : column.label,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                  ],
+                  onChanged: (column) {
+                    if (column != null) _sortPlayers(column, true);
+                  },
+                ),
+              ),
+            ),
+            IconButton(
+              tooltip: _playerSortAscending
+                  ? 'Sort descending'
+                  : 'Sort ascending',
+              onPressed: () => _sortPlayers(_playerSort, !_playerSortAscending),
+              icon: Icon(
+                _playerSortAscending
+                    ? Icons.arrow_upward_rounded
+                    : Icons.arrow_downward_rounded,
+                size: 18,
+              ),
+            ),
+          ],
+        ),
+      ),
+      for (final player in players) ...[
+        const Divider(height: 1, color: _border),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 12, 6, 12),
+          child: Row(
+            spacing: 10,
+            children: [
+              _PlayerAvatar(player: player, radius: 19),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 4,
+                  children: [
+                    _playerNameLink(player, service, accounts: accounts),
+                    _PlayerCellText(player.email),
+                    _PlayerStatusLabel(status: player.status),
+                    if (accounts)
+                      Text(
+                        'Email verification: ${player.verificationLabel(supabase: service?.supabase != null) ?? 'Unavailable'}',
+                        style: const TextStyle(fontSize: 12, color: _muted),
+                      ),
+                    if (accounts)
+                      _PlayerCellText('Registered ${player.registered ?? '—'}')
+                    else if (player.quizAttempts case final int attempts)
+                      _PlayerCellText('$attempts pilot submissions'),
+                  ],
+                ),
+              ),
+              _playerRowActions(player, service, accounts: accounts),
+            ],
+          ),
+        ),
+      ],
+    ],
+  );
+
+  Widget _playerNameLink(
+    _Player player,
+    _PlayerService? service, {
+    required bool accounts,
+  }) => Tooltip(
+    message: player.name,
+    child: InkWell(
+      onTap: () => _viewPlayer(
+        player,
+        service,
+        tab: accounts ? _PlayerTab.accountActivity : _PlayerTab.overview,
+      ),
+      borderRadius: BorderRadius.circular(4),
+      child: Text(
+        player.name,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: const TextStyle(
+          color: _adminRailSelected,
+          fontWeight: FontWeight.w800,
+        ),
+      ),
+    ),
+  );
+
+  Widget _playerTable(
+    List<_Player> players,
+    _PlayerService? service, {
+    required bool accounts,
+  }) {
+    final columns = [
+      (_PlayerColumn.fullName, 6, 'Player'),
+      (_PlayerColumn.email, 6, 'Email address'),
+      (_PlayerColumn.status, 5, 'Account status'),
+      (_PlayerColumn.registered, 4, 'Registered'),
+      (_PlayerColumn.lastActive, 5, 'Last activity'),
+      if (!accounts) (_PlayerColumn.quizAttempts, 3, 'Quiz attempts'),
+    ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        ColoredBox(
-          color: _expeditionMint,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(14, 8, 8, 8),
-            child: Row(
-              spacing: 10,
-              children: [
-                const Text(
-                  'Sort by',
-                  style: TextStyle(
-                    color: _adminRail,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
+        const SizedBox(height: 4),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          child: Row(
+            spacing: 12,
+            children: [
+              for (final (column, flex, label) in columns)
                 Expanded(
-                  child: DropdownButtonHideUnderline(
-                    child: DropdownButton<_PlayerColumn>(
-                      value: _playerSort,
-                      isExpanded: true,
-                      items: [
-                        for (final column in _PlayerColumn.values.where(
-                          (column) =>
-                              column.sortable &&
-                              (column != _PlayerColumn.quizAttempts ||
-                                  service?.supabase != null),
-                        ))
-                          DropdownMenuItem(
-                            value: column,
-                            child: Text(
-                              column.label,
-                              overflow: TextOverflow.ellipsis,
-                            ),
+                  flex: flex,
+                  child: TextButton(
+                    style: TextButton.styleFrom(
+                      alignment: column == _PlayerColumn.quizAttempts
+                          ? Alignment.centerRight
+                          : Alignment.centerLeft,
+                      padding: EdgeInsets.zero,
+                      foregroundColor: _muted,
+                    ),
+                    key: ValueKey('player-sort-${column.name}'),
+                    onPressed: () => _sortPlayers(
+                      column,
+                      _playerSort != column || !_playerSortAscending,
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      spacing: 2,
+                      children: [
+                        Flexible(
+                          child: Text(
+                            label,
+                            style: const TextStyle(fontSize: 12),
+                          ),
+                        ),
+                        if (_playerSort == column)
+                          Icon(
+                            _playerSortAscending
+                                ? Icons.arrow_upward
+                                : Icons.arrow_downward,
+                            size: 13,
                           ),
                       ],
-                      onChanged: (column) {
-                        if (column != null) _sortPlayers(column, true);
-                      },
                     ),
                   ),
                 ),
-                IconButton(
-                  tooltip: _playerSortAscending
-                      ? 'Sort descending'
-                      : 'Sort ascending',
-                  color: _adminRailSelected,
-                  onPressed: () =>
-                      _sortPlayers(_playerSort, !_playerSortAscending),
-                  icon: Icon(
-                    _playerSortAscending
-                        ? Icons.arrow_upward_rounded
-                        : Icons.arrow_downward_rounded,
-                    size: 18,
+              const SizedBox(
+                width: _playerActionWidth,
+                child: Text(
+                  'Actions',
+                  textAlign: TextAlign.end,
+                  style: TextStyle(
+                    color: _muted,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
-        for (final player in players) ...[
+        for (final (index, player) in players.indexed) ...[
           const Divider(height: 1, color: _border),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(12, 10, 6, 10),
-            child: Row(
-              children: [
-                _PlayerAvatar(player: player, radius: 18),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    spacing: 5,
-                    children: [
-                      _playerNameLink(player, service),
-                      Text(
-                        player.id,
-                        style: const TextStyle(color: _muted, fontSize: 12),
-                      ),
-                      _PlayerStatusLabel(status: player.status),
-                    ],
-                  ),
+          Material(
+            color: index.isEven ? _surface : const Color(0xFFF6FAF6),
+            child: InkWell(
+              onTap: () => _viewPlayer(
+                player,
+                service,
+                tab: accounts
+                    ? _PlayerTab.accountActivity
+                    : _PlayerTab.overview,
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 8,
                 ),
-                _playerRowActions(player, service),
-              ],
+                child: Row(
+                  spacing: 12,
+                  children: [
+                    for (final (column, flex, _) in columns)
+                      Expanded(
+                        flex: flex,
+                        child: switch (column) {
+                          _PlayerColumn.fullName => Row(
+                            spacing: 8,
+                            children: [
+                              _PlayerAvatar(player: player),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  spacing: 3,
+                                  children: [
+                                    _playerNameLink(
+                                      player,
+                                      service,
+                                      accounts: accounts,
+                                    ),
+                                    if (player.username.isNotEmpty)
+                                      _PlayerCellText('@${player.username}'),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                          _PlayerColumn.status => Align(
+                            alignment: Alignment.centerLeft,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              spacing: 4,
+                              children: [
+                                _PlayerStatusLabel(status: player.status),
+                                if (accounts)
+                                  _PlayerCellText(
+                                    'Email: ${player.verificationLabel(supabase: service?.supabase != null) ?? 'Unavailable'}',
+                                  ),
+                              ],
+                            ),
+                          ),
+                          _PlayerColumn.quizAttempts => Align(
+                            alignment: Alignment.centerRight,
+                            child: _PlayerCellText(
+                              _playerCellValue(column, player),
+                            ),
+                          ),
+                          _ => _PlayerCellText(
+                            _playerCellValue(column, player),
+                          ),
+                        },
+                      ),
+                    SizedBox(
+                      width: _playerActionWidth,
+                      child: Align(
+                        alignment: Alignment.centerRight,
+                        child: _playerRowActions(
+                          player,
+                          service,
+                          accounts: accounts,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
           ),
         ],
@@ -439,122 +806,11 @@ extension _PlayerManagementPage on _AdminDashboardState {
     );
   }
 
-  Widget _playerNameLink(_Player player, _PlayerService? service) {
-    return InkWell(
-      onTap: () => _viewPlayer(player, service),
-      borderRadius: BorderRadius.circular(4),
-      child: Text(
-        player.name,
-        maxLines: 2,
-        overflow: TextOverflow.ellipsis,
-        style: const TextStyle(
-          color: _adminRailSelected,
-          fontWeight: FontWeight.w800,
-        ),
-      ),
-    );
-  }
-
-  Widget _playerTable(List<_Player> players, _PlayerService? service) {
-    final connected = service?.supabase != null;
-    final primaryColumns = [
-      _PlayerColumn.avatar,
-      _PlayerColumn.fullName,
-      _PlayerColumn.id,
-      _PlayerColumn.status,
-      _PlayerColumn.actions,
-      connected ? _PlayerColumn.quizAttempts : _PlayerColumn.gamesPlayed,
-    ];
-    final columns = [
-      ...primaryColumns,
-      ..._PlayerColumn.values.where(
-        (column) =>
-            !primaryColumns.contains(column) &&
-            (connected
-                ? column != _PlayerColumn.gamesPlayed
-                : column != _PlayerColumn.quizAttempts),
-      ),
-    ];
-    return DividerTheme(
-      data: const DividerThemeData(color: _border, thickness: 1),
-      child: Scrollbar(
-        controller: _playerTableScroll,
-        thumbVisibility: true,
-        child: SingleChildScrollView(
-          controller: _playerTableScroll,
-          scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.only(bottom: 8),
-          child: DataTable(
-            sortColumnIndex: columns.indexOf(_playerSort),
-            sortAscending: _playerSortAscending,
-            showCheckboxColumn: false,
-            horizontalMargin: 12,
-            columnSpacing: 12,
-            headingRowHeight: 48,
-            headingRowColor: const WidgetStatePropertyAll(_expeditionMint),
-            headingTextStyle: const TextStyle(
-              color: _adminRail,
-              fontWeight: FontWeight.w800,
-              fontSize: 12,
-            ),
-            dataRowMinHeight: 48,
-            dataRowMaxHeight: 55,
-            columns: [
-              for (final column in columns)
-                DataColumn(
-                  columnWidth: FixedColumnWidth(column.width),
-                  label: Flexible(
-                    child: Text(column.label, maxLines: 2, softWrap: true),
-                  ),
-                  onSort: column.sortable
-                      ? (_, ascending) => _sortPlayers(column, ascending)
-                      : null,
-                ),
-            ],
-            rows: [
-              for (final (index, player) in players.indexed)
-                DataRow(
-                  key: ValueKey(player.id),
-                  color: index.isOdd
-                      ? const WidgetStatePropertyAll(Color(0xFFF8FBF9))
-                      : null,
-                  cells: [
-                    for (final column in columns)
-                      DataCell(switch (column) {
-                        _PlayerColumn.avatar => _PlayerAvatar(player: player),
-                        _PlayerColumn.fullName => _playerNameLink(
-                          player,
-                          service,
-                        ),
-                        _PlayerColumn.status => _PlayerStatusLabel(
-                          status: player.status,
-                        ),
-                        _PlayerColumn.actions => _playerRowActions(
-                          player,
-                          service,
-                        ),
-                        _ => Text(
-                          _playerCellValue(column, player),
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 13,
-                            color: column.value(player) == null
-                                ? _muted
-                                : _adminRail,
-                          ),
-                        ),
-                      }),
-                  ],
-                ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _playerRowActions(_Player player, _PlayerService? service) {
+  Widget _playerRowActions(
+    _Player player,
+    _PlayerService? service, {
+    required bool accounts,
+  }) {
     final actions = _playerActionsFor(player)
         .where((action) => _playerCan(player, action, demo: service == null));
     return Row(
@@ -568,22 +824,43 @@ extension _PlayerManagementPage on _AdminDashboardState {
             backgroundColor: _expeditionMint,
             foregroundColor: _adminRailSelected,
           ),
-          onPressed: () => _viewPlayer(player, service),
-        ),
-        if (actions.isNotEmpty)
-          PopupMenuButton<_PlayerAction>(
-            tooltip: 'Manage ${player.name}',
-            icon: const Icon(
-              Icons.more_horiz_rounded,
-              color: _adminRailSelected,
-            ),
-            onSelected: (action) =>
-                _viewPlayer(player, service, action: action),
-            itemBuilder: (context) => [
-              for (final action in actions)
-                PopupMenuItem(value: action, child: Text(action.label)),
-            ],
+          onPressed: () => _viewPlayer(
+            player,
+            service,
+            tab: accounts ? _PlayerTab.accountActivity : _PlayerTab.overview,
           ),
+        ),
+        PopupMenuButton<Object>(
+          tooltip: 'Manage ${player.name}',
+          icon: const Icon(Icons.more_horiz_rounded, color: _adminRailSelected),
+          onSelected: (action) {
+            if (action is _PlayerAction) {
+              _viewPlayer(player, service, action: action);
+            } else if (action == 'records') {
+              _viewPlayer(player, service, tab: _PlayerTab.gameHistory);
+            } else {
+              _copyPlayerText(
+                context,
+                action == 'id' ? player.id : player.email,
+                action == 'id' ? 'Player ID' : 'Email address',
+              );
+            }
+          },
+          itemBuilder: (context) => [
+            const PopupMenuItem(
+              value: 'records',
+              child: Text('View player records'),
+            ),
+            const PopupMenuItem(value: 'id', child: Text('Copy player ID')),
+            if (player.email.isNotEmpty)
+              const PopupMenuItem(
+                value: 'email',
+                child: Text('Copy email address'),
+              ),
+            for (final action in actions)
+              PopupMenuItem(value: action, child: Text(action.label)),
+          ],
+        ),
       ],
     );
   }
@@ -594,6 +871,7 @@ extension _PlayerManagementPage on _AdminDashboardState {
         _PlayerColumn.fullName => player.name,
         _PlayerColumn.username => player.username,
         _PlayerColumn.email => player.email,
+        _PlayerColumn.registered => player.registered ?? '—',
         _PlayerColumn.lastActive => _playerDate(context, player.lastActive),
         _PlayerColumn.status => player.status.label,
         _ => column.value(player)?.toString() ?? '—',
@@ -608,53 +886,52 @@ extension _PlayerManagementPage on _AdminDashboardState {
   Future<void> _exportPlayersCsv(List<_Player> players) async {
     const excluded = {_PlayerColumn.avatar, _PlayerColumn.actions};
     final useQuizAttempts = _playersService?.supabase != null;
-    final columns = _PlayerColumn.values.where(
-      (column) =>
-          !excluded.contains(column) &&
-          (useQuizAttempts
-              ? column != _PlayerColumn.gamesPlayed
-              : column != _PlayerColumn.quizAttempts),
-    );
-    String escapeCell(String raw) {
-      final value =
-          RegExp(r'^[=+@-]').hasMatch(raw.trimLeft()) ||
-              raw.startsWith(RegExp(r'[\t\r\n]'))
-          ? "'$raw"
-          : raw;
-      return '"${value.replaceAll('"', '""')}"';
-    }
-
+    const accountColumns = [
+      _PlayerColumn.id,
+      _PlayerColumn.fullName,
+      _PlayerColumn.username,
+      _PlayerColumn.email,
+      _PlayerColumn.status,
+      _PlayerColumn.registered,
+      _PlayerColumn.lastActive,
+      _PlayerColumn.quizAttempts,
+    ];
+    final columns = useQuizAttempts
+        ? accountColumns
+        : _PlayerColumn.values.where(
+            (column) =>
+                !excluded.contains(column) &&
+                (useQuizAttempts
+                    ? column != _PlayerColumn.gamesPlayed
+                    : column != _PlayerColumn.quizAttempts),
+          );
     final rows = [
       columns.map((column) => column.label),
       for (final player in players)
         columns.map(
           (column) => column == _PlayerColumn.lastActive
               ? player.lastActive?.toUtc().toIso8601String() ?? ''
+              : column.value(player) == null
+              ? ''
               : _playerCellValue(column, player),
         ),
     ];
-    await Clipboard.setData(
-      ClipboardData(
-        text: rows.map((row) => row.map(escapeCell).join(',')).join('\r\n'),
-      ),
-    );
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Filtered player CSV copied to clipboard.')),
-    );
+    await _copyPlayerText(context, _playerCsv(rows), 'Filtered player CSV');
   }
+
+  List<_GameSession> _playerDemoSessions(_Player player) => _AdminDashboardState
+      ._recentSessions
+      .where((session) => session.handle == _demoPlayerHandles[player.id])
+      .toList();
 
   Future<void> _viewPlayer(
     _Player player,
     _PlayerService? service, {
     _PlayerAction? action,
+    _PlayerTab tab = _PlayerTab.overview,
   }) {
     final sessions = service == null
-        ? _AdminDashboardState._recentSessions
-              .where(
-                (session) => session.handle == _demoPlayerHandles[player.id],
-              )
-              .toList()
+        ? _playerDemoSessions(player)
         : const <_GameSession>[];
     final activity = service == null
         ? _demoPlayerActivity.putIfAbsent(player.id, () => [])
@@ -667,6 +944,7 @@ extension _PlayerManagementPage on _AdminDashboardState {
           demoSessions: sessions,
           demoActivity: activity,
           initialAction: action,
+          initialTab: tab,
           onChanged: (updated) {
             if (!mounted) return;
             _update(() {
@@ -688,40 +966,211 @@ extension _PlayerManagementPage on _AdminDashboardState {
 
 class _PlayerSurface extends StatelessWidget {
   const _PlayerSurface({super.key, required this.child});
-
   final Widget child;
 
   @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: _surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
-        side: const BorderSide(color: _border),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: child,
-    );
-  }
+  Widget build(BuildContext context) =>
+      _AdminSurface(raised: true, child: child);
 }
 
-class _PlayerBanner extends StatelessWidget {
-  const _PlayerBanner({required this.child});
+class _PlayerPanelSurface extends StatelessWidget {
+  const _PlayerPanelSurface({
+    super.key,
+    required this.child,
+    this.tint = _playerTeal,
+  });
 
   final Widget child;
+  final Color tint;
 
   @override
-  Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(16),
-        gradient: const LinearGradient(
-          colors: [_adminRail, _adminRailSelected],
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: BoxDecoration(
+      borderRadius: BorderRadius.circular(18),
+      boxShadow: [
+        const BoxShadow(
+          color: Color(0x16144832),
+          blurRadius: 12,
+          offset: Offset(0, 5),
+        ),
+        BoxShadow(
+          color: tint.withValues(alpha: .12),
+          blurRadius: 3,
+          offset: const Offset(0, 1),
+        ),
+      ],
+    ),
+    child: Material(
+      color: const Color(0xFFFBFEFC),
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(18),
+        side: BorderSide(
+          color: Color.lerp(const Color(0xFFE3F1E8), tint, .16)!,
         ),
       ),
-      child: Padding(padding: const EdgeInsets.all(20), child: child),
+      child: child,
+    ),
+  );
+}
+
+class _PlayerCinematicHero extends StatelessWidget {
+  const _PlayerCinematicHero({
+    required this.scene,
+    required this.child,
+    this.mascotAsset,
+    this.bannerHeight,
+  });
+
+  final _PlayerScene scene;
+  final Widget child;
+  final String? mascotAsset;
+  final double? bannerHeight;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, bounds) {
+      final wide = bounds.maxWidth >= 690;
+      final profile = scene == _PlayerScene.profile;
+      final figureWidth = (bounds.maxWidth * .32).clamp(200.0, 355.0);
+      final height = bannerHeight ?? (profile ? 205.0 : 152.0);
+      return Container(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(23),
+          boxShadow: const [
+            BoxShadow(
+              color: Color(0x38275E4C),
+              blurRadius: 18,
+              offset: Offset(0, 7),
+            ),
+          ],
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(23),
+          child: Stack(
+            alignment: Alignment.centerLeft,
+            children: [
+              Positioned.fill(
+                child: Image.asset(
+                  'assets/expedition/lagoon.jpg',
+                  fit: BoxFit.cover,
+                  alignment: scene == _PlayerScene.records
+                      ? const Alignment(0, -.25)
+                      : scene == _PlayerScene.accounts
+                      ? const Alignment(0, .08)
+                      : const Alignment(0, .24),
+                  excludeFromSemantics: true,
+                ),
+              ),
+              Positioned.fill(
+                child: CustomPaint(
+                  painter: _PlayerHeroShade(wide: wide, profile: profile),
+                ),
+              ),
+              if (wide)
+                Positioned(
+                  right: 0,
+                  top: 2,
+                  bottom: 0,
+                  width: figureWidth,
+                  child: Image.asset(
+                    mascotAsset ??
+                        'assets/expedition/players/${scene.name}.webp',
+                    fit: BoxFit.contain,
+                    alignment: Alignment.bottomCenter,
+                    excludeFromSemantics: true,
+                    errorBuilder: (_, _, _) => Image.asset(
+                      'assets/expedition/shelly.png',
+                      fit: BoxFit.contain,
+                      alignment: Alignment.bottomCenter,
+                      excludeFromSemantics: true,
+                    ),
+                  ),
+                ),
+              ConstrainedBox(
+                constraints: BoxConstraints(minHeight: wide ? height : 130),
+                child: Padding(
+                  padding: EdgeInsetsDirectional.fromSTEB(
+                    23,
+                    18,
+                    wide ? figureWidth * .91 : 22,
+                    18,
+                  ),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    heightFactor: 1,
+                    child: child,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    },
+  );
+}
+
+class _PlayerHeroShade extends CustomPainter {
+  const _PlayerHeroShade({required this.wide, required this.profile});
+  final bool wide;
+  final bool profile;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final bounds = Offset.zero & size;
+    canvas.drawRect(
+      bounds,
+      Paint()
+        ..shader = LinearGradient(
+          colors: wide
+              ? const [Color(0xFA002D23), Color(0xE4045549), Color(0x12006E59)]
+              : const [Color(0xF6003027), Color(0xCB064A40), Color(0xA109635A)],
+          stops: const [0, .47, 1],
+        ).createShader(bounds),
+    );
+    if (!wide) return;
+    final edge = Path()
+      ..moveTo(0, 2)
+      ..lineTo(size.width * .47, 2)
+      ..cubicTo(
+        size.width * .57,
+        2,
+        size.width * .65,
+        size.height - 4,
+        size.width * .81,
+        size.height - 4,
+      );
+    final area = Path.from(edge)
+      ..lineTo(0, size.height)
+      ..close();
+    canvas.drawPath(
+      area,
+      Paint()
+        ..shader = LinearGradient(
+          colors: [
+            const Color(0xD3003227),
+            profile ? const Color(0x16007363) : const Color(0x87006557),
+            const Color(0x00007363),
+          ],
+          stops: const [0, .55, 1],
+        ).createShader(bounds),
+    );
+    canvas.drawPath(
+      edge,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.4
+        ..shader = const LinearGradient(
+          colors: [Color(0xDBBBF393), Color(0xB6C5FFF1), Color(0x00FFFFFF)],
+          stops: [0, .50, .90],
+        ).createShader(bounds),
     );
   }
+
+  @override
+  bool shouldRepaint(_PlayerHeroShade oldDelegate) =>
+      oldDelegate.wide != wide || oldDelegate.profile != profile;
 }
 
 class _PlayerAvatar extends StatelessWidget {
@@ -775,32 +1224,190 @@ class _PlayerStatusLabel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final (foreground, background) = switch (status) {
-      _PlayerStatus.active => (_adminRailSelected, _expeditionMint),
-      _PlayerStatus.pending => (
-        const Color(0xFF755617),
-        const Color(0xFFFFF3D5),
-      ),
-      _PlayerStatus.suspended => (
-        const Color(0xFF774B00),
-        const Color(0xFFFFF1D5),
-      ),
-      _PlayerStatus.deactivated => (_muted, _background),
+    final tone = switch (status) {
+      _PlayerStatus.active => _AdminTone.positive,
+      _PlayerStatus.pending => _AdminTone.caution,
+      _PlayerStatus.suspended => _AdminTone.danger,
+      _PlayerStatus.deactivated => _AdminTone.neutral,
+      _PlayerStatus.unknown => _AdminTone.neutral,
     };
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: background,
-        borderRadius: BorderRadius.circular(6),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-        child: Text(
-          status.label,
-          style: TextStyle(
-            color: foreground,
-            fontSize: 12,
-            fontWeight: FontWeight.w700,
+    return _AdminStatus(status.label, tone);
+  }
+}
+
+bool _playerWithin30Days(DateTime? date) {
+  if (date == null) return false;
+  final now = DateTime.now().toUtc();
+  final today = DateTime.utc(now.year, now.month, now.day);
+  return !date.isBefore(today.subtract(const Duration(days: 29))) &&
+      date.isBefore(today.add(const Duration(days: 1)));
+}
+
+String _playerCsv(Iterable<Iterable<String>> rows) {
+  String escape(String raw) {
+    final protected =
+        RegExp(r'^[=+@-]').hasMatch(raw.trimLeft()) ||
+            raw.startsWith(RegExp(r'[\t\r\n]'))
+        ? "'$raw"
+        : raw;
+    return '"${protected.replaceAll('"', '""')}"';
+  }
+
+  return rows.map((row) => row.map(escape).join(',')).join('\r\n');
+}
+
+Future<void> _copyPlayerText(
+  BuildContext context,
+  String value,
+  String label,
+) async {
+  var message = '$label copied to clipboard.';
+  try {
+    await Clipboard.setData(ClipboardData(text: value));
+  } on Exception {
+    message = 'Could not copy $label. Try again.';
+  }
+  if (context.mounted) {
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
+  }
+}
+
+class _PlayerCellText extends StatelessWidget {
+  const _PlayerCellText(this.value);
+  final String value;
+
+  @override
+  Widget build(BuildContext context) => Tooltip(
+    message: value,
+    child: Text(
+      value,
+      maxLines: 2,
+      overflow: TextOverflow.ellipsis,
+      style: const TextStyle(color: _muted, fontSize: 13),
+    ),
+  );
+}
+
+class _PlayerMetricGrid extends StatelessWidget {
+  const _PlayerMetricGrid({required this.metrics});
+  final List<(String, String, String, IconData)> metrics;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, bounds) {
+      final columns = bounds.maxWidth >= 880
+          ? metrics.length
+          : bounds.maxWidth >= 380
+          ? 2
+          : 1;
+      const gap = 12.0;
+      return Column(
+        spacing: gap,
+        children: [
+          for (var offset = 0; offset < metrics.length; offset += columns)
+            IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: gap,
+                children: [
+                  for (final (index, metric)
+                      in metrics.skip(offset).take(columns).indexed)
+                    Expanded(child: _metricCard(metric, offset + index)),
+                  for (
+                    var index = metrics.length - offset;
+                    index < columns;
+                    index++
+                  )
+                    const Expanded(child: SizedBox.shrink()),
+                ],
+              ),
+            ),
+        ],
+      );
+    },
+  );
+
+  Widget _metricCard((String, String, String, IconData) metric, int index) {
+    final (label, value, detail, icon) = metric;
+    final tint = label == 'Suspended accounts'
+        ? _playerRed
+        : const [_playerTeal, _playerLime, _playerGold, _playerViolet][index %
+              4];
+    return _PlayerPanelSurface(
+      tint: tint,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [
+              Colors.white,
+              const Color(0xFFF6FCF8),
+              Color.alphaBlend(tint.withValues(alpha: .13), Colors.white),
+            ],
           ),
+        ),
+        child: Stack(
+          children: [
+            Positioned(
+              right: -10,
+              bottom: -12,
+              child: ExcludeSemantics(
+                child: Icon(
+                  icon,
+                  size: 102,
+                  color: tint.withValues(alpha: .075),
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                spacing: 11,
+                children: [
+                  _PlayerEmblem(
+                    icon,
+                    tint,
+                    size: 50,
+                    art: switch (icon) {
+                      Icons.emoji_events_rounded =>
+                        'assets/expedition/metrics/trophy.png',
+                      _ => null,
+                    },
+                  ),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      spacing: 3,
+                      children: [
+                        Text(
+                          label,
+                          style: const TextStyle(
+                            color: _ink,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        Text(
+                          value,
+                          style: _adminNumber.copyWith(
+                            fontSize: value == 'Unavailable' ? 16 : 29,
+                            color: _ink,
+                          ),
+                        ),
+                        Text(
+                          detail,
+                          style: const TextStyle(color: _muted, fontSize: 12),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
       ),
     );

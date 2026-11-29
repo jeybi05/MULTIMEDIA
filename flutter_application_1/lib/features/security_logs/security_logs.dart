@@ -1,7 +1,30 @@
 part of '../../main.dart';
 
 extension _SecurityLogsPage on _AdminDashboardState {
-  Widget _securityLogsModule() => const _AdminProfileSecurityScreen();
+  Widget _securityLogsModule() {
+    final user = widget.supabase?.auth.currentUser;
+    if (widget.supabase == null) return const _AdminProfileSecurityScreen();
+    final name = user?.userMetadata?['full_name'];
+    return _workspaceCard(
+      icon: Icons.verified_user_outlined,
+      title: 'Administrator profile',
+      description: 'Profile and password updates require a connected account management workflow.',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 8,
+        children: [
+          if (name is String && name.trim().isNotEmpty) Text(name.trim()),
+          if (user?.email case final email?) Text(email),
+          const Text('Admin'),
+          TextButton(
+            onPressed: () =>
+                _openAdminSection(_AdminModule.security, 'Audit Logs'),
+            child: const Text('View Audit Logs'),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _AdminProfileSecurityScreen extends StatefulWidget {
@@ -60,21 +83,10 @@ class _AdminProfileSecurityScreenState
     children: [
       _securityHeader(),
       const SizedBox(height: 18),
-      LayoutBuilder(
-        builder: (context, constraints) {
-          const gap = 14.0;
-          final columns = constraints.maxWidth >= 760 ? 2 : 1;
-          final width = (constraints.maxWidth - gap * (columns - 1)) / columns;
-          return Wrap(
-            spacing: gap,
-            runSpacing: gap,
-            crossAxisAlignment: WrapCrossAlignment.start,
-            children: [
-              SizedBox(width: width, child: _profileDetailsCard()),
-              SizedBox(width: width, child: _passwordCard()),
-            ],
-          );
-        },
+      _AdminBalancedGrid(
+        desktopColumns: 2,
+        tabletWidth: 760,
+        children: [_profileDetailsCard(), _passwordCard()],
       ),
     ],
   );
@@ -158,7 +170,7 @@ class _AdminProfileSecurityScreenState
                     ),
                     const SizedBox(height: 2),
                     const Text(
-                      '@admin · Super Admin',
+                      '@admin · Admin',
                       style: TextStyle(color: _muted, fontSize: 12),
                     ),
                     const SizedBox(height: 5),
