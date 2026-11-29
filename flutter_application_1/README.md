@@ -67,6 +67,14 @@ Set `ECOSORT_WASTE_API_URL` to the authenticated library endpoint, such as `/api
 
 For mobile synchronization, the shared service needs a published catalog feed with stable IDs, sprite URLs, classifications, educational fields, game assignments, and guide visibility. Mobile clients need to read that feed and fall back to their bundled catalog when offline. The web admin implements the editing and API contract. This repository has no deployed library endpoint or mobile feed consumer configured.
 
+## Eco Quiz question bank
+
+Run `dart tool/export_quiz_bank.dart` from `flutter_application_1` to refresh the bundled practice questions from the mobile source. The web admin uses the same six format IDs and topic IDs. Bundled questions use any compatible round slot. A question with `levelIds` set is restricted to those stable quiz level IDs. An empty list keeps the question out of campaign rounds.
+
+Set `ECOSORT_QUIZ_API_URL` to an authenticated admin endpoint such as `/api/admin/quiz`. GET returns `canEdit` and `questions` keyed by question ID. Records use the shape generated in `lib/features/quiz_management/bundled_quiz_bank.dart` and can include `analytics` (`attempts`, `correct`, `incorrect`, and `incorrectResponses` entries with `label` and `count`). PATCH receives a `questions` map with `expectedVersion` and `record` for each change. The service should authorize edits, apply version checks, and validate format, eligibility, and published campaign coverage atomically. Analytics come from verified sessions.
+
+The bundled practice answers are distributed with the app. Official online sessions require a separate player-facing service. At session start the server selects a snapshot of compatible published questions. Send only question text, artwork, and the choices, match inputs, or shuffled steps. Keep the answer keys, accepted orders, grading, and explanations on the server until submission. Authenticate the session, commit an answer before returning feedback, and keep offline practice submissions out of official competitive records. The admin API must remain separate from player traffic. This repository does not configure that session service or a mobile client for it.
+
 ## Getting Started
 
 This project is a starting point for a Flutter application.

@@ -442,11 +442,13 @@ class _GameConfigurationDialogState extends State<_GameConfigurationDialog> {
   Widget _slotFilter(_GameJson slot, String key, String defaultLabel) {
     final stage = widget.level!.stage;
     final eligible = _catalog.questions.where(
-      (question) => _slotMatchesQuestion(
-        {'kind': slot['kind'], if (key == 'tag') 'topic': slot['topic']},
-        question,
-        stage,
-      ),
+      (question) =>
+          _quizAssigned(question, widget.level!.id) &&
+          _slotMatchesQuestion(
+            {'kind': slot['kind'], if (key == 'tag') 'topic': slot['topic']},
+            question,
+            stage,
+          ),
     );
     final available = eligible
         .map((question) => question[key])
@@ -499,6 +501,7 @@ class _GameConfigurationDialogState extends State<_GameConfigurationDialog> {
         _catalog,
         _slots,
         widget.level!.stage,
+        levelId: widget.level!.id,
       )) {
         error = 'The mobile question bank has too few distinct eligible questions for these slots.';
       }
@@ -560,13 +563,15 @@ bool _hasEligibleQuizQuestions(
   _GameCatalog catalog,
   List<_GameJson> slots,
   int stage, {
+  String? levelId,
   List<_GameJson>? eligibleQuestions,
 }) {
   final questions = eligibleQuestions ?? catalog.questions;
   final occupied = <int, int>{};
   bool assign(int slotIndex, Set<int> visited) {
     for (final (index, question) in questions.indexed) {
-      if (!_slotMatchesQuestion(slots[slotIndex], question, stage) ||
+      if ((levelId != null && !_quizAssigned(question, levelId)) ||
+          !_slotMatchesQuestion(slots[slotIndex], question, stage) ||
           !visited.add(index)) {
         continue;
       }
@@ -581,3 +586,7 @@ bool _hasEligibleQuizQuestions(
 
   return slots.indexed.every((entry) => assign(entry.$1, {}));
 }
+
+bool _quizAssigned(_GameJson question, String levelId) =>
+    question['levelIds'] == null ||
+    _campaignIds(question['levelIds']).contains(levelId);

@@ -19,6 +19,7 @@ class EcoArchiveScreen extends StatelessWidget {
     required this.onOpenCollection,
     required this.onOpenJournal,
     required this.onOpenQuickReference,
+    required this.onOpenArticles,
     required this.onInspectSpecimen,
     super.key,
   });
@@ -31,6 +32,7 @@ class EcoArchiveScreen extends StatelessWidget {
   final VoidCallback onOpenCollection;
   final VoidCallback onOpenJournal;
   final VoidCallback onOpenQuickReference;
+  final VoidCallback onOpenArticles;
   final ValueChanged<ArchiveSpecimen> onInspectSpecimen;
 
   void _showHelp(BuildContext context) {
@@ -373,6 +375,15 @@ class EcoArchiveScreen extends StatelessWidget {
               title: 'Quick Reference Guide',
               subtitle: 'Compare Waste Catcher bins & Living Maze materials',
               onTap: onOpenQuickReference,
+            ),
+            const SizedBox(height: 8),
+            _DestinationTile(
+              key: const ValueKey('archive-dest-articles'),
+              icon: Icons.article_outlined,
+              tint: GameColors.mint,
+              title: 'Learning Articles',
+              subtitle: 'Read published guides and their sources',
+              onTap: onOpenArticles,
             ),
           ],
         ),

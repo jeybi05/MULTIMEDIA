@@ -34,6 +34,7 @@ class ExpeditionWelcome extends StatelessWidget {
         repository: auth,
         guest: guest,
         guestLabel: guestLabel,
+        onSignedIn: hasGuest ? controller.resume : controller.startGuest,
       ),
     );
     return ExpeditionScene(

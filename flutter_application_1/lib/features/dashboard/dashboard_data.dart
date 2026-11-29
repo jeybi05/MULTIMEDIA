@@ -35,6 +35,8 @@ enum _DashboardSummary {
   totalRegisteredPlayers('Total Registered Players', Icons.groups_outlined),
   activePlayers('Active Players', Icons.person_outline_rounded),
   newPlayers('New Players', Icons.person_add_outlined),
+  onlineQuizAttempts('Online Quiz Attempts', Icons.quiz_outlined),
+  onlineQuizAccuracy('Online Quiz Accuracy', Icons.track_changes_outlined),
   totalGameSessions('Total Game Sessions', Icons.sports_esports_outlined),
   completedGames('Completed Games', Icons.task_alt_outlined),
   averageAccuracy('Average Accuracy', Icons.track_changes_outlined),
@@ -62,7 +64,7 @@ enum _DashboardSummary {
   final bool reward;
 
   String display(num value, String Function(int) number) => switch (this) {
-    averageAccuracy => '${_dashboardNumber(value)}%',
+    averageAccuracy || onlineQuizAccuracy => '${_dashboardNumber(value)}%',
     activeGameModes => '${number(value.toInt())} / 3',
     _ => number(value.toInt()),
   };
@@ -70,6 +72,7 @@ enum _DashboardSummary {
 
 enum _DashboardChart {
   registrations('Player Registration Trends'),
+  onlineQuizAttempts('Online Quiz Attempts Over Time'),
   dailyActivePlayers('Daily Active Players'),
   monthlyActivePlayers('Monthly Active Players'),
   gamesPlayed('Games Played Over Time'),
@@ -95,6 +98,10 @@ enum _DashboardActivity {
   registrations(
     'Recent Registrations',
     'No player registrations in this period.',
+  ),
+  onlineQuizAttempts(
+    'Online Quiz Submissions',
+    'No online quiz answers were submitted in this period.',
   ),
   completedSessions(
     'Completed Game Sessions',
@@ -148,8 +155,8 @@ class _DashboardSnapshot {
   final Map<_DashboardChart, List<_DashboardPoint>> charts;
   final Map<_DashboardActivity, List<_DashboardEvent>> activity;
 
-  factory _DashboardSnapshot.fromJson(String body) {
-    final document = _dashboardObject(jsonDecode(body));
+  factory _DashboardSnapshot.fromJson(Object? value) {
+    final document = _dashboardObject(value);
     final summary = _dashboardObject(document['summary']);
     final charts = _dashboardObject(document['charts']);
     final activity = _dashboardObject(document['activity']);
@@ -207,15 +214,45 @@ _DashboardEvent _dashboardEvent(Object? value) {
 }
 
 extension _DashboardData on _AdminDashboardState {
+  bool get _usesSupabaseDashboard =>
+      widget.supabase != null && widget.dashboardApiUrl.trim().isEmpty;
+
+  DateTime get _dashboardToday => DateUtils.dateOnly(
+    _usesSupabaseDashboard ? DateTime.now().toUtc() : DateTime.now(),
+  );
+
   void _loadDashboard() {
     _dashboardDateRange = _dashboardPeriod.dates(
-      DateUtils.dateOnly(DateTime.now()),
+      _dashboardToday,
       _customDashboardRange,
     );
     final endpoint = widget.dashboardApiUrl.trim();
-    _dashboardRequest = endpoint.isEmpty
+    final database = _usesSupabaseDashboard ? widget.supabase : null;
+    _dashboardRequest = database != null
+        ? _requestSupabaseDashboard(database, _dashboardDateRange)
+        : endpoint.isEmpty
         ? null
         : _requestDashboard(endpoint, _dashboardDateRange);
+  }
+
+  Future<_DashboardSnapshot?> _requestSupabaseDashboard(
+    SupabaseClient database,
+    DateTimeRange range,
+  ) async {
+    try {
+      final payload = await database
+          .rpc(
+            'ecosort_admin_dashboard',
+            params: {
+              'from_date': _dashboardDate(range.start),
+              'to_date': _dashboardDate(range.end),
+            },
+          )
+          .timeout(const Duration(seconds: 15));
+      return _DashboardSnapshot.fromJson(payload);
+    } on Exception {
+      return null;
+    }
   }
 
   Future<_DashboardSnapshot?> _requestDashboard(
@@ -253,13 +290,15 @@ extension _DashboardData on _AdminDashboardState {
     if (response.statusCode != 200) {
       throw http.ClientException('Dashboard request failed', query);
     }
-    return _DashboardSnapshot.fromJson(utf8.decode(response.bodyBytes));
+    return _DashboardSnapshot.fromJson(
+      jsonDecode(utf8.decode(response.bodyBytes)),
+    );
   }
 
   Future<void> _changeDashboardPeriod(_DashboardPeriod? period) async {
     if (period == null) return;
     if (period == _DashboardPeriod.custom) {
-      final today = DateUtils.dateOnly(DateTime.now());
+      final today = _dashboardToday;
       final dates = await showDateRangePicker(
         context: context,
         firstDate: DateTime(1900),

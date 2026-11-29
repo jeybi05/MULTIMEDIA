@@ -2,6 +2,7 @@ part of '../../main.dart';
 
 enum _PlayerStatus {
   active('Active'),
+  pending('Pending verification'),
   suspended('Suspended'),
   deactivated('Deactivated');
 
@@ -99,6 +100,7 @@ class _Player {
     this.stars,
     this.ecoCoins,
     this.gamesPlayed,
+    this.quizAttempts,
     this.bestScore,
     this.streakDays,
     this.permissions = const {},
@@ -118,6 +120,7 @@ class _Player {
   final int? stars;
   final int? ecoCoins;
   final int? gamesPlayed;
+  final int? quizAttempts;
   final int? bestScore;
   final int? streakDays;
   final Set<_PlayerAction> permissions;
@@ -140,6 +143,7 @@ class _Player {
       stars: row['stars'] as int?,
       ecoCoins: row['ecoCoins'] as int?,
       gamesPlayed: row['gamesPlayed'] as int?,
+      quizAttempts: row['quizAttempts'] as int?,
       permissions: {
         if (row['permissions'] case final List<Object?> actions)
           for (final action in _PlayerAction.values)
@@ -168,6 +172,7 @@ class _Player {
     stars: stars,
     ecoCoins: ecoCoins,
     gamesPlayed: gamesPlayed,
+    quizAttempts: quizAttempts,
     bestScore: bestScore,
     streakDays: streakDays,
     permissions: permissions,
@@ -185,6 +190,7 @@ enum _PlayerColumn {
   stars('STARS', 95),
   ecoCoins('ECOCOINS', 120),
   gamesPlayed('GAMES PLAYED', 132),
+  quizAttempts('QUIZ ATTEMPTS', 132),
   lastActive('LAST ACTIVE', 188),
   status('ACCOUNT STATUS', 122),
   actions('ACTIONS', 116);
@@ -203,6 +209,7 @@ enum _PlayerColumn {
     stars => player.stars,
     ecoCoins => player.ecoCoins,
     gamesPlayed => player.gamesPlayed,
+    quizAttempts => player.quizAttempts,
     lastActive => player.lastActive,
     status => player.status.label,
     avatar || actions => null,
@@ -228,10 +235,12 @@ Map<String, Object?> _playerObject(Object? value) =>
     : throw const FormatException('Expected a player JSON object.');
 
 class _PlayerService {
-  const _PlayerService(this.url, this.client);
+  const _PlayerService(this.url, this.client) : supabase = null;
+  const _PlayerService.supabase(this.supabase) : url = '', client = null;
 
   final String url;
   final http.Client? client;
+  final SupabaseClient? supabase;
 
   Uri _uri([String? playerId, String? suffix]) {
     final base = Uri.base.resolve(url);
@@ -262,7 +271,14 @@ class _PlayerService {
 
   Future<_PlayerRoster?> roster() async {
     try {
-      final result = await _read(_uri());
+      final database = supabase;
+      final result = database == null
+          ? await _read(_uri())
+          : _playerObject(
+              await database
+                  .rpc('ecosort_players_admin_roster')
+                  .timeout(const Duration(seconds: 15)),
+            );
       return (
         players: (result['players'] as List<Object?>)
             .map(_Player.fromJson)
@@ -278,7 +294,17 @@ class _PlayerService {
 
   Future<_PlayerProfile?> profile(String playerId) async {
     try {
-      final result = await _read(_uri(playerId));
+      final database = supabase;
+      final result = database == null
+          ? await _read(_uri(playerId))
+          : _playerObject(
+              await database
+                  .rpc(
+                    'ecosort_players_admin_profile',
+                    params: {'player_id': playerId},
+                  )
+                  .timeout(const Duration(seconds: 15)),
+            );
       final player = _Player.fromJson(result['player']);
       if (player.id != playerId) {
         throw const FormatException('Unexpected player identifier.');
@@ -313,6 +339,7 @@ class _PlayerService {
     _PlayerAction action,
     Map<String, String> fields,
   ) async {
+    if (supabase != null) return false;
     try {
       final edit = action == _PlayerAction.editProfile;
       final send = edit

@@ -15,6 +15,7 @@ class PublicHomePage extends StatefulWidget {
   const PublicHomePage({
     super.key,
     this.autoAnimate = true,
+    this.supabase,
     this.adminLoginUrl = const String.fromEnvironment(
       'ECOSORT_ADMIN_LOGIN_URL',
     ),
@@ -22,6 +23,7 @@ class PublicHomePage extends StatefulWidget {
 
   final bool autoAnimate;
   final String adminLoginUrl;
+  final SupabaseClient? supabase;
 
   @override
   State<PublicHomePage> createState() => _PublicHomePageState();
@@ -118,12 +120,30 @@ class _PublicHomePageState extends State<PublicHomePage>
   void _showDownloadDialog() {
     showDialog<void>(
       context: context,
-      builder: (context) => const _DownloadEcoSortDialog(),
+      builder: (context) =>
+          _DownloadEcoSortDialog(onDownload: _downloadAndroid),
     );
   }
 
   Future<void> _openEcoSortStorefront() =>
       _openExternalPage(_ecoSortStorefront);
+
+  Future<void> _downloadAndroid() {
+    const location = String.fromEnvironment(
+      'ECOSORT_ANDROID_DOWNLOAD_URL',
+      defaultValue: 'downloads/ecosort.apk',
+    );
+    final download = Uri.tryParse(location);
+    if (download == null ||
+        location.isEmpty ||
+        (download.hasScheme && download.scheme != 'https')) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('The Android download is unavailable.')),
+      );
+      return Future.value();
+    }
+    return _openExternalPage(Uri.base.resolveUri(download));
+  }
 
   Future<void> _openExternalPage(Uri url) async {
     try {
@@ -153,8 +173,11 @@ class _PublicHomePageState extends State<PublicHomePage>
   void _openAdminLogin() {
     final configuredUrl = widget.adminLoginUrl.trim();
     if (configuredUrl.isEmpty) {
-      Navigator.of(context)
-          .push(MaterialPageRoute<void>(builder: (_) => const _LoginPage()));
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => _LoginPage(supabase: widget.supabase),
+        ),
+      );
       return;
     }
 
@@ -298,7 +321,7 @@ class _PublicHomePageState extends State<PublicHomePage>
         ],
         FilledButton(
           key: const ValueKey('header-download-app'),
-          onPressed: _openEcoSortStorefront,
+          onPressed: _showDownloadDialog,
           style: FilledButton.styleFrom(
             backgroundColor: _expeditionForest,
             foregroundColor: Colors.white,
@@ -395,7 +418,7 @@ class _PublicHomePageState extends State<PublicHomePage>
               ),
               onTap: () {
                 Navigator.pop(context);
-                _openEcoSortStorefront();
+                _showDownloadDialog();
               },
             ),
             const Divider(color: _expeditionLine, height: 32),
@@ -613,7 +636,7 @@ class _PublicHomePageState extends State<PublicHomePage>
           children: [
             FilledButton.icon(
               key: const ValueKey('hero-download-button'),
-              onPressed: _openEcoSortStorefront,
+              onPressed: _showDownloadDialog,
               icon: const Icon(Icons.download_rounded, size: 20),
               label: const Text('Download EcoSort'),
               style: FilledButton.styleFrom(
@@ -1365,226 +1388,38 @@ class _ExpeditionIcon extends StatelessWidget {
 // DOWNLOAD ECOSORT DIALOG
 // ==========================================
 class _DownloadEcoSortDialog extends StatelessWidget {
-  const _DownloadEcoSortDialog();
+  const _DownloadEcoSortDialog({required this.onDownload});
+
+  final VoidCallback onDownload;
 
   @override
-  Widget build(BuildContext context) {
-    return Dialog(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 540),
-        child: Padding(
-          padding: const EdgeInsets.all(28),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  Container(
-                    width: 44,
-                    height: 44,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF15803D),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: const Icon(
-                      Icons.download_rounded,
-                      color: Color(0xFFBBF7D0),
-                      size: 24,
-                    ),
-                  ),
-                  const SizedBox(width: 14),
-                  const Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Download EcoSort',
-                          style: TextStyle(
-                            fontSize: 20,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                        Text(
-                          'Select your target deployment platform',
-                          style: TextStyle(
-                            fontSize: 12.5,
-                            color: Color(0xFF718096),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.close_rounded),
-                    onPressed: () => Navigator.pop(context),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 24),
-              _buildDownloadOption(
-                context,
-                title: 'Android APK',
-                subtitle: 'v1.2.0 • 48 MB • Android 8.0 or higher',
-                icon: Icons.android_rounded,
-                badge: 'Recommended Mobile',
-                badgeColor: const Color(0xFF16A34A),
-                onTap: () {
-                  Navigator.pop(context);
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text(
-                        'Starting EcoSort Android APK download (v1.2.0)...',
-                      ),
-                    ),
-                  );
-                },
-              ),
-              const SizedBox(height: 12),
-              _buildDownloadOption(
-                context,
-                title: 'Web Application (Instant Play)',
-                subtitle:
-                    'Runs directly in modern browsers • No install required',
-                icon: Icons.language_rounded,
-                badge: 'Instant Play',
-                badgeColor: const Color(0xFF0284C7),
-                onTap: () {
-                  Navigator.pop(context);
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text(
-                        'EcoSort Web is already active in this window!',
-                      ),
-                    ),
-                  );
-                },
-              ),
-              const SizedBox(height: 12),
-              _buildDownloadOption(
-                context,
-                title: 'Desktop Research Station (Windows / Mac)',
-                subtitle: 'v1.2.0 • 72 MB • Optimized for classroom kiosks',
-                icon: Icons.desktop_windows_rounded,
-                badge: 'Kiosk Build',
-                badgeColor: const Color(0xFF7C3AED),
-                onTap: () {
-                  Navigator.pop(context);
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text(
-                        'Preparing EcoSort Desktop installer bundle...',
-                      ),
-                    ),
-                  );
-                },
-              ),
-            ],
-          ),
-        ),
+  Widget build(BuildContext context) => AlertDialog(
+    icon: const Icon(Icons.android_rounded, color: _expeditionForest),
+    title: const Text('Download EcoSort'),
+    content: const SizedBox(
+      width: 420,
+      child: Text(
+        'Download the APK on your Android phone and install it. '
+        'Then open EcoSort and tap Create Account to register, or Log In if you already have an account.',
       ),
-    );
-  }
-
-  Widget _buildDownloadOption(
-    BuildContext context, {
-    required String title,
-    required String subtitle,
-    required IconData icon,
-    required String badge,
-    required Color badgeColor,
-    required VoidCallback onTap,
-  }) {
-    return Container(
-      decoration: BoxDecoration(
-        color: const Color(0xFFF7FAF8),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(context),
+        child: const Text('Close'),
       ),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(14),
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Row(
-              children: [
-                Container(
-                  width: 42,
-                  height: 42,
-                  decoration: BoxDecoration(
-                    color: badgeColor.withValues(alpha: .12),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Icon(icon, color: badgeColor, size: 22),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Wrap(
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        spacing: 8,
-                        runSpacing: 4,
-                        children: [
-                          Text(
-                            title,
-                            style: const TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w700,
-                              color: Color(0xFF1A202C),
-                            ),
-                          ),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 7,
-                              vertical: 2,
-                            ),
-                            decoration: BoxDecoration(
-                              color: badgeColor.withValues(alpha: .15),
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                            child: Text(
-                              badge,
-                              style: TextStyle(
-                                fontSize: 10,
-                                fontWeight: FontWeight.w700,
-                                color: badgeColor,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        subtitle,
-                        style: const TextStyle(
-                          fontSize: 12,
-                          color: Color(0xFF718096),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const Icon(
-                  Icons.chevron_right_rounded,
-                  color: Color(0xFFA0AEC0),
-                ),
-              ],
-            ),
-          ),
-        ),
+      FilledButton.icon(
+        onPressed: () {
+          Navigator.pop(context);
+          onDownload();
+        },
+        icon: const Icon(Icons.download_rounded),
+        label: const Text('Download Android APK'),
       ),
-    );
-  }
+    ],
+  );
 }
 
-// ==========================================
-// GAMEPLAY TRAILER DIALOG
-// ==========================================
 class _GameplayTrailerDialog extends StatefulWidget {
   const _GameplayTrailerDialog({required this.reducedMotion});
 

@@ -1,0 +1,16 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "EcoSort Web · Supabase",
+      "type": "dart",
+      "request": "launch",
+      "cwd": "${workspaceFolder}/flutter_application_1",
+      "program": "${workspaceFolder}/flutter_application_1/lib/main.dart",
+      "deviceId": "chrome",
+      "toolArgs": [
+        "--dart-define-from-file=${workspaceFolder}/flutter_application_1/web/supabase.local.json"
+      ]
+    }
+  ]
+}

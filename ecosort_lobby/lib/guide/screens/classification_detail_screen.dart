@@ -23,6 +23,7 @@ class ClassificationDetailScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final guide = classificationGuides[category]!;
+    final published = snapshot.content.classifications[category.name];
     final color = wasteBinColor(category);
     final specimens = snapshot.forCategory(category);
     final discovered = specimens.where((s) => s.isDiscovered).length;
@@ -91,27 +92,38 @@ class ClassificationDetailScreen extends StatelessWidget {
             const SizedBox(height: 14),
             _InfoCard(
               title: 'DEFINITION',
-              body: guide.definition,
+              body: published?['description'] ?? guide.definition,
               edge: color.withValues(alpha: 0.4),
             ),
             const SizedBox(height: 10),
             _BulletCard(
               title: 'WHAT BELONGS HERE',
-              items: guide.belongs,
+              items:
+                  snapshot.content.classificationExamples(
+                    category,
+                    'examples',
+                  ) ??
+                  guide.belongs,
               icon: Icons.check_circle_outline_rounded,
               tint: GameColors.mint,
             ),
             const SizedBox(height: 10),
             _BulletCard(
               title: 'DOES NOT BELONG',
-              items: guide.doesNotBelong,
+              items:
+                  snapshot.content.classificationExamples(
+                    category,
+                    'nonexamples',
+                  ) ??
+                  guide.doesNotBelong,
               icon: Icons.cancel_outlined,
               tint: const Color(0xFFF8ADA3),
             ),
             const SizedBox(height: 10),
             _InfoCard(
               title: 'PREPARATION & DISPOSAL GUIDANCE',
-              body: '${guide.preparation}\n\n${guide.disposalGuidance}',
+              body:
+                  '${guide.preparation}\n\n${published?['guidance'] ?? guide.disposalGuidance}',
             ),
             const SizedBox(height: 10),
             _InfoCard(
@@ -121,13 +133,20 @@ class ClassificationDetailScreen extends StatelessWidget {
             const SizedBox(height: 10),
             _InfoCard(
               title: 'COMMON MISTAKES & SAFETY',
-              body: '${guide.commonMistakes}\n\n${guide.safetyConsiderations}',
+              body:
+                  '${guide.commonMistakes}\n\n${published?['safety'] ?? guide.safetyConsiderations}',
             ),
             const SizedBox(height: 10),
             _InfoCard(
               title: 'LOCAL POLICY NOTE (RA 9003 / DENR-EMB)',
               body: guide.localPolicyNote,
             ),
+            if (published?['sources'] case final sources?) ...[
+              const SizedBox(height: 10),
+              SelectionArea(
+                child: _InfoCard(title: 'EDUCATIONAL SOURCES', body: sources),
+              ),
+            ],
             const SizedBox(height: 16),
             Text(
               'SPECIMENS IN ${category.label.toUpperCase()} (${specimens.length})',

@@ -30,9 +30,12 @@ enum _AdminModule {
     'Level Assignments',
   ]),
   archive('Eco Archive', Icons.auto_stories_outlined, [
-    'Specimens',
-    'Learning Articles',
+    'Classification Guide',
+    'Specimen Library',
     'Quick Reference',
+    'Learning Articles',
+    'Discovery Analytics',
+    'Mastery Analytics',
   ]),
   progression('Player Progression', Icons.trending_up_rounded, [
     'XP Rules',
@@ -131,9 +134,23 @@ extension _AdminNavigation on _AdminDashboardState {
     });
   }
 
-  void _signOut() {
+  Future<void> _signOut() async {
+    try {
+      await widget.supabase?.auth.signOut();
+    } on AuthException {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Could not end the Supabase session. Try again.'),
+        ),
+      );
+      return;
+    }
+    if (!mounted) return;
     Navigator.of(context).pushAndRemoveUntil(
-      MaterialPageRoute<void>(builder: (_) => const _LoginPage()),
+      MaterialPageRoute<void>(
+        builder: (_) => _LoginPage(supabase: widget.supabase),
+      ),
       (_) => false,
     );
   }
@@ -318,9 +335,9 @@ extension _AdminNavigation on _AdminDashboardState {
                 ),
               ),
             ),
-            const Text(
-              'Demo workspace',
-              style: TextStyle(color: _adminGold, fontSize: 12),
+            Text(
+              widget.supabase == null ? 'Demo workspace' : 'Supabase workspace',
+              style: const TextStyle(color: _adminGold, fontSize: 12),
             ),
             const SizedBox(width: 12),
             _notificationButton(),

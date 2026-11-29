@@ -491,29 +491,58 @@ extension _WasteItemsPage on _AdminDashboardState {
               spacing: 12,
               children: [
                 if (!usageOnly) ...[
-                  _WasteThumbnail(path: item.text('image'), size: 110),
-                  Text(
-                    '${item.id} · ${item.category} · ${item.material} · ${item.status}',
-                  ),
-                  if (_campaignIds(item.values['aliases']).isNotEmpty)
-                    Text(
-                      'Alternative names · ${_campaignIds(item.values['aliases']).join(', ')}',
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF0F7F1),
+                      borderRadius: BorderRadius.circular(12),
                     ),
-                  Text(item.text('description')),
-                  if (item.text('notes').isNotEmpty) Text(item.text('notes')),
-                  if (item.text('guidance').isNotEmpty)
-                    Text(item.text('guidance')),
-                  if (item.text('reference').isNotEmpty)
-                    SelectableText(item.text('reference')),
-                  Text(
-                    'Waste Catcher · ${item.catcher ? item.category : 'Ineligible'}',
+                    child: Wrap(
+                      spacing: 16,
+                      runSpacing: 10,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        _WasteThumbnail(path: item.text('image'), size: 80),
+                        Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          spacing: 7,
+                          children: [
+                            SelectableText(item.id),
+                            Text(
+                              '${item.category} · ${item.material} · ${item.difficulty}',
+                            ),
+                            _WasteStatusBadge(status: item.status),
+                          ],
+                        ),
+                      ],
+                    ),
                   ),
-                  Text(
-                    'Maze destination · ${item.maze ? item.material : 'Ineligible'}',
-                  ),
-                  Text(
-                    'Eco Archive · ${item.values['guide'] == true ? 'Visible when published' : 'Hidden'}',
-                  ),
+                  for (final (label, detail) in [
+                    (
+                      'Alternative names',
+                      _campaignIds(item.values['aliases']).join(', '),
+                    ),
+                    ('Description', item.text('description')),
+                    ('Condition notes', item.text('notes')),
+                    ('Disposal guidance', item.text('guidance')),
+                    ('Educational reference', item.text('reference')),
+                    (
+                      'Waste Catcher bin',
+                      item.catcher ? item.category : 'Ineligible',
+                    ),
+                    ('Maze bin', item.maze ? item.material : 'Ineligible'),
+                    (
+                      'Eco Archive',
+                      item.values['guide'] == true
+                          ? 'Visible when published'
+                          : 'Hidden',
+                    ),
+                  ])
+                    if (detail.isNotEmpty)
+                      _WasteCell(title: label, detail: detail),
+                  const Divider(color: _border),
                 ],
                 Text(
                   usage == null
@@ -553,7 +582,7 @@ extension _WasteItemsPage on _AdminDashboardState {
         spacing: 16,
         children: [
           Text(
-            'Eco Archive specimens',
+            'Specimen Library',
             style: Theme.of(context).textTheme.headlineSmall,
           ),
           if (snapshot.connectionState == ConnectionState.waiting)
@@ -561,18 +590,12 @@ extension _WasteItemsPage on _AdminDashboardState {
           else if (items.isEmpty)
             const Text('No published specimens are visible in the guide.')
           else
-            _PlayerSurface(
-              child: Column(
-                children: [
-                  for (final item in items)
-                    ListTile(
-                      leading: _WasteThumbnail(path: item.text('image')),
-                      title: Text(item.name),
-                      subtitle: Text(item.category),
-                      onTap: () => _showWasteItem(item, null),
-                    ),
-                ],
-              ),
+            _ArchiveContentPanel(
+              key: const ValueKey('archive-specimens'),
+              client: widget.supabase,
+              kind: _ArchiveKind.specimen,
+              items: items.toList(),
+              onPreview: (item) => _showWasteItem(item, null),
             ),
         ],
       );

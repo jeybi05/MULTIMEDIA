@@ -6,18 +6,49 @@ import '../../ui/game_controls.dart';
 import '../../ui/waste_bin_badge.dart';
 import '../models/archive_models.dart';
 
-BoxDecoration archiveCardDecoration({Color? edge, Color? tint}) => BoxDecoration(
-  borderRadius: BorderRadius.circular(16),
-  gradient: LinearGradient(
-    begin: Alignment.topLeft,
-    end: Alignment.bottomRight,
-    colors: [
-      tint ?? GameColors.raised,
-      GameColors.surface,
-    ],
-  ),
-  border: Border.all(color: edge ?? GameColors.edge),
-);
+BoxDecoration archiveCardDecoration({Color? edge, Color? tint}) =>
+    BoxDecoration(
+      borderRadius: BorderRadius.circular(16),
+      gradient: LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [tint ?? GameColors.raised, GameColors.surface],
+      ),
+      border: Border.all(color: edge ?? GameColors.edge),
+    );
+
+class ArchiveSpecimenImage extends StatelessWidget {
+  const ArchiveSpecimenImage({
+    required this.specimen,
+    this.thumbnail = false,
+    super.key,
+  });
+
+  final ArchiveSpecimen specimen;
+  final bool thumbnail;
+
+  @override
+  Widget build(BuildContext context) {
+    final bundled = Image.asset(
+      specimen.item.asset,
+      fit: BoxFit.contain,
+      cacheWidth: thumbnail ? 140 : null,
+      semanticLabel: specimen.name,
+      excludeFromSemantics: thumbnail,
+      errorBuilder: (_, _, _) => Icon(classificationIcon(specimen.category)),
+    );
+    final artwork = specimen.education['image'];
+    if (artwork == null) return bundled;
+    return Image.network(
+      artwork,
+      fit: BoxFit.contain,
+      cacheWidth: thumbnail ? 140 : 600,
+      semanticLabel: specimen.name,
+      excludeFromSemantics: thumbnail,
+      errorBuilder: (_, _, _) => bundled,
+    );
+  }
+}
 
 class ArchiveArtBackdrop extends StatelessWidget {
   const ArchiveArtBackdrop(
@@ -69,10 +100,19 @@ class DiscoveryBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (color, icon) = switch (state) {
-      DiscoveryState.mastered => (GameColors.gold, Icons.workspace_premium_rounded),
+      DiscoveryState.mastered => (
+        GameColors.gold,
+        Icons.workspace_premium_rounded,
+      ),
       DiscoveryState.learning => (GameColors.mint, Icons.science_outlined),
-      DiscoveryState.discovered => (const Color(0xFFA2DFFD), Icons.visibility_outlined),
-      DiscoveryState.undiscovered => (GameColors.muted, Icons.lock_outline_rounded),
+      DiscoveryState.discovered => (
+        const Color(0xFFA2DFFD),
+        Icons.visibility_outlined,
+      ),
+      DiscoveryState.undiscovered => (
+        GameColors.muted,
+        Icons.lock_outline_rounded,
+      ),
     };
     return Semantics(
       label: 'Discovery status: ${state.label}',
@@ -201,16 +241,9 @@ class SpecimenInventoryCard extends StatelessWidget {
                     border: Border.all(color: color.withValues(alpha: 0.35)),
                   ),
                   padding: const EdgeInsets.all(6),
-                  child: Image.asset(
-                    specimen.item.asset,
-                    fit: BoxFit.contain,
-                    cacheWidth: 140,
-                    excludeFromSemantics: true,
-                    errorBuilder: (_, _, _) => Icon(
-                      classificationIcon(specimen.category),
-                      color: color,
-                      size: 26,
-                    ),
+                  child: ArchiveSpecimenImage(
+                    specimen: specimen,
+                    thumbnail: true,
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -246,7 +279,10 @@ class SpecimenInventoryCard extends StatelessWidget {
                         crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
                           ClassificationChipLabel(specimen.category),
-                          DiscoveryBadge(specimen.discoveryState, compact: true),
+                          DiscoveryBadge(
+                            specimen.discoveryState,
+                            compact: true,
+                          ),
                         ],
                       ),
                       if (subtitle != null) ...[

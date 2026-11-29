@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import 'supabase_auth_repository.dart';
+
 import '../settings/services/settings_controller.dart';
 import '../waste_catcher/gameplay/sorting_audio.dart';
 import '../theme/game_theme.dart';
@@ -905,11 +907,13 @@ void showExpeditionInformation(
   final (title, text) = switch (document) {
     ExpeditionInformation.privacy => (
       'Privacy Information',
-      'EcoSort stores your guest identity, campaign progress, learning history, and preferences on this device. This build does not send account details to an EcoSort server or sync your progress to the cloud.\n\nClearing app storage or uninstalling can remove local records. These are development-stage details about the current build.',
+      mobileSupabaseConfigured
+          ? 'Signing up sends your name, username, email, and password to Supabase Auth. The online quiz sends your answer to the server and saves the result to your account. Campaign progress and preferences stay on this device.\n\nClearing app storage or uninstalling can remove local records.'
+          : 'EcoSort stores your guest identity, campaign progress, learning history, and preferences on this device. Clearing app storage or uninstalling can remove local records.',
     ),
     ExpeditionInformation.terms => (
       'Terms Information',
-      'EcoSort is an environmental learning game. A guest expedition is usable on this device without registration. Account, email, and cloud services are planned for a later release.\n\nThis development information describes current app behavior and is not a finalized legal agreement.',
+      'EcoSort is an environmental learning game. You can play a guest expedition on this device without registering. The online quiz requires an account.\n\nThis development information describes current app behavior and is not a finalized legal agreement.',
     ),
     ExpeditionInformation.linking => (
       'Account Linking',

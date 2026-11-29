@@ -11,6 +11,7 @@ import 'screens/classification_detail_screen.dart';
 import 'screens/classification_library_screen.dart';
 import 'screens/discovery_collection_screen.dart';
 import 'screens/eco_archive_screen.dart';
+import 'screens/learning_articles_screen.dart';
 import 'screens/learning_journal_screen.dart';
 import 'screens/quick_reference_screen.dart';
 import 'screens/specimen_detail_screen.dart';
@@ -20,11 +21,13 @@ class EcoArchiveFlow extends StatefulWidget {
   const EcoArchiveFlow({
     required this.repository,
     this.navigatorKey,
+    this.loadPublishedContent,
     super.key,
   });
 
   final EcoArchiveRepository repository;
   final GlobalKey<NavigatorState>? navigatorKey;
+  final Future<PublishedArchiveContent?> Function()? loadPublishedContent;
 
   @override
   State<EcoArchiveFlow> createState() => EcoArchiveFlowState();
@@ -35,6 +38,24 @@ class EcoArchiveFlowState extends State<EcoArchiveFlow> {
       widget.navigatorKey ?? GlobalKey<NavigatorState>();
   final ValueNotifier<ArchiveSnapshot?> _snapshot = ValueNotifier(null);
   String? _error;
+  PublishedArchiveContent _content = const PublishedArchiveContent();
+  int _contentRequest = 0;
+  ArchiveSnapshot? _localSnapshot;
+
+  void _showSnapshot(ArchiveSnapshot snapshot) {
+    _localSnapshot = snapshot;
+    _snapshot.value = snapshot.withPublishedContent(_content);
+  }
+
+  Future<void> _refreshContent(
+    Future<PublishedArchiveContent?> Function() load,
+  ) async {
+    final request = ++_contentRequest;
+    final published = await load();
+    if (!mounted || request != _contentRequest || published == null) return;
+    _content = published;
+    if (_localSnapshot case final snapshot?) _showSnapshot(snapshot);
+  }
 
   @override
   void initState() {
@@ -49,11 +70,14 @@ class EcoArchiveFlowState extends State<EcoArchiveFlow> {
   }
 
   Future<void> refresh() async {
+    if (widget.loadPublishedContent case final load?) {
+      unawaited(_refreshContent(load));
+    }
     try {
       final loaded = await widget.repository.loadArchive();
       if (!mounted) return;
       _error = null;
-      _snapshot.value = loaded;
+      _showSnapshot(loaded);
     } catch (_) {
       if (!mounted) return;
       _error = 'Eco Archive data could not load.';
@@ -71,13 +95,13 @@ class EcoArchiveFlowState extends State<EcoArchiveFlow> {
 
   Future<void> _toggleBookmark(String itemId) async {
     final updated = await widget.repository.toggleBookmark(itemId);
-    if (mounted) _snapshot.value = updated;
+    if (mounted) _showSnapshot(updated);
   }
 
   void _openSpecimen(ArchiveSpecimen specimen) {
     unawaited(
       widget.repository.recordViewed(specimen.id).then((updated) {
-        if (mounted) _snapshot.value = updated;
+        if (mounted) _showSnapshot(updated);
       }),
     );
     _push(
@@ -195,7 +219,13 @@ class EcoArchiveFlowState extends State<EcoArchiveFlow> {
                 ),
                 onOpenQuickReference: () => _push(
                   'quick-reference',
-                  (_) => const QuickReferenceScreen(),
+                  (snapshot) => QuickReferenceScreen(content: snapshot.content),
+                ),
+                onOpenArticles: () => _push(
+                  'articles',
+                  (snapshot) => LearningArticlesScreen(
+                    articles: snapshot.content.articles,
+                  ),
                 ),
                 onInspectSpecimen: _openSpecimen,
               ),

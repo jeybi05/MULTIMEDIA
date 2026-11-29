@@ -291,7 +291,10 @@ Future<List<String>> _validateCampaignLevel(
           store.catalog,
           slots,
           (stage?.values['order'] as int?) ?? 1,
-          eligibleQuestions: store.artworkQuestions,
+          levelId: level.id,
+          eligibleQuestions: store.catalog.quizBank == null
+              ? store.artworkQuestions
+              : null,
         )) {
       errors.add(
         'Use supported formats and enough distinct eligible questions for the completion target.',

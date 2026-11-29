@@ -4,10 +4,16 @@ import '../../models/level_definition.dart';
 import '../../models/maze_material.dart';
 import '../../theme/game_theme.dart';
 import '../../ui/waste_bin_badge.dart';
+import '../models/archive_models.dart';
 import '../widgets/archive_widgets.dart';
 
 class QuickReferenceScreen extends StatelessWidget {
-  const QuickReferenceScreen({super.key});
+  const QuickReferenceScreen({
+    this.content = const PublishedArchiveContent(),
+    super.key,
+  });
+
+  final PublishedArchiveContent content;
 
   @override
   Widget build(BuildContext context) {
@@ -74,16 +80,18 @@ class QuickReferenceScreen extends StatelessWidget {
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            switch (category) {
-                              WasteClassification.biodegradable =>
-                                'Compostable kitchen scraps, fruit peels, and yard leaves.',
-                              WasteClassification.recyclable =>
-                                'Clean dry paper, cardboard, accepted rigid plastics, glass, and metal cans.',
-                              WasteClassification.residual =>
-                                'Soiled paper, multi-layer sachets, wrappers, and non-recyclable items.',
-                              WasteClassification.special =>
-                                'Batteries, electronics, bulbs, and household chemicals for safe separate drop-off.',
-                            },
+                            content
+                                    .classificationExamples(
+                                      category,
+                                      'examples',
+                                    )
+                                    ?.join(' · ') ??
+                                switch (category) {
+                                  WasteClassification.biodegradable => 'Compostable kitchen scraps, fruit peels, and yard leaves.',
+                                  WasteClassification.recyclable => 'Clean dry paper, cardboard, accepted rigid plastics, glass, and metal cans.',
+                                  WasteClassification.residual => 'Soiled paper, multi-layer sachets, wrappers, and non-recyclable items.',
+                                  WasteClassification.special => 'Batteries, electronics, bulbs, and household chemicals for safe separate drop-off.',
+                                },
                             style: GameType.text(
                               13,
                               color: GameColors.muted,
@@ -125,7 +133,10 @@ class QuickReferenceScreen extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(mat.label, style: GameType.text(15, weight: 770)),
+                          Text(
+                            mat.label,
+                            style: GameType.text(15, weight: 770),
+                          ),
                           const SizedBox(height: 2),
                           Text(
                             mat.explanation,

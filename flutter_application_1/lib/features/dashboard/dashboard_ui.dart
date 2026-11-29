@@ -46,6 +46,11 @@ extension _DashboardUi on _AdminDashboardState {
           spacing: 16,
           children: [
             _dashboardFilters(),
+            if (_usesSupabaseDashboard && snapshot != null)
+              const Text(
+                'Supabase · Player registrations, latest sign-ins, and online quiz submissions · UTC',
+                style: TextStyle(color: _adminRailSelected),
+              ),
             if (pending)
               const LinearProgressIndicator(
                 semanticsLabel: 'Loading dashboard records',
@@ -296,6 +301,20 @@ extension _DashboardUi on _AdminDashboardState {
   }
 
   Widget _dashboardMetrics(_DashboardSnapshot? snapshot) {
+    const supabaseMetrics = {
+      _DashboardSummary.totalRegisteredPlayers,
+      _DashboardSummary.activePlayers,
+      _DashboardSummary.newPlayers,
+      _DashboardSummary.onlineQuizAttempts,
+      _DashboardSummary.onlineQuizAccuracy,
+    };
+    final metrics = _DashboardSummary.values.where(
+      (metric) => _usesSupabaseDashboard
+          ? supabaseMetrics.contains(metric)
+          : (metric != _DashboardSummary.onlineQuizAttempts &&
+                    metric != _DashboardSummary.onlineQuizAccuracy) ||
+                snapshot?.summary.containsKey(metric) == true,
+    );
     return LayoutBuilder(
       builder: (context, constraints) {
         final columns = switch (constraints.maxWidth) {
@@ -310,7 +329,7 @@ extension _DashboardUi on _AdminDashboardState {
           spacing: gap,
           runSpacing: gap,
           children: [
-            for (final metric in _DashboardSummary.values)
+            for (final metric in metrics)
               SizedBox(
                 width: width,
                 child: _DashboardSummaryCard(
@@ -408,7 +427,11 @@ extension _DashboardUi on _AdminDashboardState {
                 ),
                 subtitle: Text(
                   [
-                    labels.formatShortDate(event.occurredAt.toLocal()),
+                    labels.formatShortDate(
+                      _usesSupabaseDashboard
+                          ? event.occurredAt.toUtc()
+                          : event.occurredAt.toLocal(),
+                    ),
                     if (event.detail case final detail? when detail.isNotEmpty)
                       detail,
                   ].join(' · '),

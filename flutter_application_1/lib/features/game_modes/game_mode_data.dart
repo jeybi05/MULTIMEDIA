@@ -24,10 +24,11 @@ List<Object?> _gameList(Object? value) =>
     value is List<Object?> ? value : const [];
 
 class _GameCatalog {
-  const _GameCatalog(this.data, [this.wasteLibrary]);
+  const _GameCatalog(this.data, [this.wasteLibrary, this.quizBank]);
 
   final _GameJson data;
   final _WasteLibrary? wasteLibrary;
+  final _QuizBank? quizBank;
 
   static Future<_GameCatalog?> load() async {
     try {
@@ -71,8 +72,25 @@ class _GameCatalog {
   List<_GameJson> itemsFor(_ManagedGame game) =>
       wasteLibrary?.gameItems(game) ??
       _gameList(data['items']).map(_gameObject).toList();
-  List<_GameJson> get questions =>
-      _gameList(data['questions']).map(_gameObject).toList();
+  List<_GameJson> get questions => quizBank == null
+      ? _quizOptions(data['questions'])
+      : usableQuizQuestions(quizBank!.published);
+
+  List<_GameJson> usableQuizQuestions(List<_GameJson> questions) {
+    final items = wasteLibrary?.items;
+    if (items == null) return questions;
+    bool hasImage(Object? id) =>
+        items[id]?.active == true && items[id]!.text('image').isNotEmpty;
+    return questions
+        .where(
+          (question) =>
+              (question['itemId'] == null || hasImage(question['itemId'])) &&
+              (_quizText(question, 'kind') != 'matching' ||
+                  _gameObject(_gameObject(question['task'])['answers']).keys
+                      .every(hasImage)),
+        )
+        .toList();
+  }
 }
 
 class _GameService {

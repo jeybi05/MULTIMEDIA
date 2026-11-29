@@ -1,7 +1,8 @@
 part of '../../main.dart';
 
 class _LoginPage extends StatefulWidget {
-  const _LoginPage();
+  const _LoginPage({this.supabase});
+  final SupabaseClient? supabase;
 
   @override
   State<_LoginPage> createState() => _LoginPageState();
@@ -21,6 +22,7 @@ class _LoginPageState extends State<_LoginPage> {
   bool _obscurePassword = true;
   bool _rememberMe = _rememberedIdentifier != null;
   String? _loginError;
+  bool _signingIn = false;
 
   @override
   void dispose() {
@@ -29,22 +31,79 @@ class _LoginPageState extends State<_LoginPage> {
     super.dispose();
   }
 
-  void _continueToPreview() {
+  Future<void> _continueToPreview() async {
+    if (_signingIn) return;
     if (!_formKey.currentState!.validate()) {
       setState(() => _loginError = null);
       return;
     }
 
     final identifier = _usernameController.text.trim().toLowerCase();
-    if ((identifier != _demoUsername && identifier != _demoEmail) ||
+    final supabase = widget.supabase;
+    if (supabase != null) {
+      setState(() {
+        _signingIn = true;
+        _loginError = null;
+      });
+      var signedIn = false;
+      var error = 'Could not connect to Supabase. Try again.';
+      try {
+        final response = await supabase.auth.signInWithPassword(
+          email: identifier,
+          password: _passwordController.text,
+        );
+        signedIn = response.session != null;
+        final bank = _gameObject(
+          await supabase
+              .rpc('ecosort_quiz_admin_bank')
+              .timeout(const Duration(seconds: 15)),
+        );
+        if (!signedIn || bank['canEdit'] != true) {
+          throw const PostgrestException(
+            message: 'Admin access required',
+            code: '42501',
+          );
+        }
+      } on AuthException {
+        error = 'Sign-in failed. Check your email and password.';
+        if (mounted) {
+          setState(() {
+            _signingIn = false;
+            _loginError = error;
+          });
+        }
+        return;
+      } on Exception catch (failure) {
+        if (failure is PostgrestException && failure.code == '42501') {
+          error = 'This account has not been granted EcoSort admin access.';
+        }
+        if (signedIn) {
+          try {
+            await supabase.auth.signOut();
+          } on Exception {
+            /* The login screen stays locked. */
+          }
+        }
+        if (mounted) {
+          setState(() {
+            _signingIn = false;
+            _loginError = error;
+          });
+        }
+        return;
+      }
+    } else if ((identifier != _demoUsername && identifier != _demoEmail) ||
         _passwordController.text != _demoPassword) {
       setState(() => _loginError = 'Those demo credentials do not match.');
       return;
     }
 
+    if (!mounted) return;
     _rememberedIdentifier = _rememberMe ? identifier : null;
     Navigator.of(context).pushReplacement(
-      MaterialPageRoute<void>(builder: (_) => const AdminDashboard()),
+      MaterialPageRoute<void>(
+        builder: (_) => AdminDashboard(supabase: supabase),
+      ),
     );
   }
 
@@ -159,9 +218,9 @@ class _LoginPageState extends State<_LoginPage> {
           style: TextStyle(color: _muted, fontSize: 13),
         ),
         const SizedBox(height: 30),
-        const Text(
-          'Username or Email',
-          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+        Text(
+          widget.supabase == null ? 'Username or Email' : 'Admin email',
+          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
         ),
         const SizedBox(height: 8),
         TextFormField(
@@ -172,13 +231,19 @@ class _LoginPageState extends State<_LoginPage> {
           autofillHints: const [AutofillHints.username],
           style: const TextStyle(fontSize: 14),
           decoration: _loginInputDecoration(
-            hintText: 'admin or email',
+            hintText: widget.supabase == null
+                ? 'admin or email'
+                : 'Enter your admin email',
             prefixIcon: Icons.person_outline_rounded,
           ),
           validator: (value) {
             final usernameOrEmail = value?.trim() ?? '';
-            if (usernameOrEmail.isEmpty) return 'Enter your username or email.';
-            if (usernameOrEmail.contains('@') &&
+            if (usernameOrEmail.isEmpty) {
+              return widget.supabase == null
+                  ? 'Enter your username or email.'
+                  : 'Enter your admin email.';
+            }
+            if ((widget.supabase != null || usernameOrEmail.contains('@')) &&
                 !RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$')
                     .hasMatch(usernameOrEmail)) {
               return 'Enter a valid email address.';
@@ -251,20 +316,24 @@ class _LoginPageState extends State<_LoginPage> {
                 ),
               ),
             ),
-            Flexible(
-              child: TextButton(
-                onPressed: _showPasswordRecovery,
-                style: TextButton.styleFrom(
-                  foregroundColor: _adminRailSelected,
-                  padding: const EdgeInsets.symmetric(horizontal: 4),
-                  textStyle: const TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
+            if (widget.supabase == null)
+              Flexible(
+                child: TextButton(
+                  onPressed: _showPasswordRecovery,
+                  style: TextButton.styleFrom(
+                    foregroundColor: _adminRailSelected,
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    textStyle: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  child: const Text(
+                    'Forgot Password',
+                    textAlign: TextAlign.end,
                   ),
                 ),
-                child: const Text('Forgot Password', textAlign: TextAlign.end),
               ),
-            ),
           ],
         ),
         if (_loginError != null) ...[
@@ -283,7 +352,7 @@ class _LoginPageState extends State<_LoginPage> {
           height: 52,
           child: FilledButton(
             key: const ValueKey('continue-to-dashboard'),
-            onPressed: _continueToPreview,
+            onPressed: _signingIn ? null : _continueToPreview,
             style: FilledButton.styleFrom(
               backgroundColor: _accent,
               foregroundColor: Colors.white,
@@ -291,77 +360,87 @@ class _LoginPageState extends State<_LoginPage> {
                 borderRadius: BorderRadius.circular(9),
               ),
             ),
-            child: const Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Flexible(
-                  child: Text(
-                    'Log In',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+            child: _signingIn
+                ? const SizedBox.square(
+                    dimension: 20,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Flexible(
+                        child: Text(
+                          'Log In',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                      SizedBox(width: 9),
+                      Icon(Icons.arrow_forward_rounded, size: 19),
+                    ],
                   ),
+          ),
+        ),
+        if (widget.supabase == null) ...[
+          const SizedBox(height: 24),
+          const Divider(height: 1, color: _border),
+          const SizedBox(height: 18),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              color: const Color(0xFFF8FAFB),
+              border: Border.all(color: _border),
+              borderRadius: BorderRadius.circular(7),
+            ),
+            child: Column(
+              children: [
+                const Text(
+                  'Default Demo Credentials',
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
                 ),
-                SizedBox(width: 9),
-                Icon(Icons.arrow_forward_rounded, size: 19),
+                const SizedBox(height: 3),
+                Text.rich(
+                  TextSpan(
+                    style: const TextStyle(color: _muted, fontSize: 12),
+                    children: [
+                      const TextSpan(text: 'Username: '),
+                      const TextSpan(
+                        text: _demoUsername,
+                        style: TextStyle(
+                          color: Color(0xFF314139),
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const TextSpan(text: ' · Password: '),
+                      const TextSpan(
+                        text: _demoPassword,
+                        style: TextStyle(
+                          color: Color(0xFFB3261E),
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+                const Text(
+                  'Email: $_demoEmail',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: _muted, fontSize: 12),
+                ),
               ],
             ),
           ),
-        ),
-        const SizedBox(height: 24),
-        const Divider(height: 1, color: _border),
-        const SizedBox(height: 18),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-          decoration: BoxDecoration(
-            color: const Color(0xFFF8FAFB),
-            border: Border.all(color: _border),
-            borderRadius: BorderRadius.circular(7),
+          const SizedBox(height: 10),
+          const Text(
+            'Presentation preview only. Authentication is not connected.',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: _muted, fontSize: 12),
           ),
-          child: Column(
-            children: [
-              const Text(
-                'Default Demo Credentials',
-                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
-              ),
-              const SizedBox(height: 3),
-              Text.rich(
-                TextSpan(
-                  style: const TextStyle(color: _muted, fontSize: 12),
-                  children: [
-                    const TextSpan(text: 'Username: '),
-                    const TextSpan(
-                      text: _demoUsername,
-                      style: TextStyle(
-                        color: Color(0xFF314139),
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    const TextSpan(text: ' · Password: '),
-                    const TextSpan(
-                      text: _demoPassword,
-                      style: TextStyle(
-                        color: Color(0xFFB3261E),
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ],
-                ),
-                textAlign: TextAlign.center,
-              ),
-              const Text(
-                'Email: $_demoEmail',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: _muted, fontSize: 12),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 10),
-        const Text(
-          'Presentation preview only. Authentication is not connected.',
-          textAlign: TextAlign.center,
-          style: TextStyle(color: _muted, fontSize: 12),
-        ),
+        ],
         const SizedBox(height: 18),
         Center(
           child: TextButton.icon(
@@ -372,7 +451,10 @@ class _LoginPageState extends State<_LoginPage> {
               } else {
                 Navigator.of(context).pushReplacement(
                   MaterialPageRoute<void>(
-                    builder: (_) => const PublicHomePage(autoAnimate: false),
+                    builder: (_) => PublicHomePage(
+                      autoAnimate: false,
+                      supabase: widget.supabase,
+                    ),
                   ),
                 );
               }

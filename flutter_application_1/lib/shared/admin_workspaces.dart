@@ -74,7 +74,7 @@ extension _AdminWorkspaces on _AdminDashboardState {
           MaterialPageRoute<void>(
             builder: (_) => about
                 ? const EcoSortAboutPage()
-                : const PublicHomePage(autoAnimate: false),
+                : PublicHomePage(autoAnimate: false, supabase: widget.supabase),
           ),
         ),
         icon: const Icon(Icons.open_in_new_rounded, size: 16),

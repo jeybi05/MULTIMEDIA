@@ -14,6 +14,7 @@ class ExpeditionAuthScreen extends StatefulWidget {
     required this.repository,
     required this.guest,
     this.guestLabel = 'Continue as Guest',
+    this.onSignedIn,
     super.key,
   });
 
@@ -21,6 +22,7 @@ class ExpeditionAuthScreen extends StatefulWidget {
   final AuthRepository repository;
   final WidgetBuilder guest;
   final String guestLabel;
+  final Future<void> Function()? onSignedIn;
 
   @override
   State<ExpeditionAuthScreen> createState() => _ExpeditionAuthScreenState();
@@ -54,6 +56,7 @@ class _ExpeditionAuthScreenState extends State<ExpeditionAuthScreen> {
     repository: widget.repository,
     guest: widget.guest,
     guestLabel: widget.guestLabel,
+    onSignedIn: widget.onSignedIn,
   );
 
   void _switch(AuthScreenMode mode) {
@@ -108,8 +111,16 @@ class _ExpeditionAuthScreenState extends State<ExpeditionAuthScreen> {
       message = switch (result) {
         AuthRejected(failure: final failure) => _failureMessage(failure),
         AuthSuccess() when _reset => 'If this address is eligible for recovery, check its inbox for next steps.',
-        AuthSuccess() => 'Account activation is unavailable in this build.',
+        AuthSuccess() when _register => 'Account request received. If you receive a confirmation email, open it before signing in.',
+        AuthSuccess() =>
+          'Signed in. Continue to your expedition on this device.',
       };
+      if (!_register &&
+          !_reset &&
+          result is AuthSuccess<RemoteSession> &&
+          mounted) {
+        await widget.onSignedIn?.call();
+      }
     } on TimeoutException {
       message = _failureMessage(AuthFailure.requestTimeout);
     } catch (_) {
@@ -139,6 +150,8 @@ class _ExpeditionAuthScreenState extends State<ExpeditionAuthScreen> {
   String _failureMessage(AuthFailure failure) => switch (failure) {
     AuthFailure.serviceUnavailable when _reset => 'Password recovery is unavailable in this build. No reset email was sent.',
     AuthFailure.serviceUnavailable => 'Online accounts are unavailable in this build. You can play using a guest expedition.',
+    AuthFailure.registrationDisabled => 'New registrations are currently closed. You can log in with an existing account or continue as a guest.',
+    AuthFailure.confirmationEmailUnavailable => 'EcoSort can’t send a confirmation email to this address right now. You can continue as a guest or log in with a confirmed test account.',
     AuthFailure.invalidInput => 'Check your details and try again.',
     AuthFailure.invalidCredentials => 'Check your email and password.',
     AuthFailure.networkFailure =>

@@ -46,3 +46,6 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+/supabase.local.json
+/web/supabase.local.json
+/web/downloads/ecosort.apk

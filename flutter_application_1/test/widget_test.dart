@@ -5,10 +5,241 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:flutter_application_1/main.dart';
 
 void main() {
+  testWidgets(
+    'Supabase login checks the admin grant and reads the live quiz bank',
+    (tester) async {
+      tester.view.physicalSize = const Size(1280, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      var adminGranted = false;
+      var bankRequests = 0;
+      String? publishedGuidance;
+      const player = {
+        'id': 'c536668f-e211-42a4-963a-2672eaeb6061',
+        'fullName': 'Supabase Player',
+        'username': 'pilot',
+        'email': 'player@example.test',
+        'status': 'active',
+        'quizAttempts': 1,
+      };
+      final client = (await tester.runAsync(
+        () async => SupabaseClient(
+          'https://test.example',
+          'sb_publishable_test',
+          authOptions: const AuthClientOptions(autoRefreshToken: false),
+          httpClient: MockClient((request) async {
+            final data = switch (request.url.path) {
+              '/auth/v1/token' => {
+                'access_token': 'mock-access-token',
+                'token_type': 'bearer',
+                'refresh_token': 'mock-refresh-token',
+                'user': {
+                  'id': 'test-user',
+                  'created_at': '2026-11-29T00:00:00Z',
+                },
+              },
+              '/rest/v1/rpc/ecosort_quiz_admin_bank' =>
+                adminGranted
+                    ? {
+                        'canEdit': true,
+                        'questions': {
+                          'claim-test': {
+                            'id': 'claim-test',
+                            'kind': 'truth',
+                            'topic': 'sorting',
+                            'status': 'Published',
+                            'version': 1,
+                            'prompt': 'A live Supabase question.',
+                          },
+                        },
+                      }
+                    : {
+                        'code': '42501',
+                        'message': 'Administrator access required',
+                      },
+              '/rest/v1/rpc/ecosort_players_admin_roster' => {
+                'players': [player],
+                'canExport': true,
+              },
+              '/rest/v1/rpc/ecosort_admin_dashboard' => {
+                'summary': {
+                  'totalRegisteredPlayers': 1,
+                  'onlineQuizAttempts': 2,
+                },
+                'charts': <String, Object?>{},
+                'activity': {
+                  'registrations': [
+                    {
+                      'title': 'Dashboard player registration',
+                      'occurredAt': '2026-11-29T00:00:00Z',
+                    },
+                  ],
+                },
+              },
+              '/rest/v1/rpc/ecosort_archive_content' => {
+                'specimens': {
+                  if (publishedGuidance != null)
+                    'banana': {'guidance': publishedGuidance, 'revision': 1},
+                },
+                'classifications': {
+                  'biodegradable': {
+                    'guidance': 'Use the community compost bin.',
+                  },
+                },
+                'articles': {},
+              },
+              '/rest/v1/rpc/ecosort_archive_admin_analytics' => {
+                'players': 1,
+                'masteredPlayers': 1,
+                'specimens': [
+                  {
+                    'id': 'banana',
+                    'players': 1,
+                    'attempts': 5,
+                    'correct': 4,
+                    'masteredPlayers': 1,
+                    'lastSeen': '2026-11-29T12:00:00Z',
+                  },
+                ],
+              },
+              '/rest/v1/rpc/ecosort_archive_publish_content' => null,
+              '/rest/v1/rpc/ecosort_players_admin_profile' => {
+                'player': player,
+                'sections': {
+                  'performance': [
+                    {
+                      'title': 'Online quiz pilot',
+                      'fields': {'Accuracy': '100.0%'},
+                    },
+                  ],
+                },
+              },
+              _ => <String, Object?>{},
+            };
+            if (request.url.path.endsWith('/ecosort_quiz_admin_bank')) {
+              expect(
+                request.headers['authorization'],
+                'Bearer mock-access-token',
+              );
+              bankRequests++;
+            }
+            if (request.url.path.endsWith('/ecosort_players_admin_profile')) {
+              expect(jsonDecode(request.body), {'player_id': player['id']});
+            }
+            if (request.url.path.endsWith('/ecosort_admin_dashboard')) {
+              expect(
+                request.headers['authorization'],
+                'Bearer mock-access-token',
+              );
+              final range = jsonDecode(request.body) as Map<String, dynamic>;
+              final today = DateTime.now().toUtc();
+              expect(
+                range['to_date'],
+                today.toIso8601String().split('T').first,
+              );
+            }
+            if (request.url.path.endsWith('/ecosort_archive_publish_content')) {
+              final params = jsonDecode(request.body) as Map<String, dynamic>;
+              expect(params['entry_id'], 'banana');
+              expect(params['entry_kind'], 'specimen');
+              expect(params['expected_revision'], isNull);
+              final content = params['entry_content'] as Map<String, dynamic>;
+              expect(content['safety'], 'Keep the container covered.');
+              publishedGuidance = content['guidance'] as String;
+              return http.Response(
+                '1',
+                200,
+                request: request,
+                headers: {'content-type': 'application/json'},
+              );
+            }
+            return http.Response(
+              jsonEncode(data),
+              data?['code'] == '42501' ? 403 : 200,
+              headers: {'content-type': 'application/json'},
+              request: request,
+            );
+          }),
+        ),
+      ))!;
+      addTearDown(client.dispose);
+      await tester.pumpWidget(MyApp(startAtAdmin: true, supabase: client));
+      expect(find.text('Default Demo Credentials'), findsNothing);
+      await tester.enterText(
+        find.byKey(const ValueKey('login-email')),
+        'admin@example.test',
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey('login-password')),
+        'test-password',
+      );
+      final submit = find.byKey(const ValueKey('continue-to-dashboard'));
+      await tester.tap(submit);
+      await tester.pumpAndSettle();
+      expect(
+        find.text('This account has not been granted EcoSort admin access.'),
+        findsOneWidget,
+      );
+      expect(client.auth.currentSession, isNull);
+      adminGranted = true;
+      await tester.tap(submit);
+      await tester.pumpAndSettle();
+      expect(find.text('Dashboard player registration'), findsOneWidget);
+      await _openAdminModule(tester, 'dashboard', section: 'Recent Activities');
+      expect(find.text('Dashboard player registration'), findsOneWidget);
+      await _openAdminModule(tester, 'quiz');
+      expect(find.text('A live Supabase question.'), findsOneWidget);
+      expect(bankRequests, greaterThanOrEqualTo(3));
+      await _openAdminModule(tester, 'players');
+      expect(find.text('Supabase Player'), findsOneWidget);
+      expect(find.text('QUIZ ATTEMPTS'), findsOneWidget);
+      expect(find.text('Lucas Martin'), findsNothing);
+      await tester.tap(find.text('Supabase Player'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Performance'));
+      await tester.pumpAndSettle();
+      expect(find.text('Online quiz pilot'), findsOneWidget);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      await _openAdminModule(tester, 'archive');
+      final edit = find.byTooltip('Edit educational content for Banana peel');
+      await tester.ensureVisible(edit);
+      await tester.tap(edit);
+      await tester.pumpAndSettle();
+      const guidance = 'Use the designated compost container.';
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Disposal instructions'),
+        guidance,
+      );
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Safety reminders'),
+        'Keep the container covered.',
+      );
+      await tester.tap(find.text('Publish to Eco Archive'));
+      await tester.pumpAndSettle();
+      expect(publishedGuidance, guidance);
+      expect(find.text('Eco Archive content published.'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+      await _openAdminModule(tester, 'archive', section: 'Quick Reference');
+      expect(find.text('Use the community compost bin.'), findsOneWidget);
+      await _openAdminModule(tester, 'archive', section: 'Discovery Analytics');
+      expect(find.text('1 player discovered 1 specimen'), findsOneWidget);
+      await _openAdminModule(tester, 'archive', section: 'Mastery Analytics');
+      expect(find.textContaining('80.0% accuracy · 4 correct'), findsOneWidget);
+      await tester.tap(find.byTooltip('Sign out'));
+      await tester.pumpAndSettle();
+      expect(client.auth.currentSession, isNull);
+      expect(find.text('Admin email'), findsOneWidget);
+    },
+  );
+
   testWidgets('login preview validates form and returns on sign out', (
     tester,
   ) async {
@@ -561,8 +792,8 @@ void main() {
     final modules = [
       ('levels', null, 'Campaign management'),
       ('waste', null, 'Centralized waste library'),
-      ('waste', 'Categories', 'Make sorting streams unmistakable.'),
-      ('quiz', null, 'Turn segregation knowledge into lasting habit.'),
+      ('waste', 'Categories', 'Official waste categories'),
+      ('quiz', null, 'Eco Quiz question bank'),
       ('leaderboards', null, 'Celebrate steady learning progress.'),
       ('reports', null, 'Total Game Sessions'),
       ('configuration', null, 'General Application Identity'),
@@ -946,44 +1177,88 @@ void main() {
     await _pumpAdminDashboard(tester);
     await _openAdminModule(tester, 'quiz');
     await tester.pumpAndSettle();
-    expect(find.text('Total Questions in Bank'), findsOneWidget);
+    expect(find.text('Eco Quiz question bank'), findsOneWidget);
+    expect(
+      find.text('126 questions · 126 published · 6 formats'),
+      findsOneWidget,
+    );
 
     await tester.enterText(
       find.byKey(const ValueKey('quiz-search')),
-      'fluorescent',
+      'claim-lamp',
     );
-    await tester.tap(find.text('Filter'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('broken fluorescent tube'), findsOneWidget);
+    expect(find.textContaining('Broken fluorescent lamps'), findsOneWidget);
 
     await tester.enterText(find.byKey(const ValueKey('quiz-search')), '');
-    await tester.tap(find.text('Filter'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Add Question').first);
     await tester.pumpAndSettle();
     await tester.enterText(
       find.byKey(const ValueKey('quiz-question-prompt')),
-      'Where should clean glass jars be placed?',
+      'Clean glass jars can be recyclable.',
     );
     await tester.enterText(
-      find.byKey(const ValueKey('quiz-question-reasoning')),
+      find.byKey(const ValueKey('quiz-question-explanation')),
       'Clean glass belongs in the recyclable stream.',
     );
-    await tester.enterText(
-      find.byKey(const ValueKey('quiz-question-topic')),
-      'Recycling',
-    );
-    await tester.enterText(
-      find.byKey(const ValueKey('quiz-question-answer')),
-      'Key: A',
-    );
-    await tester.tap(find.text('Add Question').last);
+    await tester.tap(find.text('Answer key'));
     await tester.pumpAndSettle();
-    expect(
-      find.text('Where should clean glass jars be placed?'),
-      findsOneWidget,
+    await tester.tap(find.text('Correct answer'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('True').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save question'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('quiz-search')),
+      'clean-glass-jars-can-be-recyclable',
     );
+    await tester.pumpAndSettle();
+    expect(find.text('Clean glass jars can be recyclable.'), findsOneWidget);
+    await tester.tap(find.text('Clean glass jars can be recyclable.'));
+    await tester.pumpAndSettle();
+    expect(find.text('True'), findsOneWidget);
+    expect(find.text('False'), findsOneWidget);
   });
+
+  testWidgets(
+    'question editor exposes the answer controls for all six formats',
+    (tester) async {
+      tester.view.physicalSize = const Size(1280, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await _pumpAdminDashboard(tester);
+      await _openAdminModule(tester, 'quiz');
+      await tester.tap(find.text('Add Question'));
+      await tester.pumpAndSettle();
+
+      for (final (format, control) in [
+        ('Visual Identification', 'Add choice'),
+        ('Material Classification', 'Waste specimen'),
+        ('True or False', 'Correct answer'),
+        ('Scenario-Based', 'Add response'),
+        ('Matching', 'Add match'),
+        ('Sequencing', 'Add step'),
+      ]) {
+        await tester.tap(find.byKey(const ValueKey('quiz-question-format')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(format).last);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Answer key'));
+        await tester.pumpAndSettle();
+        expect(find.text(control), findsOneWidget);
+        await tester.tap(find.text('Question'));
+        await tester.pumpAndSettle();
+      }
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      await _openAdminModule(tester, 'quiz', section: 'Level Assignments');
+      expect(find.text('Quiz level assignments'), findsOneWidget);
+      expect(find.textContaining('eligible published questions'), findsWidgets);
+    },
+  );
 
   testWidgets(
     'player roster sorts, filters, paginates, and opens the demo profile',
@@ -1328,11 +1603,12 @@ void main() {
 
     await tester.pumpWidget(const MyApp(autoAnimate: false));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Download EcoSort'));
     await tester.tap(find.text('angryturtl.itch.io'));
     await tester.tap(find.byKey(const ValueKey('header-download-app')));
     await tester.pumpAndSettle();
-    expect(openedUrls, List.filled(3, 'https://angryturtl.itch.io'));
+    await tester.tap(find.text('Close'));
+    await tester.pumpAndSettle();
+    expect(openedUrls, ['https://angryturtl.itch.io']);
 
     for (final (label, heading) in [
       ('Learn', 'The 4-Stream Waste Classification Matrix'),
@@ -1382,6 +1658,15 @@ void main() {
     await tester.pumpWidget(const MyApp(autoAnimate: false));
     await tester.pumpAndSettle();
 
+    const launcher = MethodChannel('plugins.flutter.io/url_launcher');
+    final urls = <String>[];
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(launcher, (call) async {
+      urls.add(call.arguments['url'] as String);
+      return true;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(launcher, null));
+
     // Test Download Dialog
     final download = find.byKey(const ValueKey('footer-download-app'));
     await tester.ensureVisible(download);
@@ -1389,20 +1674,13 @@ void main() {
     await tester.tap(download);
     await tester.pumpAndSettle();
     expect(find.text('Download EcoSort'), findsWidgets);
-    expect(find.text('Android APK'), findsOneWidget);
-    expect(find.text('Web Application (Instant Play)'), findsOneWidget);
-    expect(
-      find.text('Desktop Research Station (Windows / Mac)'),
-      findsOneWidget,
-    );
+    expect(find.text('Download Android APK'), findsOneWidget);
+    expect(find.textContaining('tap Create Account'), findsOneWidget);
 
     // Trigger download
-    await tester.tap(find.text('Android APK'));
+    await tester.tap(find.text('Download Android APK'));
     await tester.pumpAndSettle();
-    expect(
-      find.text('Starting EcoSort Android APK download (v1.2.0)...'),
-      findsOneWidget,
-    );
+    expect(urls, [Uri.base.resolve('downloads/ecosort.apk').toString()]);
 
     // Test Trailer Dialog
     await tester.ensureVisible(find.byKey(const ValueKey('hero-trailer-card')));

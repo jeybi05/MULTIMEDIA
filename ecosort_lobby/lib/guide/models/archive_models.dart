@@ -62,7 +62,10 @@ class SpecimenStats {
   double masteryProgress(MasteryPolicy policy) {
     if (encounters == 0) return 0;
     final attemptRatio = (attempts / policy.minAttempts).clamp(0.0, 1.0);
-    final accRatio = ((accuracy ?? 0) / policy.minAccuracyPercent).clamp(0.0, 1.0);
+    final accRatio = ((accuracy ?? 0) / policy.minAccuracyPercent).clamp(
+      0.0,
+      1.0,
+    );
     return (attemptRatio * 0.55 + accRatio * 0.45).clamp(0.0, 1.0);
   }
 }
@@ -92,6 +95,7 @@ class ArchiveSpecimen {
     required this.info,
     required this.quizTopics,
     this.lastViewedAt,
+    this.education = const {},
   });
 
   final WasteItemDefinition item;
@@ -101,6 +105,10 @@ class ArchiveSpecimen {
   final SpecimenSupplementalInfo info;
   final List<QuizTopic> quizTopics;
   final DateTime? lastViewedAt;
+  final Map<String, String> education;
+  String? get disposalGuidance => education['guidance'] ?? item.disposalMethod;
+  String get description => education['description'] ?? item.explanation;
+  String? get safetyReminder => education['safety'] ?? item.handlingPrecaution;
 
   String get id => item.id;
   String get name => item.name;
@@ -117,9 +125,11 @@ class ArchiveSpecimen {
       item.id,
       item.category.label,
       ?item.mazeMaterial?.label,
-      item.explanation,
+      description,
       if (item.recognitionTip != null) item.recognitionTip!,
-      if (item.disposalMethod != null) item.disposalMethod!,
+      ?disposalGuidance,
+      ?safetyReminder,
+      ?education['sources'],
       ...info.keywords,
       ...info.commonSources,
     ];
@@ -194,6 +204,31 @@ class LearningRecommendation {
   final QuizTopic? topic;
 }
 
+typedef ArchiveEntries = Map<String, Map<String, String>>;
+
+class PublishedArchiveContent {
+  const PublishedArchiveContent({
+    this.specimens = const {},
+    this.classifications = const {},
+    this.articles = const {},
+  });
+
+  final ArchiveEntries specimens;
+  final ArchiveEntries classifications;
+  final ArchiveEntries articles;
+
+  List<String>? classificationExamples(
+    WasteClassification category,
+    String key,
+  ) {
+    return classifications[category.name]?[key]
+        ?.split('\n')
+        .map((line) => line.trim())
+        .where((line) => line.isNotEmpty)
+        .toList();
+  }
+}
+
 class ArchiveSnapshot {
   const ArchiveSnapshot({
     required this.specimens,
@@ -201,6 +236,7 @@ class ArchiveSnapshot {
     required this.policy,
     required this.hasRecordedGameplay,
     required this.isDemoProfile,
+    this.content = const PublishedArchiveContent(),
   });
 
   final List<ArchiveSpecimen> specimens;
@@ -208,6 +244,33 @@ class ArchiveSnapshot {
   final MasteryPolicy policy;
   final bool hasRecordedGameplay;
   final bool isDemoProfile;
+  final PublishedArchiveContent content;
+
+  ArchiveSnapshot withPublishedContent(PublishedArchiveContent content) {
+    return ArchiveSnapshot(
+      specimens: [
+        for (final specimen in specimens)
+          if (content.specimens[specimen.id] case final education?)
+            ArchiveSpecimen(
+              item: specimen.item,
+              stats: specimen.stats,
+              discoveryState: specimen.discoveryState,
+              isBookmarked: specimen.isBookmarked,
+              info: specimen.info,
+              quizTopics: specimen.quizTopics,
+              lastViewedAt: specimen.lastViewedAt,
+              education: education,
+            )
+          else
+            specimen,
+      ],
+      recentViewIds: recentViewIds,
+      policy: policy,
+      hasRecordedGameplay: hasRecordedGameplay,
+      isDemoProfile: isDemoProfile,
+      content: content,
+    );
+  }
 
   int get totalCount => specimens.length;
   int get discoveredCount => specimens.where((s) => s.isDiscovered).length;
@@ -228,8 +291,13 @@ class ArchiveSnapshot {
   ];
 
   List<ArchiveSpecimen> get recentlyDiscovered {
-    final list = specimens.where((s) => s.stats.lastEncounteredAt != null).toList()
-      ..sort((a, b) => b.stats.lastEncounteredAt!.compareTo(a.stats.lastEncounteredAt!));
+    final list =
+        specimens.where((s) => s.stats.lastEncounteredAt != null).toList()
+          ..sort(
+            (a, b) => b.stats.lastEncounteredAt!.compareTo(
+              a.stats.lastEncounteredAt!,
+            ),
+          );
     return list;
   }
 
@@ -244,7 +312,9 @@ class ArchiveSnapshot {
   }
 
   ArchiveSpecimen? get featuredSpecimen {
-    if (frequentlyMisclassified.isNotEmpty) return frequentlyMisclassified.first;
+    if (frequentlyMisclassified.isNotEmpty) {
+      return frequentlyMisclassified.first;
+    }
     if (recentlyDiscovered.isNotEmpty) return recentlyDiscovered.first;
     return specimens.firstOrNull;
   }

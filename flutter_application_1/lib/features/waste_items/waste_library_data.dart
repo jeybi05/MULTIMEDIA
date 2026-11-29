@@ -183,7 +183,8 @@ extension _WasteLibraryData on _AdminDashboardState {
   Future<_GameCatalog?> _loadLibraryGameCatalog() async {
     final base = await _gameCatalog;
     final library = await _wasteLibrary;
-    return base == null ? null : _GameCatalog(base.data, library);
+    final quiz = await _quizBank;
+    return base == null ? null : _GameCatalog(base.data, library, quiz);
   }
 }
 

@@ -2,6 +2,8 @@ enum AuthFailure {
   invalidInput,
   invalidCredentials,
   serviceUnavailable,
+  registrationDisabled,
+  confirmationEmailUnavailable,
   networkFailure,
   requestTimeout,
   rateLimited,
@@ -62,7 +64,7 @@ abstract interface class AuthRepository {
 }
 
 /// Phase 17 has no remote credentials, endpoints or authenticated session.
-final class UnavailableAuthRepository implements AuthRepository {
+class UnavailableAuthRepository implements AuthRepository {
   const UnavailableAuthRepository();
 
   @override

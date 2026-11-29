@@ -4,11 +4,14 @@ import 'package:flutter/services.dart';
 import 'data/local_sorting_progress.dart';
 import 'expedition/expedition_app.dart';
 import 'expedition/local_expedition.dart';
+import 'expedition/auth_repository.dart';
+import 'expedition/supabase_auth_repository.dart';
 import 'settings/data/local_settings_repository.dart';
 import 'settings/services/settings_controller.dart';
 
 Future<void> main() async {
   final binding = WidgetsFlutterBinding.ensureInitialized();
+  await configureMobileSupabase();
   await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
   await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
   const newPlayer = bool.fromEnvironment('ECOSORT_NEW_PLAYER');
@@ -20,6 +23,10 @@ Future<void> main() async {
     ExpeditionApp(
       releaseFirstFrame: binding.allowFirstFrame,
       settings: settings,
+      auth: switch (mobileSupabase) {
+        final client? => SupabaseAuthRepository(client),
+        null => const UnavailableAuthRepository(),
+      },
       controller: ExpeditionController(
         storage: const AndroidExpeditionStorage(
           newPlayer ? 'new-player' : 'standard',

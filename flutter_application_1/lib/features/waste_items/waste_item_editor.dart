@@ -175,6 +175,11 @@ class _WasteItemEditor extends StatefulWidget {
 
 class _WasteItemEditorState extends State<_WasteItemEditor> {
   static const sections = ['Specimen', 'Education', 'Games and visibility'];
+  static const sectionIcons = [
+    Icons.inventory_2_outlined,
+    Icons.menu_book_outlined,
+    Icons.sports_esports_outlined,
+  ];
   final _id = TextEditingController();
   late final _GameJson _draft = {
     'category': 'recyclable',
@@ -219,6 +224,21 @@ class _WasteItemEditorState extends State<_WasteItemEditor> {
       labelText: label,
       alignLabelWithHint: lines > 1,
     ),
+  );
+
+  Widget _editorGrid(List<Widget> fields) => LayoutBuilder(
+    builder: (context, constraints) {
+      final width = constraints.maxWidth >= 480
+          ? (constraints.maxWidth - 14) / 2
+          : constraints.maxWidth;
+      return Wrap(
+        spacing: 14,
+        runSpacing: 14,
+        children: [
+          for (final field in fields) SizedBox(width: width, child: field),
+        ],
+      );
+    },
   );
 
   Widget _select<T>(String key, String label, Map<T, String> options) {
@@ -295,12 +315,26 @@ class _WasteItemEditorState extends State<_WasteItemEditor> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
+    backgroundColor: Colors.white,
+    insetPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 20),
     title: Text(
       widget.item == null ? 'Add Waste Item' : 'Edit ${widget.item!.name}',
+      style: const TextStyle(color: _adminRail, fontWeight: FontWeight.w800),
     ),
     content: SizedBox(
       width: 620,
-      child: SingleChildScrollView(
+      child: Theme(
+        data: Theme.of(context).copyWith(
+          inputDecorationTheme: InputDecorationTheme(
+            filled: true,
+            fillColor: const Color(0xFFF8FAF8),
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(10),
+              borderSide: const BorderSide(color: _border),
+            ),
+          ),
+        ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -312,28 +346,53 @@ class _WasteItemEditorState extends State<_WasteItemEditor> {
               children: [
                 for (final (index, section) in sections.indexed)
                   ChoiceChip(
+                    avatar: Icon(
+                      sectionIcons[index],
+                      size: 17,
+                      color: _adminRailSelected,
+                    ),
+                    showCheckmark: false,
+                    selectedColor: const Color(0xFFE0F2E6),
+                    side: const BorderSide(color: _border),
                     label: Text(section),
                     selected: _section == index,
-                    onSelected: (_) => setState(() => _section = index),
+                    onSelected: _busy
+                        ? null
+                        : (_) => setState(() => _section = index),
                   ),
               ],
             ),
-            switch (_section) {
-              0 => _specimen(),
-              1 => _education(),
-              _ => _gameOptions(),
-            },
-            if (_error != null)
-              Text(
-                _error!,
-                style: TextStyle(color: Theme.of(context).colorScheme.error),
+            Flexible(
+              child: SingleChildScrollView(
+                key: ValueKey(_section),
+                padding: const EdgeInsets.only(top: 4, bottom: 4),
+                child: IgnorePointer(
+                  ignoring: _busy,
+                  child: switch (_section) {
+                    0 => _specimen(),
+                    1 => _education(),
+                    _ => _gameOptions(),
+                  },
+                ),
               ),
-            if (_busy) const LinearProgressIndicator(),
+            ),
           ],
         ),
       ),
     ),
     actions: [
+      if (_error case final error?)
+        Align(
+          alignment: Alignment.centerLeft,
+          child: Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Text(
+              error,
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
+          ),
+        ),
+      if (_busy) const LinearProgressIndicator(),
       TextButton(
         onPressed: _busy ? null : () => Navigator.pop(context),
         child: const Text('Cancel'),
@@ -348,20 +407,22 @@ class _WasteItemEditorState extends State<_WasteItemEditor> {
   Widget _specimen() => Column(
     spacing: 13,
     children: [
-      _text('name', 'Item name'),
-      TextFormField(
-        key: const ValueKey('waste-item-id'),
-        controller: widget.item == null ? _id : null,
-        initialValue: widget.item?.id,
-        readOnly: widget.item != null,
-        decoration: InputDecoration(
-          labelText: 'Waste item ID',
-          hintText: _suggestedId,
-          helperText: widget.item == null
-              ? 'Leave blank to use the suggested ID.'
-              : 'Permanent item ID',
+      _editorGrid([
+        _text('name', 'Item name'),
+        TextFormField(
+          key: const ValueKey('waste-item-id'),
+          controller: widget.item == null ? _id : null,
+          initialValue: widget.item?.id,
+          readOnly: widget.item != null,
+          decoration: InputDecoration(
+            labelText: 'Waste item ID',
+            hintText: _suggestedId,
+            helperText: widget.item == null
+                ? 'Leave blank to use the suggested ID.'
+                : 'Permanent item ID',
+          ),
         ),
-      ),
+      ]),
       TextFormField(
         initialValue: _campaignIds(_draft['aliases']).join(', '),
         onChanged: (value) => _draft['aliases'] = value
@@ -375,26 +436,51 @@ class _WasteItemEditorState extends State<_WasteItemEditor> {
           helperText: 'Separate names with commas.',
         ),
       ),
-      _select('category', 'Main category', _wasteCategories),
-      _select('material', 'Material type', _wasteMaterials),
-      _select('difficulty', 'Difficulty', _wasteDifficulties),
-      Row(
-        spacing: 12,
-        children: [
-          _WasteThumbnail(path: _draft['image']?.toString() ?? '', size: 68),
-          if (kIsWeb)
-            OutlinedButton.icon(
-              onPressed: _busy ? null : _upload,
-              icon: const Icon(Icons.upload_outlined),
-              label: const Text('Upload image'),
-            ),
-        ],
-      ),
-      TextField(
-        controller: _image,
-        onChanged: (value) => setState(() => _draft['image'] = value),
-        decoration: const InputDecoration(
-          labelText: 'Item image URL or bundled asset path',
+      _editorGrid([
+        _select('category', 'Main category', _wasteCategories),
+        _select('material', 'Material type', _wasteMaterials),
+        _select('difficulty', 'Difficulty', _wasteDifficulties),
+      ]),
+      _PlayerSurface(
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 12,
+            children: [
+              Wrap(
+                spacing: 14,
+                runSpacing: 8,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  _WasteThumbnail(
+                    path: _draft['image']?.toString() ?? '',
+                    size: 68,
+                  ),
+                  const Text(
+                    'Item image',
+                    style: TextStyle(
+                      color: _adminRail,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  if (kIsWeb)
+                    OutlinedButton.icon(
+                      onPressed: _busy ? null : _upload,
+                      icon: const Icon(Icons.upload_outlined),
+                      label: const Text('Upload image'),
+                    ),
+                ],
+              ),
+              TextField(
+                controller: _image,
+                onChanged: (value) => setState(() => _draft['image'] = value),
+                decoration: const InputDecoration(
+                  labelText: 'Item image URL or bundled asset path',
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     ],

@@ -91,16 +91,7 @@ class _SpecimenDetailScreenState extends State<SpecimenDetailScreen> {
                         child: Center(
                           child: Padding(
                             padding: const EdgeInsets.all(24),
-                            child: Image.asset(
-                              specimen.item.asset,
-                              fit: BoxFit.contain,
-                              semanticLabel: specimen.name,
-                              errorBuilder: (_, _, _) => Icon(
-                                classificationIcon(specimen.category),
-                                size: 64,
-                                color: wasteBinColor(specimen.category),
-                              ),
-                            ),
+                            child: ArchiveSpecimenImage(specimen: specimen),
                           ),
                         ),
                       ),
@@ -168,7 +159,10 @@ class _SpecimenDetailScreenState extends State<SpecimenDetailScreen> {
       backgroundColor: GameColors.deep,
       appBar: AppBar(
         backgroundColor: GameColors.deep,
-        title: Text('Specimen Inspection', style: GameType.text(19, weight: 810)),
+        title: Text(
+          'Specimen Inspection',
+          style: GameType.text(19, weight: 810),
+        ),
         actions: [
           IconButton(
             key: const ValueKey('specimen-bookmark-btn'),
@@ -234,16 +228,7 @@ class _SpecimenDetailScreenState extends State<SpecimenDetailScreen> {
                                   ),
                                 ),
                                 padding: const EdgeInsets.all(22),
-                                child: Image.asset(
-                                  specimen.item.asset,
-                                  fit: BoxFit.contain,
-                                  semanticLabel: specimen.name,
-                                  errorBuilder: (_, _, _) => Icon(
-                                    classificationIcon(specimen.category),
-                                    size: 54,
-                                    color: color,
-                                  ),
-                                ),
+                                child: ArchiveSpecimenImage(specimen: specimen),
                               ),
                             ),
                             Positioned(
@@ -255,7 +240,9 @@ class _SpecimenDetailScreenState extends State<SpecimenDetailScreen> {
                                   vertical: 6,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: GameColors.deep.withValues(alpha: 0.85),
+                                  color: GameColors.deep.withValues(
+                                    alpha: 0.85,
+                                  ),
                                   borderRadius: BorderRadius.circular(10),
                                   border: Border.all(color: GameColors.edge),
                                 ),
@@ -423,14 +410,14 @@ class _SpecimenDetailScreenState extends State<SpecimenDetailScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    specimen.item.explanation,
+                    specimen.description,
                     style: GameType.text(14.5, height: 1.35),
                   ),
                   if (specimen.item.recognitionTip case final tip?) ...[
                     const SizedBox(height: 10),
                     _LabeledNote('RECOGNITION CUE', tip),
                   ],
-                  if (specimen.item.disposalMethod case final disposal?) ...[
+                  if (specimen.disposalGuidance case final disposal?) ...[
                     const SizedBox(height: 10),
                     _LabeledNote('PROPER DISPOSAL', disposal),
                   ],
@@ -463,12 +450,20 @@ class _SpecimenDetailScreenState extends State<SpecimenDetailScreen> {
                       specimen.info.commonMistakes,
                     ),
                   ],
-                  if (specimen.item.handlingPrecaution case final safety?) ...[
+                  if (specimen.safetyReminder case final safety?) ...[
                     const SizedBox(height: 10),
                     _LabeledNote(
                       'SAFETY PRECAUTION',
                       safety,
                       color: const Color(0xFFF8ADA3),
+                    ),
+                  ],
+                  if (specimen.education['sources'] case final sources?) ...[
+                    const SizedBox(height: 10),
+                    _LabeledNote(
+                      'EDUCATIONAL SOURCES',
+                      sources,
+                      selectable: true,
                     ),
                   ],
                 ],
@@ -555,16 +550,25 @@ class _MiniStat extends StatelessWidget {
     children: [
       Text(label, style: GameType.label(10)),
       const SizedBox(height: 2),
-      Text(value, style: GameType.text(16, weight: 800, color: GameColors.gold)),
+      Text(
+        value,
+        style: GameType.text(16, weight: 800, color: GameColors.gold),
+      ),
     ],
   );
 }
 
 class _LabeledNote extends StatelessWidget {
-  const _LabeledNote(this.label, this.text, {this.color = GameColors.mint});
+  const _LabeledNote(
+    this.label,
+    this.text, {
+    this.color = GameColors.mint,
+    this.selectable = false,
+  });
   final String label;
   final String text;
   final Color color;
+  final bool selectable;
 
   @override
   Widget build(BuildContext context) => Column(
@@ -572,7 +576,10 @@ class _LabeledNote extends StatelessWidget {
     children: [
       Text(label, style: GameType.label(10.5, color: color)),
       const SizedBox(height: 3),
-      Text(text, style: GameType.text(13.5, color: GameColors.ink, height: 1.32)),
+      if (selectable)
+        SelectableText(text, style: GameType.text(13.5, height: 1.32))
+      else
+        Text(text, style: GameType.text(13.5, height: 1.32)),
     ],
   );
 }

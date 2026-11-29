@@ -1,10 +1,11 @@
 import 'dart:convert';
 import 'dart:ui' show ImageDescriptor, ImmutableBuffer;
 
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart' show kDebugMode, kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'features/waste_items/waste_image_picker_stub.dart'
@@ -25,10 +26,16 @@ part 'features/level_management/level_management.dart';
 part 'features/level_management/campaign_data.dart';
 part 'features/level_management/campaign_editor.dart';
 part 'features/waste_items/waste_items.dart';
+part 'features/waste_items/archive_guidance.dart';
+part 'features/waste_items/archive_content.dart';
+part 'features/waste_items/archive_submodules.dart';
 part 'features/waste_items/waste_library_data.dart';
 part 'features/waste_items/waste_item_editor.dart';
 part 'features/waste_categories/waste_categories.dart';
 part 'features/quiz_management/quiz_management.dart';
+part 'features/quiz_management/quiz_bank_data.dart';
+part 'features/quiz_management/bundled_quiz_bank.dart';
+part 'features/quiz_management/quiz_question_editor.dart';
 part 'features/leaderboard/leaderboard.dart';
 part 'features/reports_analytics/reports_analytics.dart';
 part 'features/game_configuration/game_configuration.dart';
@@ -38,8 +45,51 @@ part 'features/public_site/turtle_mascot.dart';
 part 'features/public_site/about_page.dart';
 part 'features/public_site/public_home_page.dart';
 
-void main() {
-  runApp(const MyApp());
+Future<void> main() async {
+  var url = const String.fromEnvironment('ECOSORT_SUPABASE_URL');
+  var publishableKey = const String.fromEnvironment(
+    'ECOSORT_SUPABASE_PUBLISHABLE_KEY',
+  );
+  if (url.isEmpty &&
+      publishableKey.isEmpty &&
+      kDebugMode &&
+      kIsWeb &&
+      const {'localhost', '127.0.0.1', '::1'}.contains(Uri.base.host)) {
+    final file = Uri.base.resolve('supabase.local.json');
+    try {
+      final response = await http.get(file).timeout(const Duration(seconds: 3));
+      if (response.statusCode == 200 &&
+          response.headers['content-type']?.contains('application/json') ==
+              true) {
+        final config = _gameObject(jsonDecode(utf8.decode(response.bodyBytes)));
+        url = config['ECOSORT_SUPABASE_URL'] as String? ?? '';
+        publishableKey =
+            config['ECOSORT_SUPABASE_PUBLISHABLE_KEY'] as String? ?? '';
+      }
+    } on Exception catch (error) {
+      debugPrint(
+        'Could not load local Supabase settings: ${error.runtimeType}',
+      );
+    }
+  }
+  if (url.isEmpty && publishableKey.isEmpty) {
+    runApp(const MyApp());
+    return;
+  }
+  if (url.isEmpty || !publishableKey.startsWith('sb_publishable_')) {
+    throw StateError(
+      'Set the Supabase project URL and publishable key together.',
+    );
+  }
+  WidgetsFlutterBinding.ensureInitialized();
+  final supabase = await Supabase.initialize(
+    url: url,
+    publishableKey: publishableKey,
+    authOptions: const FlutterAuthClientOptions(
+      localStorage: EmptyLocalStorage(),
+    ),
+  );
+  runApp(MyApp(supabase: supabase.client));
 }
 
 const _background = Color(0xFFF6F8F6);
@@ -49,10 +99,16 @@ const _muted = Color(0xFF7C8981);
 const _accent = Color(0xFF18894F);
 
 class MyApp extends StatelessWidget {
-  const MyApp({super.key, this.startAtAdmin = false, this.autoAnimate = true});
+  const MyApp({
+    super.key,
+    this.startAtAdmin = false,
+    this.autoAnimate = true,
+    this.supabase,
+  });
 
   final bool startAtAdmin;
   final bool autoAnimate;
+  final SupabaseClient? supabase;
 
   @override
   Widget build(BuildContext context) {
@@ -80,8 +136,8 @@ class MyApp extends StatelessWidget {
         );
       },
       home: startAtAdmin
-          ? const _LoginPage()
-          : PublicHomePage(autoAnimate: autoAnimate),
+          ? _LoginPage(supabase: supabase)
+          : PublicHomePage(autoAnimate: autoAnimate, supabase: supabase),
     );
   }
 }
@@ -123,6 +179,9 @@ class AdminDashboard extends StatefulWidget {
     this.gamesClient,
     this.wasteApiUrl = const String.fromEnvironment('ECOSORT_WASTE_API_URL'),
     this.wasteClient,
+    this.quizApiUrl = const String.fromEnvironment('ECOSORT_QUIZ_API_URL'),
+    this.quizClient,
+    this.supabase,
   });
 
   final String dashboardApiUrl;
@@ -133,6 +192,9 @@ class AdminDashboard extends StatefulWidget {
   final http.Client? gamesClient;
   final String wasteApiUrl;
   final http.Client? wasteClient;
+  final String quizApiUrl;
+  final http.Client? quizClient;
+  final SupabaseClient? supabase;
 
   @override
   State<AdminDashboard> createState() => _AdminDashboardState();
@@ -157,11 +219,13 @@ class _AdminDashboardState extends State<AdminDashboard> {
   void didUpdateWidget(covariant AdminDashboard oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.dashboardApiUrl != oldWidget.dashboardApiUrl ||
-        widget.dashboardClient != oldWidget.dashboardClient) {
+        widget.dashboardClient != oldWidget.dashboardClient ||
+        widget.supabase != oldWidget.supabase) {
       _loadDashboard();
     }
     if (widget.playersApiUrl != oldWidget.playersApiUrl ||
-        widget.playersClient != oldWidget.playersClient) {
+        widget.playersClient != oldWidget.playersClient ||
+        widget.supabase != oldWidget.supabase) {
       _playersRequest = null;
       _playerPage = 0;
     }
@@ -174,6 +238,11 @@ class _AdminDashboardState extends State<AdminDashboard> {
     if (widget.wasteApiUrl != oldWidget.wasteApiUrl ||
         widget.wasteClient != oldWidget.wasteClient) {
       _reloadWaste();
+    }
+    if (widget.quizApiUrl != oldWidget.quizApiUrl ||
+        widget.quizClient != oldWidget.quizClient ||
+        widget.supabase != oldWidget.supabase) {
+      _reloadQuizBank();
     }
   }
 
@@ -204,6 +273,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
   void dispose() {
     _playerSearch.dispose();
     _wasteSearch.dispose();
+    _quizSearch.dispose();
     _playerTableScroll.dispose();
     super.dispose();
   }
@@ -220,7 +290,13 @@ class _AdminDashboardState extends State<AdminDashboard> {
   Future<_GameCatalog?>? _libraryGameRequest;
   bool _savingWaste = false;
   final _WasteCategoryCatalog _wasteCategoryCatalog = _WasteCategoryCatalog();
-  final _QuizQuestionBank _quizQuestionBank = _QuizQuestionBank();
+  Future<_QuizBank?>? _quizRequest;
+  final _quizSearch = TextEditingController();
+  String? _quizTopic;
+  String? _quizFormat;
+  String? _quizStatus;
+  int _quizPage = 0;
+  bool _savingQuiz = false;
   final _LeaderboardData _leaderboardData = _LeaderboardData();
   final _ReportsAnalyticsData _reportsAnalyticsData = _ReportsAnalyticsData();
   late final _gameCatalog = _GameCatalog.load();
@@ -475,10 +551,28 @@ class _AdminDashboardState extends State<AdminDashboard> {
       (_AdminModule.levels, final section) => _levelManagementModule(section),
       (_AdminModule.waste, null) => _wasteItemsModule(),
       (_AdminModule.waste, 'Categories') => _wasteCategoriesModule(),
-      (_AdminModule.quiz, null || 'Question Bank' || 'Topics') =>
-        _quizManagementModule(),
-      (_AdminModule.archive, null || 'Specimens') => _wasteArchive(),
-      (_AdminModule.archive, 'Quick Reference') => const _WasteSortingGuide(),
+      (_AdminModule.quiz, final section) => _quizManagementModule(section),
+      (_AdminModule.archive, null || 'Specimen Library') => _wasteArchive(),
+      (_AdminModule.archive, 'Classification Guide') => _ArchiveContentPanel(
+        key: const ValueKey('archive-classifications'),
+        client: widget.supabase,
+        kind: _ArchiveKind.classification,
+      ),
+      (_AdminModule.archive, 'Learning Articles') => _ArchiveContentPanel(
+        key: const ValueKey('archive-articles'),
+        client: widget.supabase,
+        kind: _ArchiveKind.article,
+      ),
+      (_AdminModule.archive, 'Quick Reference') => _ArchiveQuickReference(
+        client: widget.supabase,
+      ),
+      (_AdminModule.archive, 'Discovery Analytics' || 'Mastery Analytics') =>
+        _ArchiveAnalytics(
+          client: widget.supabase,
+          library: _wasteLibrary,
+          mastery: _visibleAdminSection == 'Mastery Analytics',
+          key: ValueKey(_visibleAdminSection),
+        ),
       (_AdminModule.leaderboards, null || 'Rankings') ||
       (
         _AdminModule.reports,

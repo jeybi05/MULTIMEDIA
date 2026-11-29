@@ -18,6 +18,7 @@ import '../expedition/expedition_ui.dart';
 import '../games/games_screen.dart';
 import '../guide/data/archive_repository.dart';
 import '../guide/eco_archive_flow.dart';
+import '../guide/data/published_archive_content.dart';
 import '../leaderboard/data/leaderboard_repository.dart';
 import '../leaderboard/data/local_leaderboard_repository.dart';
 import '../leaderboard/outpost_records_flow.dart';
@@ -582,6 +583,7 @@ class _LobbyScreenState extends State<LobbyScreen> {
                                   key: _guideFlowKey,
                                   navigatorKey: _guideNavKey,
                                   repository: _archiveRepository,
+                                  loadPublishedContent: loadPublishedArchiveContent,
                                 ),
                               )
                             else

@@ -342,35 +342,28 @@ class _WasteCategoryHeader extends StatelessWidget {
   const _WasteCategoryHeader();
 
   @override
-  Widget build(BuildContext context) => const Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Row(
+  Widget build(BuildContext context) => const _PlayerSurface(
+    child: Padding(
+      padding: EdgeInsets.all(22),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 8,
         children: [
-          Icon(Icons.circle, size: 6, color: _accent),
-          SizedBox(width: 6),
           Text(
-            'ENVIRONMENTAL TAXONOMY · FOUR CORE STREAMS',
+            'Official waste categories',
             style: TextStyle(
-              color: _accent,
-              fontSize: 9,
-              fontWeight: FontWeight.w700,
-              letterSpacing: .6,
+              color: _adminRail,
+              fontSize: 28,
+              fontWeight: FontWeight.w800,
             ),
+          ),
+          Text(
+            'Manage educational guidance and artwork for the four categories used by Waste Catcher.',
+            style: TextStyle(color: _adminRailSelected),
           ),
         ],
       ),
-      SizedBox(height: 7),
-      Text(
-        'Make sorting streams unmistakable.',
-        style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
-      ),
-      SizedBox(height: 4),
-      Text(
-        'Define official color standards, material acceptance rules, and preparation protocols aligned with local ecological waste management guidance.',
-        style: TextStyle(color: _muted, fontSize: 10),
-      ),
-    ],
+    ),
   );
 }
 
@@ -415,7 +408,7 @@ class _WasteCategoryCard extends StatelessWidget {
             ),
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(13, 11, 10, 10),
+            padding: const EdgeInsets.all(14),
             child: Row(
               children: [
                 if (category.artwork.isNotEmpty)
@@ -424,27 +417,9 @@ class _WasteCategoryCard extends StatelessWidget {
                   Icon(Icons.circle, size: 9, color: category.color),
                 const SizedBox(width: 7),
                 Expanded(
-                  child: Text(
-                    category.name,
-                    style: const TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 6,
-                    vertical: 4,
-                  ),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFF7F9FA),
-                    border: Border.all(color: _border),
-                    borderRadius: BorderRadius.circular(5),
-                  ),
-                  child: Text(
-                    '$activeItems active items',
-                    style: const TextStyle(fontSize: 12),
+                  child: _WasteCell(
+                    title: category.name,
+                    detail: '$activeItems published specimens',
                   ),
                 ),
               ],
@@ -467,7 +442,7 @@ class _WasteCategoryCard extends StatelessWidget {
                 const SizedBox(height: 11),
                 const _CategoryLabel(
                   icon: Icons.check_rounded,
-                  text: 'Accepted Examples:',
+                  text: 'Accepted examples',
                   color: _accent,
                 ),
                 const SizedBox(height: 5),
@@ -475,8 +450,8 @@ class _WasteCategoryCard extends StatelessWidget {
                 const SizedBox(height: 10),
                 const _CategoryLabel(
                   icon: Icons.back_hand_rounded,
-                  text: 'Handling & Prep:',
-                  color: Color(0xFF4382E8),
+                  text: 'Handling and preparation',
+                  color: _adminRailSelected,
                 ),
                 const SizedBox(height: 5),
                 _CategoryTextBox(text: category.preparation),
@@ -487,34 +462,18 @@ class _WasteCategoryCard extends StatelessWidget {
           Container(
             color: const Color(0xFFF8FAF8),
             padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
-            child: Row(
+            child: Wrap(
+              spacing: 10,
+              runSpacing: 6,
               children: [
                 TextButton(
                   onPressed: onViewItems,
-                  style: TextButton.styleFrom(
-                    foregroundColor: const Color(0xFF526159),
-                    padding: EdgeInsets.zero,
-                    textStyle: const TextStyle(
-                      fontSize: 12,
-                      decoration: TextDecoration.underline,
-                    ),
-                  ),
                   child: const Text('View items'),
                 ),
-                const Spacer(),
                 OutlinedButton.icon(
                   onPressed: onEdit,
                   icon: const Icon(Icons.edit_outlined, size: 12),
                   label: const Text('Edit Guidance'),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: const Color(0xFF526159),
-                    side: const BorderSide(color: Color(0xFFA3ADA7)),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 7,
-                    ),
-                    textStyle: const TextStyle(fontSize: 8),
-                  ),
                 ),
               ],
             ),

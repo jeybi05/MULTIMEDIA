@@ -5,7 +5,9 @@ extension _PlayerManagementPage on _AdminDashboardState {
 
   _PlayerService? get _playersService {
     final url = widget.playersApiUrl.trim();
-    return url.isEmpty ? null : _PlayerService(url, widget.playersClient);
+    if (url.isNotEmpty) return _PlayerService(url, widget.playersClient);
+    final database = widget.supabase;
+    return database == null ? null : _PlayerService.supabase(database);
   }
 
   Widget _playerManagementPage() {
@@ -89,6 +91,11 @@ extension _PlayerManagementPage on _AdminDashboardState {
                     const Text(
                       'Demo roster · Changes stay in this console session.',
                       style: TextStyle(color: _adminRailText, height: 1.4),
+                    )
+                  else if (service.supabase != null)
+                    const Text(
+                      'Supabase accounts and submitted online quiz attempts',
+                      style: TextStyle(color: _adminRailText, height: 1.4),
                     ),
                 ],
               ),
@@ -132,6 +139,8 @@ extension _PlayerManagementPage on _AdminDashboardState {
               child: Text(
                 roster == null
                     ? 'Player records are unavailable. Refresh to try again.'
+                    : roster.players.isEmpty
+                    ? 'No player accounts have been registered yet.'
                     : 'No players match the selected filters.',
                 style: const TextStyle(color: _muted),
               ),
@@ -362,7 +371,10 @@ extension _PlayerManagementPage on _AdminDashboardState {
                       isExpanded: true,
                       items: [
                         for (final column in _PlayerColumn.values.where(
-                          (column) => column.sortable,
+                          (column) =>
+                              column.sortable &&
+                              (column != _PlayerColumn.quizAttempts ||
+                                  service?.supabase != null),
                         ))
                           DropdownMenuItem(
                             value: column,
@@ -444,18 +456,23 @@ extension _PlayerManagementPage on _AdminDashboardState {
   }
 
   Widget _playerTable(List<_Player> players, _PlayerService? service) {
-    const primaryColumns = [
+    final connected = service?.supabase != null;
+    final primaryColumns = [
       _PlayerColumn.avatar,
       _PlayerColumn.fullName,
       _PlayerColumn.id,
       _PlayerColumn.status,
       _PlayerColumn.actions,
-      _PlayerColumn.gamesPlayed,
+      connected ? _PlayerColumn.quizAttempts : _PlayerColumn.gamesPlayed,
     ];
     final columns = [
       ...primaryColumns,
       ..._PlayerColumn.values.where(
-        (column) => !primaryColumns.contains(column),
+        (column) =>
+            !primaryColumns.contains(column) &&
+            (connected
+                ? column != _PlayerColumn.gamesPlayed
+                : column != _PlayerColumn.quizAttempts),
       ),
     ];
     return DividerTheme(
@@ -590,8 +607,13 @@ extension _PlayerManagementPage on _AdminDashboardState {
 
   Future<void> _exportPlayersCsv(List<_Player> players) async {
     const excluded = {_PlayerColumn.avatar, _PlayerColumn.actions};
+    final useQuizAttempts = _playersService?.supabase != null;
     final columns = _PlayerColumn.values.where(
-      (column) => !excluded.contains(column),
+      (column) =>
+          !excluded.contains(column) &&
+          (useQuizAttempts
+              ? column != _PlayerColumn.gamesPlayed
+              : column != _PlayerColumn.quizAttempts),
     );
     String escapeCell(String raw) {
       final value =
@@ -665,7 +687,7 @@ extension _PlayerManagementPage on _AdminDashboardState {
 }
 
 class _PlayerSurface extends StatelessWidget {
-  const _PlayerSurface({required this.child});
+  const _PlayerSurface({super.key, required this.child});
 
   final Widget child;
 
@@ -755,6 +777,10 @@ class _PlayerStatusLabel extends StatelessWidget {
   Widget build(BuildContext context) {
     final (foreground, background) = switch (status) {
       _PlayerStatus.active => (_adminRailSelected, _expeditionMint),
+      _PlayerStatus.pending => (
+        const Color(0xFF755617),
+        const Color(0xFFFFF3D5),
+      ),
       _PlayerStatus.suspended => (
         const Color(0xFF774B00),
         const Color(0xFFFFF1D5),
