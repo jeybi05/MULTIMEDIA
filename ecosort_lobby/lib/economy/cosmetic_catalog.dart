@@ -70,6 +70,8 @@ class CosmeticItem {
     this.art,
     this.color,
     this.unlock,
+    this.description = '',
+    this.offerArt,
   });
   final String id, name;
   final EquipmentSlot slot;
@@ -77,6 +79,8 @@ class CosmeticItem {
   final int? price;
   final bool included;
   final String? art, unlock;
+  final String description;
+  final String? offerArt;
   final Color? color;
 
   String get requirement => included
@@ -424,7 +428,11 @@ final itemsById = {for (final item in cosmeticCatalog) item.id: item};
 CosmeticItem? equippedCosmetic(EcoAccount? account, EquipmentSlot slot) {
   final item = itemsById[account?.equipped[slot.name]];
   if (item == null || item.slot != slot) return null;
-  return item.included || account!.owned.containsKey(item.id) ? item : null;
+  return item.included ||
+          account!.owned.containsKey(item.id) ||
+          account.includedItems.contains(item.id)
+      ? item
+      : null;
 }
 
 CosmeticItem? defaultCosmetic(EquipmentSlot slot) => cosmeticCatalog

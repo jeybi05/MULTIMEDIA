@@ -54,6 +54,16 @@ class HallOfHonorsScreen extends StatelessWidget {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(16, 6, 16, 28),
             children: [
+              if (snapshot.pendingSessions > 0)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: Text(
+                    '${snapshot.pendingSessions} campaign results awaiting sync. Honor progress below is confirmed.',
+                    style: GameType.text(13),
+                  ),
+                ),
+              if (snapshot.items.isEmpty)
+                const Text('No honors are currently available.'),
               // Cinematic Hall of Honors Hero
               OutpostFrame(
                 accent: false,

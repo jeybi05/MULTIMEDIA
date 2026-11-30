@@ -119,7 +119,7 @@ class _EcoShopScreenState extends State<EcoShopScreen> {
     return visible;
   }
 
-  CosmeticItem _featuredItem(EcoAccount account) {
+  CosmeticItem? _featuredItem(EcoAccount account) {
     const spotlightIds = [
       'bins-gold',
       'arena-ocean',
@@ -128,13 +128,18 @@ class _EcoShopScreenState extends State<EcoShopScreen> {
       'mascot-rainforest',
     ];
     for (final id in spotlightIds) {
-      final item = itemsById[id];
-      if (item != null && !widget.store.owns(account, item)) return item;
+      final item = widget.store.offer(id);
+      if (item != null &&
+          item.price != null &&
+          !widget.store.owns(account, item)) {
+        return item;
+      }
     }
-    return cosmeticCatalog.firstWhere(
-      (item) => !widget.store.owns(account, item) && item.price != null,
-      orElse: () => itemsById['bins-gold'] ?? cosmeticCatalog.first,
-    );
+    return widget.store.catalog
+        .where(
+          (item) => !widget.store.owns(account, item) && item.price != null,
+        )
+        .firstOrNull;
   }
 
   Future<void> _refresh() async {
@@ -142,7 +147,11 @@ class _EcoShopScreenState extends State<EcoShopScreen> {
     setState(() {
       _data = load;
     });
-    await load;
+    try {
+      await load;
+    } on Exception {
+      // The page displays its retry state.
+    }
   }
 
   Future<void> _navigate(EcoPage page) async {
@@ -167,7 +176,18 @@ class _EcoShopScreenState extends State<EcoShopScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: outpostAppBar(context, title: widget.page.title),
+    appBar: outpostAppBar(
+      context,
+      title: widget.page.title,
+      actions: [
+        if (widget.store.shared)
+          IconButton(
+            onPressed: _refresh,
+            tooltip: 'Refresh wallet and offers',
+            icon: const Icon(Icons.refresh),
+          ),
+      ],
+    ),
     body: OutpostBackdrop(
       child: SafeArea(
         top: false,
@@ -188,7 +208,7 @@ class _EcoShopScreenState extends State<EcoShopScreen> {
               return const Center(child: CircularProgressIndicator());
             }
             final collection = widget.page == EcoPage.collection;
-            final owned = cosmeticCatalog.where(
+            final owned = widget.store.catalog.where(
               (item) => widget.store.owns(account, item),
             );
             final equippedMap = <EquipmentSlot, CosmeticItem?>{
@@ -207,7 +227,7 @@ class _EcoShopScreenState extends State<EcoShopScreen> {
                   ? owned.where(
                       (item) => !_equippedOnly || equippedIds.contains(item.id),
                     )
-                  : cosmeticCatalog,
+                  : widget.store.catalog,
               slot: _slot,
               rarity: _rarity,
               search: _search,
@@ -232,6 +252,33 @@ class _EcoShopScreenState extends State<EcoShopScreen> {
                   padding: const EdgeInsets.fromLTRB(14, 10, 14, 24),
                   children: [
                     _buildHeader(context, account, owned.length, equippedIds),
+                    if (widget.store.shared && widget.page == EcoPage.wallet)
+                      FutureBuilder(
+                        future: widget.store.progress.campaignSyncState(),
+                        builder: (context, snapshot) {
+                          final pending = snapshot.data?.pending.length ?? 0;
+                          final rejected =
+                              snapshot.data?.delivery.values
+                                  .where((entry) => entry.rejection != null)
+                                  .length ??
+                              0;
+                          if (pending == 0 && rejected == 0) {
+                            return const SizedBox.shrink();
+                          }
+                          return Padding(
+                            padding: const EdgeInsets.only(top: 10),
+                            child: Text(
+                              [
+                                if (pending > 0)
+                                  '$pending campaign results awaiting server review.',
+                                if (rejected > 0)
+                                  '$rejected campaign results could not sync and are saved on this device.',
+                              ].join(' '),
+                              style: GameType.text(13),
+                            ),
+                          );
+                        },
+                      ),
                     const SizedBox(height: 10),
                     if (widget.page == EcoPage.wallet)
                       ..._buildWalletBody(context, account)
@@ -325,6 +372,7 @@ class _EcoShopScreenState extends State<EcoShopScreen> {
   ) {
     final collection = widget.page == EcoPage.collection;
     final wallet = widget.page == EcoPage.wallet;
+    final catalogSize = widget.store.catalog.length;
     final textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
     return Container(
       decoration: outpostGlass(
@@ -357,7 +405,7 @@ class _EcoShopScreenState extends State<EcoShopScreen> {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        '$ownedCount / ${cosmeticCatalog.length} items owned · ${equippedIds.nonNulls.length} equipped',
+                        '$ownedCount / $catalogSize items owned · ${equippedIds.nonNulls.length} equipped',
                         style: GameType.text(12.5, color: OutpostColors.mist),
                       ),
                     ],
@@ -390,7 +438,7 @@ class _EcoShopScreenState extends State<EcoShopScreen> {
                 ],
                 const SizedBox(height: 9),
                 AnimatedMeter(
-                  value: ownedCount / cosmeticCatalog.length,
+                  value: catalogSize == 0 ? 0 : ownedCount / catalogSize,
                   label: 'Collection progress',
                   tint: OutpostColors.lime,
                   height: 6,
@@ -523,99 +571,92 @@ class _EcoShopScreenState extends State<EcoShopScreen> {
     );
   }
 
-  Widget _buildSearchAndFilters(BuildContext context, bool collection) =>
-      Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+  Widget _buildSearchAndFilters(
+    BuildContext context,
+    bool collection,
+  ) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Row(
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: TextField(
-                  key: const ValueKey('eco-item-search'),
-                  onChanged: (value) => setState(() => _search = value),
-                  style: GameType.text(14),
-                  decoration: InputDecoration(
-                    isDense: true,
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 10,
-                    ),
-                    labelText: collection
-                        ? 'Search your collection'
-                        : 'Search Eco Shop',
-                    prefixIcon: const Icon(Icons.search_rounded, size: 20),
-                    filled: true,
-                    fillColor: OutpostColors.well,
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                  ),
+          Expanded(
+            child: TextField(
+              key: const ValueKey('eco-item-search'),
+              onChanged: (value) => setState(() => _search = value),
+              style: GameType.text(14),
+              decoration: InputDecoration(
+                isDense: true,
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 10,
+                ),
+                labelText: collection
+                    ? 'Search your collection'
+                    : 'Search Eco Shop',
+                prefixIcon: const Icon(Icons.search_rounded, size: 20),
+                filled: true,
+                fillColor: OutpostColors.well,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(14),
                 ),
               ),
-              if (collection) ...[
-                const SizedBox(width: 8),
-                FilterChip(
-                  label: const Text('Equipped'),
-                  selected: _equippedOnly,
-                  onSelected: (value) => setState(() => _equippedOnly = value),
-                ),
-              ],
-            ],
-          ),
-          const SizedBox(height: 6),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
-                _CompactDropdown<CosmeticRarity?>(
-                  value: _rarity,
-                  items: [
-                    const DropdownMenuItem(
-                      value: null,
-                      child: Text('All rarities'),
-                    ),
-                    for (final rarity in CosmeticRarity.values)
-                      DropdownMenuItem(
-                        value: rarity,
-                        child: Text(rarity.label),
-                      ),
-                  ],
-                  onChanged: (value) => setState(() => _rarity = value),
-                ),
-                if (!collection) ...[
-                  const SizedBox(width: 8),
-                  _CompactDropdown<_ShopAvailability>(
-                    value: _availability,
-                    items: [
-                      for (final choice in _ShopAvailability.values)
-                        DropdownMenuItem(
-                          value: choice,
-                          child: Text(choice.label),
-                        ),
-                    ],
-                    onChanged: (value) => setState(
-                      () => _availability = value ?? _ShopAvailability.all,
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  _CompactDropdown<_ShopOrder>(
-                    value: _order,
-                    items: [
-                      for (final choice in _ShopOrder.values)
-                        DropdownMenuItem(
-                          value: choice,
-                          child: Text(choice.label),
-                        ),
-                    ],
-                    onChanged: (value) =>
-                        setState(() => _order = value ?? _ShopOrder.featured),
-                  ),
-                ],
-              ],
             ),
           ),
+          if (collection) ...[
+            const SizedBox(width: 8),
+            FilterChip(
+              label: const Text('Equipped'),
+              selected: _equippedOnly,
+              onSelected: (value) => setState(() => _equippedOnly = value),
+            ),
+          ],
         ],
-      );
+      ),
+      const SizedBox(height: 6),
+      SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          children: [
+            _CompactDropdown<CosmeticRarity?>(
+              value: _rarity,
+              items: [
+                const DropdownMenuItem(
+                  value: null,
+                  child: Text('All rarities'),
+                ),
+                for (final rarity in CosmeticRarity.values)
+                  DropdownMenuItem(value: rarity, child: Text(rarity.label)),
+              ],
+              onChanged: (value) => setState(() => _rarity = value),
+            ),
+            if (!collection) ...[
+              const SizedBox(width: 8),
+              _CompactDropdown<_ShopAvailability>(
+                value: _availability,
+                items: [
+                  for (final choice in _ShopAvailability.values)
+                    DropdownMenuItem(value: choice, child: Text(choice.label)),
+                ],
+                onChanged: (value) => setState(
+                  () => _availability = value ?? _ShopAvailability.all,
+                ),
+              ),
+              const SizedBox(width: 8),
+              _CompactDropdown<_ShopOrder>(
+                value: _order,
+                items: [
+                  for (final choice in _ShopOrder.values)
+                    DropdownMenuItem(value: choice, child: Text(choice.label)),
+                ],
+                onChanged: (value) =>
+                    setState(() => _order = value ?? _ShopOrder.featured),
+              ),
+            ],
+          ],
+        ),
+      ),
+    ],
+  );
 
   List<Widget> _buildWalletBody(BuildContext context, EcoAccount account) => [
     LayoutBuilder(
@@ -685,9 +726,8 @@ class _EcoShopScreenState extends State<EcoShopScreen> {
       if (!_walletPurchasesOnly || row.type == EcoTransactionType.purchase)
         EcoTransactionCard(
           row: row,
-          dateLabel: MaterialLocalizations.of(
-            context,
-          ).formatMediumDate(row.at.toLocal()),
+          dateLabel: MaterialLocalizations.of(context)
+              .formatMediumDate(row.at.toLocal()),
         ),
     if (_walletPurchasesOnly && account.spent == 0)
       Container(
@@ -713,6 +753,7 @@ class _HeaderShortcut extends StatelessWidget {
   final String label;
   final IconData icon;
   final VoidCallback onPressed;
+
   /// When true the button stretches to fill the available width (used in
   /// a Row+Expanded layout so both shortcuts are equal width).
   final bool expand;
@@ -1328,7 +1369,18 @@ class _CardArtwork extends StatelessWidget {
   final PlayerSummary player;
 
   @override
-  Widget build(BuildContext context) => switch (item.slot) {
+  Widget build(BuildContext context) {
+    final artwork = item.offerArt;
+    return artwork == null
+        ? _bundled()
+        : Image.network(
+            artwork,
+            fit: BoxFit.contain,
+            errorBuilder: (_, _, _) => _bundled(),
+          );
+  }
+
+  Widget _bundled() => switch (item.slot) {
     EquipmentSlot.mazeTheme => Padding(
       padding: const EdgeInsets.all(4),
       child: MazeThemePreview(color: item.included ? null : item.color),
@@ -1505,10 +1557,7 @@ class _FittingPreview extends StatelessWidget {
                   player.rank.toUpperCase(),
                   style: outpostLabel(10.5, color: GameColors.gold),
                 ),
-                Text(
-                  player.displayName,
-                  style: GameType.text(20, weight: 820),
-                ),
+                Text(player.displayName, style: GameType.text(20, weight: 820)),
               ],
             ),
           ),
@@ -1527,10 +1576,7 @@ class _FittingPreview extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(
-              player.displayName,
-              style: GameType.text(18, weight: 820),
-            ),
+            Text(player.displayName, style: GameType.text(18, weight: 820)),
             const SizedBox(height: 4),
             Text(
               item.included ? 'No cosmetic title' : item.name,
@@ -1563,9 +1609,13 @@ class _ItemDetailsState extends State<_ItemDetails> {
   bool _busy = false;
   String? _message;
 
-  Future<void> _apply(EcoAccount account, bool owns, bool equipped) async {
+  Future<void> _apply(
+    CosmeticItem item,
+    EcoAccount account,
+    bool owns,
+    bool equipped,
+  ) async {
     if (_busy) return;
-    final item = widget.item;
     if (!owns && item.price != null) {
       final confirm = await showDialog<bool>(
         context: context,
@@ -1581,7 +1631,7 @@ class _ItemDetailsState extends State<_ItemDetails> {
     try {
       final result = owns
           ? await widget.store.equip(item.slot, equipped ? null : item.id)
-          : await widget.store.buy(item.id);
+          : await widget.store.buy(item.id, expectedPrice: item.price);
       if (!mounted) return;
       setState(() {
         _data = widget.store.load();
@@ -1591,6 +1641,8 @@ class _ItemDetailsState extends State<_ItemDetails> {
           EcoChange.success => equipped ? 'Default restored.' : 'Equipped.',
           EcoChange.insufficient => 'More EcoCoins are needed for this item.',
           EcoChange.alreadyOwned => 'This item is already in your collection.',
+          EcoChange.priceChanged =>
+            'The price changed. Review the current price and confirm again.',
           _ => 'This item is currently unavailable.',
         };
       });
@@ -1605,9 +1657,8 @@ class _ItemDetailsState extends State<_ItemDetails> {
 
   @override
   Widget build(BuildContext context) {
-    final item = widget.item;
     return Scaffold(
-      appBar: outpostAppBar(context, title: item.slot.label),
+      appBar: outpostAppBar(context, title: widget.item.slot.label),
       body: OutpostBackdrop(
         child: SafeArea(
           top: false,
@@ -1616,10 +1667,26 @@ class _ItemDetailsState extends State<_ItemDetails> {
             builder: (context, snapshot) {
               final account = snapshot.data;
               if (snapshot.hasError) {
-                return const Center(child: Text('The item could not load.'));
+                return Center(
+                  child: GameAction(
+                    'Retry item',
+                    onPressed: () {
+                      final load = widget.store.load();
+                      setState(() {
+                        _data = load;
+                      });
+                    },
+                  ),
+                );
               }
               if (account == null) {
                 return const Center(child: CircularProgressIndicator());
+              }
+              final item = widget.store.offer(widget.item.id);
+              if (item == null) {
+                return const Center(
+                  child: Text('This offer is currently unavailable.'),
+                );
               }
               final owns = widget.store.owns(account, item);
               final equipped =
@@ -1656,6 +1723,8 @@ class _ItemDetailsState extends State<_ItemDetails> {
                         ),
                         const SizedBox(height: 8),
                         OutpostTitle(item.name, size: 26),
+                        if (item.description.isNotEmpty)
+                          Text(item.description, style: GameType.text(14)),
                         const SizedBox(height: 12),
                         Container(
                           height: 205,
@@ -1667,7 +1736,9 @@ class _ItemDetailsState extends State<_ItemDetails> {
                             color: const Color(0xff062028),
                           ),
                           clipBehavior: Clip.antiAlias,
-                          child: _FittingPreview(item, widget.player),
+                          child: item.offerArt == null
+                              ? _FittingPreview(item, widget.player)
+                              : _CardArtwork(item, widget.player),
                         ),
                         const SizedBox(height: 12),
                         Text(
@@ -1681,6 +1752,11 @@ class _ItemDetailsState extends State<_ItemDetails> {
                               : item.requirement,
                           style: GameType.text(14, color: OutpostColors.mist),
                         ),
+                        if (account.owned[item.id] case final ownership?)
+                          Text(
+                            'Acquired ${MaterialLocalizations.of(context).formatMediumDate(ownership.at.toLocal())}',
+                            style: GameType.text(13, color: OutpostColors.mist),
+                          ),
                         if (!owns && item.price != null && !canAfford)
                           Padding(
                             padding: const EdgeInsets.only(top: 6),
@@ -1703,9 +1779,11 @@ class _ItemDetailsState extends State<_ItemDetails> {
                             onPressed:
                                 _busy ||
                                     !owns && !canAfford ||
-                                    equipped && item.included
+                                    equipped &&
+                                        item.id ==
+                                            defaultCosmetic(item.slot)?.id
                                 ? null
-                                : () => _apply(account, owns, equipped),
+                                : () => _apply(item, account, owns, equipped),
                           ),
                         if (_message case final message?)
                           Padding(

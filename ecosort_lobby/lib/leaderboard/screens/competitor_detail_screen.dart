@@ -64,7 +64,7 @@ class CompetitorDetailScreen extends StatelessWidget {
                     runSpacing: 10,
                     children: [
                       _PublicStat(
-                        'TOTAL SCORE',
+                        entry.metricLabel?.toUpperCase() ?? 'TOTAL SCORE',
                         compactNumber(entry.totalScore),
                         GameColors.gold,
                       ),

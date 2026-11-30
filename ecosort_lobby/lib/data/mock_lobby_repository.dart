@@ -7,6 +7,7 @@ import '../models/lobby_data.dart';
 import '../models/sorting_result.dart';
 import '../quiz/quiz_levels.dart';
 import '../quiz/quiz_session.dart';
+import 'campaign_configuration.dart';
 import 'lobby_repository.dart';
 import 'local_sorting_progress.dart';
 import 'mock_waste_catcher_levels.dart';
@@ -16,10 +17,33 @@ class MockLobbyRepository
         SortingProgressRepository,
         MazeProgressRepository,
         QuizProgressRepository {
-  const MockLobbyRepository({this.newPlayer = false, this.sortingProgress});
+  const MockLobbyRepository({
+    this.newPlayer = false,
+    this.sortingProgress,
+    this.levelPresentation,
+  });
 
   final bool newPlayer;
   final LocalSortingProgress? sortingProgress;
+  final Map<String, LevelPresentation>? levelPresentation;
+
+  bool replaceLevelPresentation(Map<String, LevelPresentation> levels) {
+    final current = levelPresentation;
+    if (current == null) return false;
+    if (current.length == levels.length && levels.entries.every((entry) {
+      final before = current[entry.key];
+      return before != null &&
+          before.title == entry.value.title &&
+          before.difficulty == entry.value.difficulty &&
+          before.available == entry.value.available;
+    })) {
+      return false;
+    }
+    current
+      ..clear()
+      ..addAll(levels);
+    return true;
+  }
 
   static final games = List<GameDefinition>.unmodifiable([
     GameDefinition(
@@ -88,6 +112,7 @@ class MockLobbyRepository
       economy: economy,
       player: PlayerSummary(
         displayName: savedProfile?.displayName ?? 'Mika Reyes',
+        username: await sortingProgress?.readPlayerUsername(),
         avatarId: avatar?.id ?? savedProfile?.avatarId ?? 'mika',
         avatarBorder: equippedCosmetic(
           economy,
@@ -129,7 +154,9 @@ class MockLobbyRepository
     final level = mode.levels
         .where((level) => level.selectionId == result.levelId)
         .firstOrNull;
-    if (level == null || mode.launchLevel(level) == null) return 0;
+    if (level == null || !level.published || level.state == LevelState.locked) {
+      return 0;
+    }
     return await sortingProgress?.record(
           result,
           alreadyCleared: level.state == LevelState.cleared,
@@ -144,7 +171,8 @@ class MockLobbyRepository
         .where((level) => level.selectionId == result.levelId)
         .firstOrNull;
     if (level == null ||
-        mode.launchLevel(level) == null ||
+        !level.published ||
+        level.state == LevelState.locked ||
         level.definition?.stage?.id != result.stageId) {
       return 0;
     }
@@ -168,7 +196,8 @@ class MockLobbyRepository
         .where((level) => level.selectionId == result.levelId)
         .firstOrNull;
     if (level == null ||
-        mode.launchLevel(level) == null ||
+        !level.published ||
+        level.state == LevelState.locked ||
         level.definition?.stage?.id != result.stageId) {
       return 0;
     }
@@ -218,7 +247,7 @@ class MockLobbyRepository
                 ? LevelState.available
                 : LevelState.locked,
             stars: completes[level.id] ?? 0,
-            definition: level,
+            definition: levelPresentation?[level.id]?.apply(level) ?? level,
             personalBestScore: _bestScore(
               attempts.where((entry) => entry.level == index + 1),
             ),

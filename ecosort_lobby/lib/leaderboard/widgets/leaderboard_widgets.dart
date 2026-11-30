@@ -375,7 +375,7 @@ class _PodiumSlot extends StatelessWidget {
     return Semantics(
       button: true,
       label:
-          'Rank $rank, ${entry.displayName}, ${compactNumber(entry.totalScore)} points',
+          'Rank $rank, ${entry.displayName}, ${compactNumber(entry.totalScore)} ${entry.metricLabel == 'Campaign stars' ? 'stars' : 'points'}',
       child: Material(
         color: Colors.transparent,
         child: InkWell(
@@ -520,7 +520,7 @@ class LeaderboardRow extends StatelessWidget {
     return Semantics(
       button: true,
       label:
-          'Rank ${rank ?? 'unranked'}, ${entry.displayName}, ${compactNumber(entry.totalScore)} points',
+          'Rank ${rank ?? 'unranked'}, ${entry.displayName}, ${compactNumber(entry.totalScore)} ${entry.metricLabel == 'Campaign stars' ? 'stars' : 'points'}',
       child: Material(
         color: Colors.transparent,
         child: InkWell(
@@ -690,7 +690,9 @@ class PersonalRankCard extends StatelessWidget {
             runSpacing: 8,
             children: [
               _PersonalMetric(
-                'TOTAL SCORE',
+                availability == RankingAvailability.online
+                    ? (personal.mode == RankingMode.overall ? 'CAMPAIGN STARS' : 'BEST SCORE')
+                    : 'TOTAL SCORE',
                 compactNumber(personal.totalScore),
                 GameColors.gold,
               ),

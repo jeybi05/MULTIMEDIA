@@ -2,10 +2,10 @@ part of '../../main.dart';
 
 const _reportsBlue = Color(0xFF156DAE);
 
-String _reportValue(int? value, {bool percent = false}) {
+String _reportValue(num? value, {bool percent = false}) {
   if (value == null) return 'Unavailable';
-  if (percent) return '$value%';
-  return _formatReportNumber(value);
+  if (percent) return '${_dashboardNumber(value)}%';
+  return value is int ? _formatReportNumber(value) : _dashboardNumber(value);
 }
 
 String _formatReportNumber(int value) => value.toString().replaceAllMapped(
@@ -43,7 +43,7 @@ class _AnalyticsMetric extends StatelessWidget {
     this.percent = false,
   });
   final String label, detail;
-  final int? value;
+  final num? value;
   final IconData icon;
   final Color color;
   final bool percent;

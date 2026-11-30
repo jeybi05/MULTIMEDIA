@@ -574,7 +574,7 @@ extension _LevelManagementPage on _AdminDashboardState {
     if (action == _CampaignAction.history) {
       await _showCampaignHistory(context, store, level, restore: _gameService?.database == null || !level.canEdit
           ? null
-          : (snapshot) => _commitCampaignLevel(store, level, _CampaignAction.publish, snapshot));
+          : (entry) => _restorePublishedLevel(level, entry['version'] as int));
       return;
     }
     if (action == _CampaignAction.validate) {
@@ -603,6 +603,27 @@ extension _LevelManagementPage on _AdminDashboardState {
       return;
     }
     await _commitCampaignLevel(store, level, action, level.working);
+  }
+
+  Future<void> _restorePublishedLevel(_CampaignLevelRecord level, int version) async {
+    final database = _gameService?.database;
+    if (database == null) return;
+    final reason = await _operationalReason(context, 'Restore level version $version');
+    if (!mounted || reason == null) return;
+    try {
+      await database.rpc('ecosort_level_rollback', params: {
+        'level_key': level.id,
+        'expected_version': level.version,
+        'source_version': version,
+        'change_reason': reason,
+      }).timeout(const Duration(seconds: 12));
+      if (mounted) {
+        _update(() => _campaignRequest = null);
+        _campaignMessage('Level restored as a new published version.');
+      }
+    } on Exception catch (error) {
+      if (mounted) _campaignMessage(_contentError(error));
+    }
   }
 
   Future<void> _duplicateCampaignLevel(

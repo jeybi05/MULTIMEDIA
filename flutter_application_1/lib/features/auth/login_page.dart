@@ -71,6 +71,7 @@ class _LoginPageState extends State<_LoginPage> {
             code: '42501',
           );
         }
+        unawaited(_recordAdminSession(supabase));
       } on Exception catch (failure) {
         if (failure is PostgrestException && failure.code == '42501') {
           error = 'This account has not been granted EcoSort admin access.';
@@ -110,6 +111,16 @@ class _LoginPageState extends State<_LoginPage> {
         builder: (_) => AdminDashboard(supabase: supabase),
       ),
     );
+  }
+
+  Future<void> _recordAdminSession(SupabaseClient client) async {
+    try {
+      await client
+          .rpc('ecosort_admin_session')
+          .timeout(const Duration(seconds: 8));
+    } on Exception {
+      // Authentication remains available when the audit endpoint is unavailable.
+    }
   }
 
   Future<void> _showPreviewCredentials() async {
@@ -295,6 +306,23 @@ class _LoginPageState extends State<_LoginPage> {
                         'Preview credentials',
                         textAlign: TextAlign.right,
                       ),
+                    ),
+                  ),
+                if (!preview &&
+                    const bool.fromEnvironment('ECOSORT_ADMIN_EMAIL_RECOVERY'))
+                  Flexible(
+                    child: TextButton(
+                      onPressed: _signingIn
+                          ? null
+                          : () => showDialog<void>(
+                              context: context,
+                              barrierDismissible: false,
+                              builder: (_) => _AdminRecovery(
+                                client: widget.supabase!,
+                                email: _usernameController.text.trim(),
+                              ),
+                            ),
+                      child: const Text('Forgot password?'),
                     ),
                   ),
               ],

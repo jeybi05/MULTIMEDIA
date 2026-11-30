@@ -17,6 +17,13 @@ const _wasteMaterials = {
 const _wasteDifficulties = {1: 'Easy', 2: 'Medium', 3: 'Hard'};
 const _wasteStatuses = ['Draft', 'Published', 'Archived'];
 
+String _wasteTimestamp(Object? value) {
+  final date = DateTime.tryParse(value?.toString() ?? '');
+  return date == null
+      ? ''
+      : '${date.toUtc().toIso8601String().substring(0, 16).replaceFirst('T', ' ')} UTC';
+}
+
 class _WasteItem {
   const _WasteItem(this.values);
   final _GameJson values;
@@ -27,7 +34,9 @@ class _WasteItem {
   String get category => _wasteCategories[text('category')] ?? text('category');
   String get material => _wasteMaterials[text('material')] ?? text('material');
   String get difficulty => _wasteDifficulties[values['difficulty']] ?? '—';
-  String get status => text('status');
+  String get status => values['live'] == false && text('status') == 'Published'
+      ? 'Draft'
+      : text('status');
   bool get active => status == 'Published';
   bool get live => active || values['live'] == true;
   bool get catcher => values['catcher'] == true;

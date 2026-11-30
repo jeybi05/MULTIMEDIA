@@ -4,6 +4,7 @@ import 'package:ecosort/data/local_sorting_progress.dart';
 import 'package:ecosort/economy/economy_account.dart';
 import 'package:ecosort/economy/cosmetic_catalog.dart';
 import 'package:ecosort/economy/eco_store.dart';
+import 'package:ecosort/economy/eco_gateway.dart';
 import 'package:ecosort/economy/daily_challenges.dart';
 import 'package:ecosort/economy/player_progression.dart';
 import 'package:ecosort/economy/reward_policy.dart';
@@ -23,6 +24,67 @@ class EconomyTestStorage implements SortingProgressStorage {
 }
 
 final testTime = DateTime.utc(2026, 11, 28, 10);
+
+class _ConfirmedWallet implements EcoGateway {
+  final account = EcoAccount('shared-player');
+  bool offline = false;
+
+  @override
+  Future<Map<String, dynamic>> read(String player) async {
+    expect(player, account.playerId);
+    if (offline) throw StateError('offline');
+    return {
+      ...jsonDecode(jsonEncode(account.toJson())) as Map<String, dynamic>,
+      'balance': account.balance,
+      'level': 1,
+      'catalog': [
+        {
+          'id': 'bins-nature',
+          'category': 'catcherBinSkin',
+          'name': 'Published bin set',
+          'description': 'Shared offer',
+          'price': 100,
+          'min_level': 1,
+          'status': 'published',
+          'available': true,
+          'included': false,
+        },
+      ],
+    };
+  }
+
+  @override
+  Future<String> buy(String player, String item, int price) async {
+    if (offline) throw StateError('offline');
+    expect(player, account.playerId);
+    if (price != 100) return 'priceChanged';
+    if (account.owned.containsKey(item)) return 'alreadyOwned';
+    account.post(
+      'purchase:$item',
+      EcoTransactionType.purchase,
+      -100,
+      item,
+      'Bin set',
+      testTime,
+    );
+    account.owned[item] = CosmeticOwnership('Eco Shop', testTime);
+    return 'success';
+  }
+
+  @override
+  Future<String> equip(String player, String slot, String? item) async {
+    expect(player, account.playerId);
+    if (item == null) {
+      account.equipped.remove(slot);
+    } else {
+      account.equipped[slot] = item;
+    }
+    return 'success';
+  }
+
+  @override
+  String artworkUrl(String object) => 'https://example.test/$object';
+}
 
 SortingResult campaignResult(
   String id,
@@ -53,6 +115,78 @@ SortingResult campaignResult(
 
 void main() {
   const first = 'wc-sorting-basics';
+
+  test('shared shop uses confirmed wallet, current prices, and cross-device equipment', () async {
+    final gateway = _ConfirmedWallet();
+    final storage = EconomyTestStorage();
+    final progress = LocalSortingProgress(
+      storage,
+      rewards: const RewardPolicy('local-slot'),
+      ecoPlayer: 'shared-player',
+      ecoGateway: gateway,
+    );
+    await progress.changeEconomy(
+      (account, _) => account.post(
+        'legacy-coins',
+        EcoTransactionType.migration,
+        10000,
+        'local',
+        'Old balance',
+        testTime,
+      ),
+    );
+    final store = EcoStore(progress);
+    expect((await store.load()).balance, 0);
+    gateway.account.post(
+      'clear',
+      EcoTransactionType.firstClear,
+      140,
+      first,
+      'Accepted session',
+      testTime,
+    );
+    expect((await store.load()).balance, 140);
+    expect(store.offer('bins-nature')!.name, 'Published bin set');
+    expect(
+      await store.buy('bins-nature', expectedPrice: 500),
+      EcoChange.priceChanged,
+    );
+    gateway.offline = true;
+    await expectLater(
+      store.buy('bins-nature', expectedPrice: 100),
+      throwsStateError,
+    );
+    expect((await progress.readEconomy())!.balance, 140);
+    gateway.offline = false;
+    expect(
+      await store.buy('bins-nature', expectedPrice: 100),
+      EcoChange.success,
+    );
+    expect(
+      await store.buy('bins-nature', expectedPrice: 100),
+      EcoChange.alreadyOwned,
+    );
+    expect(
+      await store.equip(EquipmentSlot.catcherBinSkin, 'bins-nature'),
+      EcoChange.success,
+    );
+    final otherDevice = EcoStore(
+      LocalSortingProgress(
+        EconomyTestStorage(),
+        rewards: const RewardPolicy('different-local-slot'),
+        ecoPlayer: 'shared-player',
+        ecoGateway: gateway,
+      ),
+    );
+    final restored = await otherDevice.load();
+    expect(restored.balance, 40);
+    expect(restored.owned['bins-nature']?.at, testTime);
+    expect(
+      otherDevice.selected(restored, EquipmentSlot.catcherBinSkin)?.id,
+      'bins-nature',
+    );
+    expect((await progress.readLocalEconomy())!.balance, 10000);
+  });
 
   test('daily tasks use marked receipts, Manila midnight, grace period and atomic claim keys', () async {
     DateTime now = DateTime.utc(2026, 11, 28, 15, 59);

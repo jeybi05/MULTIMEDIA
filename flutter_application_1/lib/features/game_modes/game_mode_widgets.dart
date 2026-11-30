@@ -188,7 +188,7 @@ extension _GameModeManagementPage on _AdminDashboardState {
         const _PlayerPanelTitle(
           'Official games',
           Icons.sports_esports_rounded,
-          subtitle: 'Select a game station to inspect rules, content, and availability',
+          subtitle: 'Select a game station to inspect rules, content, and console status',
           color: _playerJade,
         ),
         _GameEqualGrid(
@@ -840,7 +840,10 @@ extension _GameModeManagementPage on _AdminDashboardState {
             ),
           ),
           onPressed: canEdit ? onToggle : null,
-          child: Text(available ? 'Disable Mode' : 'Enable Mode'),
+          child: Tooltip(
+            message: 'To pause Android play, use Available in Android in Level Management.',
+            child: Text(available ? 'Disable Mode' : 'Enable Mode'),
+          ),
         ),
       ],
     );
@@ -1455,7 +1458,7 @@ extension _GameModeManagementPage on _AdminDashboardState {
       'General game information',
       icon: Icons.info_outline_rounded,
       accent: spec.accent,
-      subtitle: 'Identity, display ordering, instructions, and availability status',
+      subtitle: 'Identity, display ordering, instructions, and console status',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 16,
@@ -1463,7 +1466,7 @@ extension _GameModeManagementPage on _AdminDashboardState {
           _gameFactGrid([
             ('Game ID', game.name),
             ('Display order', information['displayOrder']),
-            ('Session status', available ? 'Active' : 'Paused'),
+            ('Console status', available ? 'Active' : 'Paused'),
             (
               'Maintenance message',
               maintenance == null || maintenance == ''

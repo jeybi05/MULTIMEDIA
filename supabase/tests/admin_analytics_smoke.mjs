@@ -1,0 +1,179 @@
+﻿import assert from 'node:assert/strict';
+import {readFile,readdir} from 'node:fs/promises';
+import {createRequire} from 'node:module';
+
+const {PGlite} = createRequire(import.meta.url)('@electric-sql/pglite');
+const db = new PGlite();
+const [p,q,a] = ['a','b','c'].map(x=>x.repeat(8)+'-'+x.repeat(4)+'-'+x.repeat(4)+'-'+x.repeat(4)+'-'+x.repeat(12));
+const sid='dd111111-dd11-dd11-dd11-dd1111111111';
+try {
+await db.exec(`
+  create role anon; create role authenticated;
+  create schema auth; create schema storage;
+  create table auth.users(id uuid primary key,email text,raw_user_meta_data jsonb, banned_until timestamptz,email_confirmed_at timestamptz,created_at timestamptz default now(),last_sign_in_at timestamptz,is_anonymous boolean default false);
+  create table auth.sessions(id uuid,user_id uuid);
+  create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
+  create function auth.jwt() returns jsonb language sql stable as $$select jsonb_build_object('session_id',current_setting('request.jwt.claim.session',true))$$;
+  create table storage.buckets(id text primary key,name text,public boolean,file_size_limit int,allowed_mime_types text[]);
+  create table storage.objects(bucket_id text,name text);
+  create function storage.allow_any_operation(text[]) returns boolean language sql stable as $$select false$$;
+  alter table storage.objects enable row level security;
+`);
+for (const f of (await readdir('supabase/migrations')).sort()) await db.exec((await readFile('supabase/migrations/'+f,'utf8')).replace(/^\uFEFF/,''));
+const run=(sql,params=[])=>db.query(sql,params);
+const rpc=async (name,...args)=>(await run('select public.'+name+'('+args.map((_,i)=>'$'+(i+1)).join(',')+') result',args)).rows[0].result;
+for(const id of [p,q,a]) {
+ await run('insert into auth.users(id,email,email_confirmed_at) values ($1,$2,now())',[id,id+'@example.test']);
+ await run('insert into auth.sessions values ($1,$2)',[sid,id]);
+}
+await run('insert into ecosort_private.admins values ($1)',[a]);
+const role=async id=>{
+ await db.exec('set role authenticated');
+ await run("select set_config('request.jwt.claim.sub',$1,false), set_config('request.jwt.claim.session',$2,false)",[id,sid]);
+};
+await db.exec('reset role');
+await run("update auth.users set raw_user_meta_data=jsonb_build_object('username',case id when $1 then 'reef_one' else 'reef_two' end,'full_name','Private name')",[p]);
+await role(p);
+const at=new Date();
+const receipt={id:'18f-catcher-proof',levelId:'wc-sorting-basics',completed:true,score:800,stars:3,at:at.toISOString(),result:{
+ gameModeId:'catcher',stageId:'depot',startedAt:new Date(at.getTime()-20000).toISOString(),
+ durationMs:20000,correct:8,incorrect:0,missed:0,remainingLives:5,
+ events:Array.from({length:8},(_,i)=>({runtimeId:String(i+1),itemId:'banana',selected:'biodegradable',outcome:'correct',scoreChange:100,elapsedMs:i*2300}))
+}};
+
+await rpc('ecosort_campaign_submit',p,receipt);
+await rpc('ecosort_campaign_submit',p,receipt);
+await rpc('ecosort_campaign_submit',p,{...receipt,id:'ranking-practice-proof',result:{...receipt.result,practice:true}});
+const lower={...receipt,id:'ranking-lower-proof',score:685,stars:2,result:{...receipt.result,correct:7,missed:1,events:receipt.result.events.map((e,i)=>i===7?{...e,selected:null,outcome:'missed',scoreChange:-15}:e)}};
+await rpc('ecosort_campaign_submit',p,lower);
+const restored = await rpc('ecosort_campaign_read',p,0);
+assert.equal(restored.receipts.filter(row=>row.id===receipt.id).length,1);
+assert.equal(restored.receipts.find(row=>row.id===receipt.id).score,800);
+const incremental = await rpc('ecosort_campaign_read',p,restored.cursor);
+assert.deepEqual(incremental.receipts,[]);
+await assert.rejects(rpc('ecosort_campaign_submit',p,{...receipt,score:801}), /Session identifier already used/);
+await new Promise(resolve=>setTimeout(resolve,10));
+await role(q);
+await rpc('ecosort_campaign_submit',q,{...receipt,id:'ranking-other-proof'});
+const day = at.toISOString().slice(0,10);
+await assert.rejects(rpc('ecosort_admin_report','games',{},0),/Administrator access/);
+await role(a);
+const dashboard = await rpc('ecosort_admin_dashboard',day,day);
+assert.equal(dashboard.summary.totalGameSessions,3);
+assert.equal(dashboard.summary.averageAccuracy,95.8);
+assert.equal(dashboard.summary.completedLevels,2);
+assert.equal(dashboard.summary.totalRegisteredPlayers,2);
+assert.equal(dashboard.summary.activePlayers,2);
+assert.equal(dashboard.summary.publishedLevels,60);
+assert.equal(dashboard.charts.gamesPlayed[0].value,3);
+const report = (name,filters={}) => rpc('ecosort_admin_report',name,filters,0);
+for (const name of ['games','levels','players','registrations','participation','ranks','items','selections','quiz','archive','coverage','transactions','cosmetics','ownership','economyTrend']) {
+ const data=await report(name);
+ assert.ok(Array.isArray(data.rows));
+}
+assert.equal((await report('items',{game:'catcher',category:'biodegradable'})).rows[0][5],1);
+assert.equal((await report('games',{game:'quiz'})).metrics[0],0);
+assert.equal((await report('games',{from:'2000-01-01',to:'2000-01-01'})).rows.length,0);
+assert.equal((await report('transactions')).metrics[0],dashboard.summary.totalEcoCoinsIssued);
+await assert.rejects(report('games',{completion:'unrecognized'}),/Invalid report filters/);
+const narrow={from:day,to:day,game:'catcher',stage:'depot',level:'wc-sorting-basics',player:'reef_one',completion:'cleared'};
+const narrowed=await report('levels',narrow);
+assert.deepEqual(narrowed.metrics,[2,1,2,93.8]);
+assert.equal(narrowed.rows[0][2],'Sorting Basics');
+assert.equal((await report('ranks')).rows[0][0],'Eco Rookie');
+assert.equal((await report('coverage',{category:'biodegradable'})).rows[0][0],'Biodegradable');
+assert.equal((await report('participation')).rows[0][1],2);
+const old = await rpc('ecosort_admin_dashboard','2000-01-01','2000-01-01');
+assert.equal(old.summary.totalGameSessions,0);
+assert.equal(old.summary.averageAccuracy,null);
+assert.deepEqual(old.charts.gamesPlayed,[]);
+assert.deepEqual(old.activity.completedSessions,[]);
+await db.exec('reset role');
+await db.exec('set role anon');
+await assert.rejects(report('games'), /permission denied/);
+await assert.rejects(rpc('ecosort_admin_dashboard',day,day), /permission denied/);
+await db.exec('reset role');
+const offer=(await run("select id,price,category from ecosort_private.eco_catalog where price is not null and min_level <= 1 and not included order by price,id limit 1")).rows[0];
+await role(a);
+await rpc('ecosort_eco_admin_adjust',p,sid,offer.price,'Analytics QA');
+await role(p);
+assert.equal((await rpc('ecosort_eco_buy',p,offer.id,offer.price+1)).status,'priceChanged');
+assert.equal((await rpc('ecosort_eco_buy',p,offer.id,offer.price)).status,'success');
+assert.equal((await rpc('ecosort_eco_buy',p,offer.id,offer.price)).status,'alreadyOwned');
+assert.equal(await rpc('ecosort_eco_equip',p,offer.category,offer.id),'success');
+assert.equal(await rpc('ecosort_progress_claim',p,'achievement','A01',1,null),'success');
+assert.equal(await rpc('ecosort_progress_claim',p,'achievement','A01',1,null),'alreadyClaimed');
+assert.equal((await rpc('ecosort_player_identity',p)).revision,0);
+await assert.rejects(rpc('ecosort_player_identity',q),error=>error.code==='42501');
+await assert.rejects(rpc('ecosort_player_identity_save',p,0,'Reef Explorer','avatar-ecologist'),
+  /Avatar is unavailable/);
+const identity = await rpc('ecosort_player_identity_save',p,0,'Reef Explorer','lin');
+assert.deepEqual(identity,{displayName:'Reef Explorer',avatarId:'lin',username:'reef_one',revision:1});
+assert.deepEqual(await rpc('ecosort_player_identity_save',p,0,'Reef Explorer','lin'),identity);
+await assert.rejects(rpc('ecosort_player_identity_save',p,0,'Stale edit','kai'),error=>error.code==='40001');
+await assert.rejects(rpc('ecosort_players_admin_full_profile',p),error=>error.code==='42501');
+await role(a);
+const playerProfile = await rpc('ecosort_players_admin_full_profile',p);
+assert.equal(playerProfile.player.displayName,'Reef Explorer');
+assert.equal(playerProfile.player.avatarId,'lin');
+assert.equal(playerProfile.player.walletSpent,offer.price);
+assert.equal(playerProfile.sections.wallet.filter(row=>row.fields.Type==='purchase').length,1);
+assert.ok(playerProfile.sections.collection.some(row=>row.fields['Cosmetic ID']===offer.id));
+assert.ok(playerProfile.sections.achievements.some(row=>row.fields['Achievement ID']==='A01'&&row.fields.Status==='Claimed'));
+assert.ok(playerProfile.sections.dailyChallenges.some(row=>row.fields['Date (Manila)']));
+assert.ok(playerProfile.sections.equipment.some(row=>row.fields['Cosmetic ID']===offer.id));
+assert.equal((await rpc('ecosort_players_admin_full_profile',q)).sections.wallet
+  .filter(row=>row.fields.Type==='purchase').length,0);
+assert.ok((await rpc('ecosort_players_admin_roster')).players.some(player=>player.id===p&&player.displayName==='Reef Explorer'));
+const purchases = await report('transactions',{transaction:'purchase',player:'reef_one'});
+assert.deepEqual(purchases.metrics,[0,offer.price,1,0]);
+assert.equal(purchases.rows[0][3],-offer.price);
+assert.deepEqual((await report('cosmetics',{player:'reef_one'})).metrics.slice(1,3),[offer.price,1]);
+const achievement = await report('transactions',{transaction:'achievement',player:'reef_one'});
+assert.deepEqual(achievement.metrics,[50,0,0,50]);
+assert.equal((await report('ownership',{player:'reef_one'})).rows.some(r=>r[1]===1),true);
+const allLedger = await report('transactions');
+const after = await rpc('ecosort_admin_dashboard',day,day);
+assert.equal(after.summary.totalEcoCoinsIssued,allLedger.metrics[0]);
+assert.equal(after.summary.totalEcoCoinsSpent,allLedger.metrics[1]);
+assert.equal(after.charts.cosmeticPurchases[0].value,1);
+assert.ok(after.activity.achievementUnlocks.length > 0);
+assert.equal(after.activity.cosmeticPurchases.length,1);
+await db.exec('reset role');
+const questions=(await run("select question_id,rules from ecosort_private.campaign_questions where version=1 and (rules->>'difficulty')::int <= 2 order by question_id")).rows;
+const chosen=new Set();
+const outcomes=['visual','truth','visual','scenario','truth'].map((kind,i)=>{
+ const q=questions.find(x=>x.rules.kind===kind&&!chosen.has(x.question_id));
+ chosen.add(q.question_id);
+ return {questionId:q.question_id,version:1,elapsedMs:i*2000,mark:'correct',response:q.rules.answer,points:100};
+});
+await role(p);
+const fixed = {at: at.toISOString(), completed:false, score:0, stars:0};
+await rpc('ecosort_campaign_submit',p,{
+ ...fixed,id:'analytics-maze-proof',levelId:'maze-l1',result:{
+   gameModeId:'maze',stageId:'maze-garden',startedAt:new Date(at.getTime()-60000).toISOString(),
+   durationMs:60000,correct:0,incorrect:1,unfinished:0,remainingLives:4,
+   deliveries:[{itemId:'banana',selected:'paper',outcome:'incorrect',elapsedMs:1000,scoreChange:0}],
+ }
+});
+await rpc('ecosort_campaign_submit',p,{
+ ...fixed,id:'analytics-quiz-proof',levelId:'quiz-l1',completed:true,score:500,stars:3,result:{
+   gameModeId:'quiz',stageId:'quiz-foundations',startedAt:new Date(at.getTime()-20000).toISOString(),
+   durationMs:20000,energy:5,outcomes,
+ }
+});
+await role(a);
+const allGames = await report('games',{from:day,to:day});
+assert.equal(allGames.rows.length,3);
+assert.deepEqual(allGames.metrics,[5,2,4,77.5]);
+assert.equal((await report('games',{game:'maze',completion:'failed'})).rows[0][8],100);
+assert.deepEqual((await report('selections',{game:'maze',category:'organic'})).rows,[['Maze Waste Sorting','organic','paper',1]]);
+assert.equal((await report('quiz',{game:'quiz'})).rows.length,5);
+assert.ok((await report('quiz',{game:'quiz'})).rows.every(r=>r[0]==='Campaign'&&r[4]===1&&r[7]===100));
+assert.ok(!JSON.stringify(allGames).includes('@example.test'));
+console.log('Analytics assertions passed: migration chain, grants, UTC date and cohort filters, deduplicated validated sessions in all three games, accuracy, item evidence, empty periods, confirmed purchases, ownership and achievement rewards.');
+} finally { await db.close(); }
+
+
+
+

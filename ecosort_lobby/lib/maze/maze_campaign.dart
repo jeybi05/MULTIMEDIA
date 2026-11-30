@@ -230,7 +230,7 @@ class _MazeCampaignScreenState extends State<MazeCampaignScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'LEVEL ${selected.number}  ·  ${maze.definition.difficulty.toUpperCase()}',
+                            'LEVEL ${selected.number}  ·  ${selected.definition!.difficulty.toUpperCase()}',
                             style: outpostLabel(12, color: OutpostColors.lime),
                           ),
                           const SizedBox(height: 5),

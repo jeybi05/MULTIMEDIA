@@ -238,6 +238,8 @@ class PlayerRecordFlowState extends State<PlayerRecordFlow> {
                       'records',
                       (s) => PersonalRecordsScreen(
                         records: s.records,
+                        error: s.recordsError,
+                        onRefresh: refresh,
                         onInspectEntry: openHistoryDetail,
                       ),
                     ),

@@ -137,6 +137,63 @@ Future<ExpeditionController> _newExplorer(_Storage fixture) async {
 }
 
 void main() {
+  test(
+    'ending an auth session clears the account and keeps local saves separate',
+    () async {
+      final local = _Storage()
+        ..campaigns['demo-player'] = jsonEncode(_legacy());
+      final accounts = <String, _Storage>{};
+      final auth = StreamController<String?>();
+      String? current;
+      final controller = ExpeditionController(
+        storage: local,
+        campaignStorage: (id) => _Campaign(local, id),
+        accountStorage: (id) => accounts.putIfAbsent(id, _Storage.new),
+        authenticatedAccount: () => current,
+        authChanges: auth.stream,
+        legacyId: 'demo-player',
+        guestPrefix: 'guest-d-',
+        loadSettings: () async {},
+        flushSettings: () async {},
+      );
+      addTearDown(() async {
+        controller.dispose();
+        await auth.close();
+      });
+      await controller.bootstrap();
+      await controller.signOut();
+      current = 'player-a';
+      await controller.openAccount(current);
+      expect(controller.snapshot!.player.totalXp, 0);
+      await controller.setupIdentity('First Diver', 'lin');
+      await controller.advanceOnboarding(skip: true);
+      final firstSave = local.campaigns['account-player-a'];
+      expect(firstSave, isNotNull);
+
+      current = null;
+      auth.add(null);
+      await pumpEventQueue();
+      expect(controller.signedIn, isFalse);
+      expect(controller.page, ExpeditionPage.welcome);
+      expect(controller.draftIdentity?.displayName, isNot('First Diver'));
+      expect(local.campaigns['account-player-a'], firstSave);
+
+      current = 'player-b';
+      await controller.openAccount(current);
+      expect(controller.draftIdentity, isNull);
+      expect(controller.snapshot!.player.totalXp, 0);
+      expect(local.campaigns['account-player-b'], isNull);
+      current = null;
+      auth.add(null);
+      await pumpEventQueue();
+      current = 'player-a';
+      await controller.openAccount(current);
+      expect(controller.page, ExpeditionPage.lobby);
+      expect(controller.draftIdentity?.displayName, 'First Diver');
+      expect(local.campaigns['recovery-account-player-a'], firstSave);
+    },
+  );
+
   testWidgets(
     'Battery Saver and reduced motion leave the cinematic scene static',
     (tester) async {

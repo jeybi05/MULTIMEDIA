@@ -1,9 +1,11 @@
+import 'dart:convert';
 import 'dart:math';
 
 import 'package:ecosort/data/local_sorting_progress.dart';
 import 'package:ecosort/data/mock_lobby_repository.dart';
 import 'package:ecosort/data/mock_waste_catalog.dart';
 import 'package:ecosort/leaderboard/data/local_leaderboard_repository.dart';
+import 'package:ecosort/leaderboard/data/shared_leaderboard_repository.dart';
 import 'package:ecosort/leaderboard/models/leaderboard_models.dart';
 import 'package:ecosort/leaderboard/screens/competitor_detail_screen.dart';
 import 'package:ecosort/leaderboard/screens/leaderboard_screen.dart';
@@ -20,6 +22,9 @@ import 'package:ecosort/quiz/quiz_repository.dart';
 import 'package:ecosort/quiz/quiz_session.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:supabase/supabase.dart';
 
 import 'test_support.dart';
 
@@ -37,6 +42,71 @@ class _MemoryStorage implements SortingProgressStorage {
 
 void main() {
   setUpAll(loadGameFonts);
+
+  test(
+    'official Android leaderboard keeps server ranks on later pages',
+    () async {
+      final client = SupabaseClient(
+        'https://example.test',
+        'publishable-test',
+        authOptions: const AuthClientOptions(autoRefreshToken: false),
+        httpClient: MockClient((request) async {
+          expect(request.url.path, '/rest/v1/rpc/ecosort_rankings');
+          expect(jsonDecode(request.body), {
+            'mode_key': 'maze',
+            'period_key': 'weekly',
+            'page_number': 2,
+            'page_size': 20,
+          });
+          return http.Response(
+            jsonEncode({
+              'entries': [
+                {
+                  'rank': 21,
+                  'name': 'reef_one',
+                  'avatar': 'kai',
+                  'score': 900,
+                  'games': 3,
+                  'accuracy': 98.5,
+                },
+              ],
+              'hasMore': true,
+              'currentPlayer': null,
+            }),
+            200,
+            headers: {'content-type': 'application/json'},
+            request: request,
+          );
+        }),
+      );
+      addTearDown(client.dispose);
+      final repo = SharedLeaderboardRepository(
+        client,
+        () async => const PlayerSummary(
+          displayName: 'Explorer',
+          level: 1,
+          totalXp: 0,
+          levelStartXp: 0,
+          nextLevelXp: 500,
+          gamesPlayed: 0,
+          bestScore: 0,
+        ),
+      );
+      final result = await repo.loadLeaderboard(
+        const LeaderboardQuery(
+          mode: RankingMode.maze,
+          period: RankingPeriod.weekly,
+          page: 2,
+        ),
+      );
+      expect(result.availability, RankingAvailability.online);
+      expect(result.entries.single.rank, 21);
+      expect(result.entries.single.accuracy, 98.5);
+      expect(result.entries.single.avatarAsset, contains('kai'));
+      expect(result.personal.officialRank, isNull);
+      expect(result.hasMore, isTrue);
+    },
+  );
 
   test('RankingPolicy enforces eligibility, deduplication, accuracy, and tie-breaking', () {
     const policy = RankingPolicy();
@@ -301,148 +371,161 @@ void main() {
     expect(mazeOnly.personal.gamesCompleted, 1);
   });
 
-  testWidgets('Outpost Records opens from Leaderboard tab, filters modes/periods, and opens details', (tester) async {
-    await openLobby(tester);
-    await tapKey(tester, 'nav-leaderboard');
-    expect(find.byType(LeaderboardScreen), findsOneWidget);
-    expect(find.text('OUTPOST RECORDS'), findsOneWidget);
-    expect(find.text('Local Performance Only'), findsOneWidget);
-    expect(find.text('Local records — online rank unavailable.'), findsOneWidget);
+  testWidgets(
+    'Outpost Records opens from Leaderboard tab, filters modes/periods, and opens details',
+    (tester) async {
+      await openLobby(tester);
+      await tapKey(tester, 'nav-leaderboard');
+      expect(find.byType(LeaderboardScreen), findsOneWidget);
+      expect(find.text('OUTPOST RECORDS'), findsOneWidget);
+      expect(find.text('Local Performance Only'), findsOneWidget);
+      expect(
+        find.text('Local records — online rank unavailable.'),
+        findsOneWidget,
+      );
 
-    // Switch mode & period filters
-    await tapKey(tester, 'ranking-mode-catcher');
-    expect(find.text('SORTING DEPOT'), findsOneWidget);
-    await tapKey(tester, 'ranking-period-weekly');
+      // Switch mode & period filters
+      await tapKey(tester, 'ranking-mode-catcher');
+      expect(find.text('SORTING DEPOT'), findsOneWidget);
+      await tapKey(tester, 'ranking-period-weekly');
 
-    // Open Ranking Rules -> Back
-    await tapKey(tester, 'leaderboard-rules-btn');
-    expect(find.byType(RankingRulesScreen), findsOneWidget);
-    await closePanel(tester);
+      // Open Ranking Rules -> Back
+      await tapKey(tester, 'leaderboard-rules-btn');
+      expect(find.byType(RankingRulesScreen), findsOneWidget);
+      await closePanel(tester);
 
-    // Open Personal Performance -> Back
-    await tester.ensureVisible(find.byKey(const ValueKey('leaderboard-personal-details')));
-    await tapKey(tester, 'leaderboard-personal-details');
-    expect(find.byType(PersonalRankingScreen), findsOneWidget);
-    await closePanel(tester);
+      // Open Personal Performance -> Back
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('leaderboard-personal-details')),
+      );
+      await tapKey(tester, 'leaderboard-personal-details');
+      expect(find.byType(PersonalRankingScreen), findsOneWidget);
+      await closePanel(tester);
 
-    // Back to Home
-    await closePanel(tester);
-    expect(find.text('Mika Reyes'), findsOneWidget);
-    expect(tester.takeException(), isNull);
-  });
+      // Back to Home
+      await closePanel(tester);
+      expect(find.text('Mika Reyes'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
 
-  testWidgets('Test-only preview podium & competitor detail render cleanly on compact 320x568', (tester) async {
-    tester.view.physicalSize = const Size(320, 568);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(tester.view.reset);
+  testWidgets(
+    'Test-only preview podium & competitor detail render cleanly on compact 320x568',
+    (tester) async {
+      tester.view.physicalSize = const Size(320, 568);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
 
-    final previewEntries = [
-      const LeaderboardEntry(
-        rank: 1,
-        publicPlayerId: 'p1',
-        displayName: 'Mika Reyes (Coastal Champion)',
-        totalScore: 4200,
-        gamesCompleted: 6,
-        accuracy: 92,
-        isCurrentPlayer: true,
-      ),
-      const LeaderboardEntry(
-        rank: 2,
-        publicPlayerId: 'p2',
-        displayName: 'Alex Santos',
-        totalScore: 3800,
-        gamesCompleted: 5,
-        accuracy: 88,
-      ),
-      const LeaderboardEntry(
-        rank: 3,
-        publicPlayerId: 'p3',
-        displayName: 'Kai Cruz',
-        totalScore: 3100,
-        gamesCompleted: 4,
-        accuracy: 80,
-      ),
-      const LeaderboardEntry(
-        rank: 4,
-        publicPlayerId: 'p4',
-        displayName: 'Sam Rivera',
-        totalScore: 2500,
-        gamesCompleted: 3,
-        accuracy: 75,
-      ),
-    ];
+      final previewEntries = [
+        const LeaderboardEntry(
+          rank: 1,
+          publicPlayerId: 'p1',
+          displayName: 'Mika Reyes (Coastal Champion)',
+          totalScore: 4200,
+          gamesCompleted: 6,
+          accuracy: 92,
+          isCurrentPlayer: true,
+        ),
+        const LeaderboardEntry(
+          rank: 2,
+          publicPlayerId: 'p2',
+          displayName: 'Alex Santos',
+          totalScore: 3800,
+          gamesCompleted: 5,
+          accuracy: 88,
+        ),
+        const LeaderboardEntry(
+          rank: 3,
+          publicPlayerId: 'p3',
+          displayName: 'Kai Cruz',
+          totalScore: 3100,
+          gamesCompleted: 4,
+          accuracy: 80,
+        ),
+        const LeaderboardEntry(
+          rank: 4,
+          publicPlayerId: 'p4',
+          displayName: 'Sam Rivera',
+          totalScore: 2500,
+          gamesCompleted: 3,
+          accuracy: 75,
+        ),
+      ];
 
-    final snapshot = LeaderboardSnapshot(
-      query: const LeaderboardQuery(),
-      availability: RankingAvailability.online,
-      entries: previewEntries,
-      personal: const PersonalRankingSummary(
-        displayName: 'Mika Reyes',
-        avatarAsset: 'assets/art/mika.webp',
-        mode: RankingMode.overall,
-        period: RankingPeriod.allTime,
-        officialRank: 1,
-        totalScore: 4200,
-        gamesCompleted: 6,
-        accuracy: 92,
-        personalBestScore: 1840,
-        modeBreakdown: {},
-      ),
-      generatedAt: DateTime.utc(2026, 11, 28),
-    );
+      final snapshot = LeaderboardSnapshot(
+        query: const LeaderboardQuery(),
+        availability: RankingAvailability.online,
+        entries: previewEntries,
+        personal: const PersonalRankingSummary(
+          displayName: 'Mika Reyes',
+          avatarAsset: 'assets/art/mika.webp',
+          mode: RankingMode.overall,
+          period: RankingPeriod.allTime,
+          officialRank: 1,
+          totalScore: 4200,
+          gamesCompleted: 6,
+          accuracy: 92,
+          personalBestScore: 1840,
+          modeBreakdown: {},
+        ),
+        generatedAt: DateTime.utc(2026, 11, 28),
+      );
 
-    LeaderboardEntry? tapped;
-    await tester.pumpWidget(
-      MaterialApp(
-        home: MediaQuery(
-          data: const MediaQueryData(textScaler: TextScaler.linear(1.25)),
-          child: Scaffold(
-            body: LeaderboardScreen(
-              snapshot: snapshot,
-              loading: false,
-              query: const LeaderboardQuery(),
-              onQueryChanged: (_) {},
-              onRefresh: () async {},
-              onOpenRules: () {},
-              onOpenPersonalDetails: () {},
-              onSelectCompetitor: (e) => tapped = e,
+      LeaderboardEntry? tapped;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: MediaQuery(
+            data: const MediaQueryData(textScaler: TextScaler.linear(1.25)),
+            child: Scaffold(
+              body: LeaderboardScreen(
+                snapshot: snapshot,
+                loading: false,
+                query: const LeaderboardQuery(),
+                onQueryChanged: (_) {},
+                onRefresh: () async {},
+                onOpenRules: () {},
+                onOpenPersonalDetails: () {},
+                onSelectCompetitor: (e) => tapped = e,
+              ),
             ),
           ),
         ),
-      ),
-    );
-    await advance(tester);
+      );
+      await advance(tester);
 
-    expect(find.text('Online Rankings'), findsOneWidget);
-    final verticalScroll = find.byType(Scrollable).first;
-    await tester.scrollUntilVisible(
-      find.byKey(const ValueKey('podium-rank-1')),
-      150,
-      scrollable: verticalScroll,
-    );
-    expect(find.byKey(const ValueKey('podium-rank-1')), findsOneWidget);
-    await tester.scrollUntilVisible(
-      find.byKey(const ValueKey('leaderboard-row-p4')),
-      150,
-      scrollable: verticalScroll,
-    );
-    await tester.ensureVisible(find.byKey(const ValueKey('leaderboard-row-p4')));
-    await tester.pump();
-    await tapKey(tester, 'leaderboard-row-p4');
-    expect(tapped?.publicPlayerId, 'p4');
+      expect(find.text('Online Rankings'), findsOneWidget);
+      final verticalScroll = find.byType(Scrollable).first;
+      await tester.scrollUntilVisible(
+        find.byKey(const ValueKey('podium-rank-1')),
+        150,
+        scrollable: verticalScroll,
+      );
+      expect(find.byKey(const ValueKey('podium-rank-1')), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.byKey(const ValueKey('leaderboard-row-p4')),
+        150,
+        scrollable: verticalScroll,
+      );
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('leaderboard-row-p4')),
+      );
+      await tester.pump();
+      await tapKey(tester, 'leaderboard-row-p4');
+      expect(tapped?.publicPlayerId, 'p4');
 
-    // CompetitorDetailScreen renders public fields only
-    await tester.pumpWidget(
-      MaterialApp(
-        home: CompetitorDetailScreen(
-          entry: previewEntries.first,
-          mode: RankingMode.overall,
-          period: RankingPeriod.allTime,
+      // CompetitorDetailScreen renders public fields only
+      await tester.pumpWidget(
+        MaterialApp(
+          home: CompetitorDetailScreen(
+            entry: previewEntries.first,
+            mode: RankingMode.overall,
+            period: RankingPeriod.allTime,
+          ),
         ),
-      ),
-    );
-    await advance(tester);
-    expect(find.text('Competitor Record'), findsOneWidget);
-    expect(tester.takeException(), isNull);
-  });
+      );
+      await advance(tester);
+      expect(find.text('Competitor Record'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
 }

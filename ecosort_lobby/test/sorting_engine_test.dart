@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:ecosort/data/campaign_configuration.dart';
 import 'package:ecosort/data/local_sorting_progress.dart';
 import 'package:ecosort/data/mock_lobby_repository.dart';
 import 'package:ecosort/data/mock_waste_catalog.dart';
@@ -24,6 +25,52 @@ class _MemoryStorage implements SortingProgressStorage {
 }
 
 void main() {
+  test('a published pause blocks launches and preserves an in-flight clear', () async {
+    final progress = LocalSortingProgress(_MemoryStorage());
+    final repo = MockLobbyRepository(
+      sortingProgress: progress,
+      levelPresentation: {},
+    );
+    const id = 'wc-waste-challenge';
+    Future<ModeProgress> campaign() async =>
+        (await repo.loadLobby()).mode(GameMode.catcher);
+    final modeBefore = await campaign();
+    expect(modeBefore.launchLevel(modeBefore.levels[2]), isNotNull);
+    expect(repo.replaceLevelPresentation({
+      id: const LevelPresentation(title: 'Field Trial', difficulty: 'Hard', available: false),
+    }), isTrue);
+    final paused = await campaign();
+    expect(paused.levels[2].title, 'Field Trial');
+    expect(paused.levels[2].definition!.difficulty, 'Hard');
+    expect(paused.accessFor(paused.levels[2]), LevelAccess.disabled);
+    expect(await repo.recordSortingResult(SortingResult(
+      sessionId: 'in-flight',
+      stageId: 'depot',
+      levelId: id,
+      startedAt: DateTime.utc(2026, 11, 28, 2),
+      endedAt: DateTime.utc(2026, 11, 28, 2, 1),
+      duration: const Duration(seconds: 60),
+      score: 1400,
+      correct: 16,
+      incorrect: 0,
+      missed: 0,
+      lives: 5,
+      bestCombo: 16,
+      state: SessionState.completed,
+      stars: 3,
+      xp: 100,
+      events: const [],
+    )), 100);
+    final after = await campaign();
+    expect(after.levels[2].state, LevelState.cleared);
+    expect(after.accessFor(after.levels[2]), LevelAccess.disabled);
+    expect(after.stars, modeBefore.stars + 3);
+    expect(after.levels[3].state, LevelState.available);
+    repo.replaceLevelPresentation({id: const LevelPresentation(available: true)});
+    final reopened = await campaign();
+    expect(reopened.accessFor(reopened.levels[2]), LevelAccess.cleared);
+  });
+
   test('SortingBoard delta movement, held pause, invalid release, and cancel', () {
     final board = SortingBoard();
     final banana = defaultWasteItemRepository.resolve(['banana']).single;

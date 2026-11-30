@@ -1181,6 +1181,12 @@ class _PlayerAvatar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final uri = Uri.tryParse(player.avatarUrl ?? '');
+    final portrait = switch (player.avatarId) {
+      'mika' => 'mika.webp',
+      'kai' || 'amara' || 'mateo' || 'lin' => 'avatar_${player.avatarId}.jpg',
+      'avatar-diver' || 'avatar-ranger' || 'avatar-ecologist' => '${player.avatarId}.jpg',
+      _ => null,
+    };
     final initials = player.name
         .trim()
         .split(RegExp(r'\s+'))
@@ -1199,8 +1205,17 @@ class _PlayerAvatar extends StatelessWidget {
       radius: radius,
       backgroundColor: _expeditionMint,
       foregroundColor: _adminRailSelected,
-      child:
-          uri != null &&
+      child: portrait != null
+          ? ClipOval(
+              child: Image.asset(
+                'assets/expedition/players/avatars/$portrait',
+                width: radius * 2,
+                height: radius * 2,
+                fit: BoxFit.cover,
+                errorBuilder: (_, _, _) => fallback,
+              ),
+            )
+          : uri != null &&
               uri.scheme == 'https' &&
               uri.host.isNotEmpty &&
               uri.userInfo.isEmpty

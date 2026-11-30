@@ -39,8 +39,17 @@ enum _DashboardSummary {
   onlineQuizAccuracy('Online Quiz Accuracy', Icons.track_changes_outlined),
   totalGameSessions('Total Game Sessions', Icons.sports_esports_outlined),
   completedGames('Completed Games', Icons.task_alt_outlined),
+  completedLevels('Distinct Player-Level Clears', Icons.flag_outlined),
+  campaignFinishers('Lifetime Campaign Finishers', Icons.emoji_events_outlined),
   averageAccuracy('Average Accuracy', Icons.track_changes_outlined),
   totalXpAwarded('Total XP Awarded', Icons.bolt_outlined, reward: true),
+  archiveDiscoveries('Lifetime Specimen Discoveries', Icons.menu_book_outlined),
+  masteredSpecimens('Lifetime Mastered Specimens', Icons.school_outlined),
+  confirmedRewards(
+    'Confirmed EcoCoins Rewards',
+    Icons.workspace_premium_outlined,
+    reward: true,
+  ),
   totalEcoCoinsIssued(
     'Total EcoCoins Issued',
     Icons.paid_outlined,

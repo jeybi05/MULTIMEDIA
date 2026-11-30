@@ -108,11 +108,14 @@ class _Player {
     this.registered,
     this.lastActive,
     this.avatarUrl,
+    this.avatarId,
     this.level,
     this.rank,
     this.xp,
     this.stars,
     this.ecoCoins,
+    this.walletEarned,
+    this.walletSpent,
     this.gamesPlayed,
     this.quizAttempts,
     this.bestScore,
@@ -162,11 +165,13 @@ class _Player {
 
   final DateTime? lastActive;
   final String? avatarUrl;
+  final String? avatarId;
   final int? level;
   final String? rank;
   final int? xp;
   final int? stars;
   final int? ecoCoins;
+  final int? walletEarned, walletSpent;
   final int? gamesPlayed;
   final int? quizAttempts;
   final int? bestScore;
@@ -188,7 +193,7 @@ class _Player {
     final status = row['status'];
     return _Player(
       id: row['id'] as String,
-      name: row['fullName'] as String,
+      name: row['displayName'] as String? ?? row['fullName'] as String,
       username: row['username'] as String,
       email: row['email'] as String,
       status: _PlayerStatus.values.firstWhere(
@@ -198,11 +203,14 @@ class _Player {
       registered: row['registeredAt'] as String?,
       lastActive: DateTime.tryParse(row['lastActiveAt'] as String? ?? ''),
       avatarUrl: row['avatarUrl'] as String?,
+      avatarId: row['avatarId'] as String?,
       level: row['level'] as int?,
       rank: row['rank'] as String?,
       xp: row['xp'] as int?,
       stars: row['stars'] as int?,
       ecoCoins: row['ecoCoins'] as int?,
+      walletEarned: row['walletEarned'] as int?,
+      walletSpent: row['walletSpent'] as int?,
       gamesPlayed: row['gamesPlayed'] as int?,
       quizAttempts: row['quizAttempts'] as int?,
       bestScore: row['bestScore'] as int?,
@@ -229,11 +237,14 @@ class _Player {
     registered: registered,
     lastActive: lastActive,
     avatarUrl: avatarUrl,
+    avatarId: avatarId,
     level: level,
     rank: rank,
     xp: xp,
     stars: stars,
     ecoCoins: ecoCoins,
+    walletEarned: walletEarned,
+    walletSpent: walletSpent,
     gamesPlayed: gamesPlayed,
     quizAttempts: quizAttempts,
     bestScore: bestScore,
@@ -246,7 +257,7 @@ class _Player {
 enum _PlayerColumn {
   id('PLAYER ID', 110),
   avatar('AVATAR', 72),
-  fullName('FULL NAME', 170),
+  fullName('PLAYER NAME', 170),
   username('USERNAME', 134),
   email('EMAIL', 238),
   registered('REGISTERED', 128),
@@ -382,14 +393,7 @@ class _PlayerService {
       final database = supabase;
       final result = database == null
           ? await _read(_uri(playerId))
-          : _playerObject(
-              await database
-                  .rpc(
-                    'ecosort_players_admin_profile',
-                    params: {'player_id': playerId},
-                  )
-                  .timeout(const Duration(seconds: 15)),
-            );
+          : await _databaseProfile(database, playerId);
       final player = _Player.fromJson(result['player']);
       if (player.id != playerId) {
         throw const FormatException('Unexpected player identifier.');
@@ -416,6 +420,22 @@ class _PlayerService {
       return null;
     } on TypeError {
       return null;
+    }
+  }
+
+  Future<Map<String, Object?>> _databaseProfile(
+    SupabaseClient database,
+    String playerId,
+  ) async {
+    Future<Map<String, Object?>> load(String function) async => _playerObject(
+      await database.rpc(function, params: {'player_id': playerId})
+          .timeout(const Duration(seconds: 15)),
+    );
+    try {
+      return await load('ecosort_players_admin_full_profile');
+    } on PostgrestException catch (error) {
+      if (error.code != 'PGRST202') rethrow;
+      return load('ecosort_players_admin_profile');
     }
   }
 

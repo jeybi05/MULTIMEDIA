@@ -1,4 +1,5 @@
-import 'package:flutter/foundation.dart';
+import 'dart:async';
+
 import 'package:supabase/supabase.dart';
 
 import 'local_sorting_progress.dart';
@@ -58,6 +59,7 @@ Future<bool> syncCampaignRecords(
   LocalSortingProgress progress,
   String playerId, {
   required bool Function() isActive,
+  void Function()? onUnavailable,
 }) async {
   var changed = false;
   try {
@@ -74,9 +76,11 @@ Future<bool> syncCampaignRecords(
       changed = true;
       cursor = page.cursor;
     }
-    final pending = (await progress.campaignSyncState()).pending;
-    for (final receipt in pending) {
+    final queue = await progress.campaignSyncState();
+    for (final receipt in queue.pending) {
       if (!isActive()) break;
+      final retryAt = queue.delivery[receipt.id]?.retryAt;
+      if (retryAt != null && progress.now().isBefore(retryAt)) continue;
       try {
         final accepted = await gateway.submit(playerId, receipt);
         if (!isActive()) break;
@@ -84,17 +88,32 @@ Future<bool> syncCampaignRecords(
           throw const FormatException('Invalid campaign receipt.');
         }
         await progress.applyCampaignSync([accepted]);
-        changed |= accepted.xp != receipt.xp;
+        changed = true;
       } on PostgrestException catch (error) {
-        // A rejected historical result stays on the device for diagnosis.
+        if (!isActive()) break;
+        if (error.code == '22023' &&
+            error.message == 'Campaign prerequisite incomplete') {
+          await progress.deferCampaignSession(receipt.id);
+          changed = true;
+          continue;
+        }
         if (error.code != '22023' && error.code != '23505') rethrow;
-        debugPrint('Campaign submission rejected (${error.code}).');
+        await progress.deferCampaignSession(
+          receipt.id,
+          rejection: error.code == '23505'
+              ? 'identifier-conflict'
+              : 'incompatible-evidence',
+        );
+        changed = true;
+      } on TimeoutException {
+        if (isActive()) await progress.deferCampaignSession(receipt.id);
+        rethrow;
       }
     }
   } on Exception {
-    // A later resume, save, or periodic retry will drain the durable outbox.
+    if (isActive()) onUnavailable?.call();
   } on TypeError {
-    // Keep the queue when an incompatible server response is received.
+    if (isActive()) onUnavailable?.call();
   }
   return changed;
 }

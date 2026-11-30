@@ -9,17 +9,32 @@ class PersonalRecordsScreen extends StatelessWidget {
   const PersonalRecordsScreen({
     required this.records,
     required this.onInspectEntry,
+    this.error,
+    this.onRefresh,
     super.key,
   });
 
   final List<PersonalRecordItem> records;
   final ValueChanged<GameHistoryEntry> onInspectEntry;
+  final String? error;
+  final Future<void> Function()? onRefresh;
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: OutpostColors.ink,
-      appBar: outpostAppBar(context, title: 'Personal Records'),
+      appBar: outpostAppBar(
+        context,
+        title: 'Personal Records',
+        actions: [
+          if (onRefresh != null)
+            IconButton(
+              onPressed: onRefresh,
+              tooltip: 'Refresh personal records',
+              icon: const Icon(Icons.refresh),
+            ),
+        ],
+      ),
       body: OutpostBackdrop(
         child: SafeArea(
           top: false,
@@ -40,12 +55,14 @@ class PersonalRecordsScreen extends StatelessWidget {
                           ),
                           const SizedBox(height: 10),
                           Text(
-                            'No eligible records yet',
+                            error == null
+                                ? 'No eligible records yet'
+                                : 'Personal records unavailable',
                             style: GameType.text(16, weight: 760),
                           ),
                           const SizedBox(height: 6),
                           Text(
-                            'Complete official campaign missions to set personal score, accuracy, streak, and speed records.',
+                            error ?? 'Complete eligible campaign missions to set personal records.',
                             textAlign: TextAlign.center,
                             style: GameType.text(13.5, color: GameColors.muted),
                           ),

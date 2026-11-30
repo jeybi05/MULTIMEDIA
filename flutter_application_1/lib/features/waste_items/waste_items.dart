@@ -149,6 +149,14 @@ extension _WasteItemsPage on _AdminDashboardState {
               spacing: 8,
               runSpacing: 8,
               children: [
+                if (_wasteDatabase != null && library.catalogVersion != null)
+                  OutlinedButton.icon(
+                    onPressed: _savingWaste
+                        ? null
+                        : () => _showWasteCatalogHistory(library),
+                    icon: const Icon(Icons.history_rounded),
+                    label: const Text('Catalog History'),
+                  ),
                 if (_wasteEndpoint != null || _wasteDatabase != null)
                   OutlinedButton.icon(
                     onPressed: _savingWaste
@@ -170,6 +178,112 @@ extension _WasteItemsPage on _AdminDashboardState {
         ),
       ),
     );
+  }
+
+  Future<void> _showWasteCatalogHistory(_WasteLibrary library) async {
+    final database = _wasteDatabase!;
+    final current = library.catalogVersion!;
+    Future<List<_GameJson>> load({int? before}) async {
+      final rows = await database.rpc('ecosort_waste_admin_history', params: {
+        'before_version': before,
+      }).timeout(const Duration(seconds: 12));
+      return (rows as List).map(_gameObject).toList();
+    }
+
+    final previousPages = <Future<List<_GameJson>>>[];
+    var request = load();
+    final version = await showDialog<int>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, update) => AlertDialog(
+          title: const Text('Waste Catalog History'),
+          content: SizedBox(
+            width: 540,
+            child: FutureBuilder<List<_GameJson>>(
+              future: request,
+              builder: (context, snapshot) {
+                if (snapshot.connectionState != ConnectionState.done) {
+                  return const LinearProgressIndicator();
+                }
+                final releases = snapshot.data;
+                if (releases == null) {
+                  return const Text('Catalog history could not be loaded.');
+                }
+                return SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (releases.isEmpty) const Text('No older catalog versions.'),
+                      for (final release in releases)
+                        ListTile(
+                          title: Text('Version ${release['version']}'),
+                          subtitle: Text(
+                            '${release['itemCount']} specimens · '
+                            '${_wasteTimestamp(release['publishedAt'])}',
+                          ),
+                          trailing: switch (release['version']) {
+                            final int version when version < current => TextButton(
+                              onPressed: library.canEdit
+                                  ? () => Navigator.pop(dialogContext, version)
+                                  : null,
+                              child: const Text('Restore'),
+                            ),
+                            final int version when version == current =>
+                              const Text('Current'),
+                            _ => null,
+                          },
+                        ),
+                      Row(
+                        children: [
+                          if (previousPages.isNotEmpty)
+                            TextButton(
+                              onPressed: () => update(() => request = previousPages.removeLast()),
+                              child: const Text('Newer'),
+                            ),
+                          if (releases.length == 20)
+                            TextButton(
+                              onPressed: () => update(() {
+                                previousPages.add(request);
+                                request = load(before: releases.last['version'] as int);
+                              }),
+                              child: const Text('Older'),
+                            ),
+                        ],
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Close'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (!mounted || version == null) return;
+    final reason = await _operationalReason(context, 'Restore catalog version $version');
+    if (!mounted || reason == null || _savingWaste) return;
+    _update(() => _savingWaste = true);
+    try {
+      final restored = await database.rpc('ecosort_waste_admin_restore', params: {
+        'expected_version': current,
+        'source_version': version,
+        'change_reason': reason,
+      }).timeout(const Duration(seconds: 15));
+      if (mounted) {
+        _update(_reloadWaste);
+        _campaignMessage('Catalog restored as version $restored.');
+      }
+    } on Exception catch (error) {
+      if (mounted) _campaignMessage(_contentError(error));
+    } finally {
+      if (mounted) _update(() => _savingWaste = false);
+    }
   }
 
   Widget _wasteResults(
@@ -260,7 +374,15 @@ extension _WasteItemsPage on _AdminDashboardState {
           : '$usage ${usage == 1 ? 'level' : 'levels'}',
       detail: item.difficulty,
     );
-    final status = _WasteStatusBadge(status: item.status);
+    final status = Wrap(
+      spacing: 4,
+      runSpacing: 4,
+      children: [
+        _WasteStatusBadge(status: item.status),
+        if (item.live && !item.active)
+          const _WasteStatusBadge(status: 'Published'),
+      ],
+    );
     final actions = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -531,6 +653,8 @@ extension _WasteItemsPage on _AdminDashboardState {
                     ('Condition notes', item.text('notes')),
                     ('Disposal guidance', item.text('guidance')),
                     ('Educational reference', item.text('reference')),
+                    ('Created', _wasteTimestamp(item.values['createdAt'])),
+                    ('Last updated', _wasteTimestamp(item.values['updatedAt'])),
                     (
                       'Waste Catcher bin',
                       item.catcher ? item.category : 'Ineligible',

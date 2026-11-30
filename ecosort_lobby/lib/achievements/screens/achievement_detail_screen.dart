@@ -284,7 +284,7 @@ class _AchievementDetailScreenState extends State<AchievementDetailScreen> {
                       ),
                       if (widget.onOpenCollection != null)
                         Text(
-                          '+${honorCoins(def.rarity)} EcoCoins',
+                          '+${def.rewardCoins ?? honorCoins(def.rarity)} EcoCoins',
                           style: GameType.text(
                             14,
                             color: GameColors.gold,

@@ -171,6 +171,7 @@ class LobbyNavigation {
     required this.reloadLobby,
     this.repository,
     this.onCampaignClosed,
+    this.maintenanceNotice,
   });
 
   final BuildContext context;
@@ -178,6 +179,14 @@ class LobbyNavigation {
   final Future<LobbyData> Function() reloadLobby;
   final LobbyRepository? repository;
   final VoidCallback? onCampaignClosed;
+  final String? Function()? maintenanceNotice;
+
+  bool _blockedByMaintenance() {
+    final message = maintenanceNotice?.call();
+    if (message == null) return false;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+    return true;
+  }
 
   void open(LobbyDestination destination) {
     switch (destination) {
@@ -253,6 +262,7 @@ class LobbyNavigation {
   }
 
   void openStation(ModeProgress mode) {
+    if (_blockedByMaintenance()) return;
     if (mode.game.mode == GameMode.catcher) {
       _openWasteCatcher(mode);
       return;
@@ -304,6 +314,7 @@ class LobbyNavigation {
   }
 
   void openPlay(PlayRecommendation next) {
+    if (_blockedByMaintenance()) return;
     final launch = next.mode.launchLevel(next.level);
     if (launch == null) return;
     if (launch.mode.game.mode == GameMode.catcher) {

@@ -75,6 +75,9 @@ class _QuizCampaignScreenState extends State<QuizCampaignScreen> {
     final selected = _selectedLevel;
     final stage = selected?.definition?.stage;
     final config = selected == null ? null : quizLevelFor(selected.selectionId);
+    final access = selected == null
+        ? LevelAccess.disabled
+        : _mode.accessFor(selected);
     final canPlay =
         selected != null &&
         _mode.launchLevel(selected) != null &&
@@ -238,7 +241,7 @@ class _QuizCampaignScreenState extends State<QuizCampaignScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'MISSION ${selected.number}  /  ${config.definition.difficulty.toUpperCase()}',
+                            'MISSION ${selected.number}  /  ${selected.definition!.difficulty.toUpperCase()}',
                             style: outpostLabel(12, color: labGold),
                           ),
                           const SizedBox(height: 6),
@@ -308,6 +311,8 @@ class _QuizCampaignScreenState extends State<QuizCampaignScreen> {
               ? (selected.state == LevelState.cleared
                     ? 'Replay Mission'
                     : 'Begin Mission')
+              : access == LevelAccess.disabled
+              ? 'Mission unavailable'
               : 'Clear prerequisite to unlock',
           key: const ValueKey('quiz-launch'),
           icon: canPlay ? Icons.arrow_forward_rounded : Icons.lock_outline,

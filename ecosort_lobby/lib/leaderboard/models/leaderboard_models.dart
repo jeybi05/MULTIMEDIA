@@ -108,6 +108,7 @@ class LeaderboardEntry {
     this.accuracy,
     this.achievementTime,
     this.isCurrentPlayer = false,
+    this.metricLabel,
     this.modeBreakdown = const {},
   });
 
@@ -121,6 +122,7 @@ class LeaderboardEntry {
   final double? accuracy;
   final DateTime? achievementTime;
   final bool isCurrentPlayer;
+  final String? metricLabel;
   final Map<RankingMode, ModeRankingStats> modeBreakdown;
 
   LeaderboardEntry withRank(int assignedRank) => LeaderboardEntry(
@@ -134,6 +136,7 @@ class LeaderboardEntry {
     accuracy: accuracy,
     achievementTime: achievementTime,
     isCurrentPlayer: isCurrentPlayer,
+    metricLabel: metricLabel,
     modeBreakdown: modeBreakdown,
   );
 }

@@ -1,7 +1,14 @@
+import 'dart:convert';
+
+import 'package:ecosort/data/local_sorting_progress.dart';
 import 'package:ecosort/data/published_waste_catalog.dart';
+import 'package:ecosort/expedition/supabase_auth_repository.dart';
 import 'package:ecosort/guide/models/archive_models.dart';
 import 'package:ecosort/models/maze_material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:supabase/supabase.dart';
 
 const customId = 'clean-card-stock';
 const custom = {
@@ -24,6 +31,62 @@ const organic = {
 };
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  test(
+    'catalog keeps a compatible cache through invalid and offline responses',
+    () async {
+      final stores = <String, String>{};
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      const channel = AndroidSortingProgressStorage.channel;
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        if (call.method == 'readProgress') return stores[call.arguments];
+        final fields = call.arguments as Map;
+        stores[fields['profile'] as String] = fields['value'] as String;
+        return null;
+      });
+      int? schema = 1;
+      var version = 8;
+      final client = SupabaseClient(
+        'https://content.test',
+        'sb_publishable_test',
+        authOptions: const AuthClientOptions(autoRefreshToken: false),
+        httpClient: MockClient(
+          (request) async => http.Response(
+            schema == null
+                ? '{"message":"Offline"}'
+                : jsonEncode({
+                    'schema': schema,
+                    'version': version,
+                    'items': {customId: custom},
+                    'levels': {
+                      'wc-sorting-basics': [customId],
+                    },
+                  }),
+            schema == null ? 503 : 200,
+            headers: {'content-type': 'application/json'},
+            request: request,
+          ),
+        ),
+      );
+      mobileSupabase = client;
+      addTearDown(() async {
+        mobileSupabase = null;
+        messenger.setMockMethodCallHandler(channel, null);
+        await client.dispose();
+      });
+      expect((await loadPublishedWasteCatalog())?.version, 8);
+      schema = 2;
+      version++;
+      expect((await loadPublishedWasteCatalog())?.version, 8);
+      schema = null;
+      expect((await loadPublishedWasteCatalog())?.version, 8);
+      stores.clear();
+      expect(await loadPublishedWasteCatalog(), isNull);
+    },
+  );
+
   test(
     'approved pools use the published item and reject incompatible releases',
     () {

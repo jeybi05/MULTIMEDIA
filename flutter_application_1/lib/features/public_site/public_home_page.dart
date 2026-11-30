@@ -52,12 +52,21 @@ class _PublicHomePageState extends State<PublicHomePage>
   int _activeSection = 0;
   late final AnimationController _ambientMotion;
   late final Animation<double> _lagoonScale;
+  _GameJson _publishedContent = const {};
+  DateTime? _contentServerTime;
+  final _contentAge = Stopwatch();
+  Timer? _contentTimer;
+  Timer? _contentExpiry;
+  int _contentRequest = 0;
+
+  _GameJson get _websiteContent => _gameObject(_publishedContent['website']);
 
   bool get _effectiveReducedMotion => _reducedMotion || _systemReducedMotion;
 
   @override
   void initState() {
     super.initState();
+    _startContentRefresh();
     _scrollController.addListener(_trackSection);
     _ambientMotion = AnimationController(
       vsync: this,
@@ -81,6 +90,10 @@ class _PublicHomePageState extends State<PublicHomePage>
   @override
   void didUpdateWidget(covariant PublicHomePage oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.supabase != widget.supabase) {
+      _publishedContent = const {};
+      _startContentRefresh();
+    }
     _updateAmbientMotion();
   }
 
@@ -96,6 +109,8 @@ class _PublicHomePageState extends State<PublicHomePage>
   void dispose() {
     _ambientMotion.dispose();
     _scrollController.dispose();
+    _contentTimer?.cancel();
+    _contentExpiry?.cancel();
     super.dispose();
   }
 
@@ -118,30 +133,122 @@ class _PublicHomePageState extends State<PublicHomePage>
     }
   }
 
+  void _startContentRefresh() {
+    _contentTimer?.cancel();
+    _contentExpiry?.cancel();
+    _contentRequest++;
+    if (widget.supabase == null) return;
+    unawaited(_refreshContent());
+    _contentTimer = Timer.periodic(const Duration(minutes: 1), (_) {
+      if (mounted) unawaited(_refreshContent());
+    });
+  }
+
+  Future<_GameJson> _fetchWebsiteContent() async {
+    final client = widget.supabase;
+    if (client == null) return const {};
+    return _contentRpc(client, 'ecosort_content_read', {'channel': 'website'});
+  }
+
+  Future<void> _refreshContent() async {
+    final request = ++_contentRequest;
+    try {
+      final data = await _fetchWebsiteContent();
+      if (!mounted || request != _contentRequest) return;
+      setState(() {
+        _publishedContent = data;
+        _contentServerTime = DateTime.tryParse(
+          _contentLabel(data['serverTime']),
+        );
+        _contentAge
+          ..reset()
+          ..start();
+        _scheduleContentExpiry();
+      });
+    } on Exception {
+      if (mounted && request == _contentRequest) {
+        setState(() {
+          _publishedContent = const {};
+          _contentExpiry?.cancel();
+        });
+      }
+    }
+  }
+
+  void _scheduleContentExpiry() {
+    _contentExpiry?.cancel();
+    final now = _contentServerTime?.add(_contentAge.elapsed);
+    if (now == null) return;
+    DateTime? next;
+    for (final notice in _contentRows(_publishedContent['announcements'])) {
+      final end = DateTime.tryParse(_contentLabel(notice['expiresAt']));
+      if (end != null &&
+          end.isAfter(now) &&
+          (next == null || end.isBefore(next))) {
+        next = end;
+      }
+    }
+    if (next != null) {
+      _contentExpiry = Timer(next.difference(now), () {
+        if (mounted) setState(_scheduleContentExpiry);
+      });
+    }
+  }
+
+  Future<_GameJson?> _fetchDownload() async {
+    try {
+      return _gameObject((await _fetchWebsiteContent())['download']);
+    } on Exception {
+      return null;
+    }
+  }
+
   void _showDownloadDialog() {
+    final release = _fetchDownload();
     showDialog<void>(
       context: context,
-      builder: (context) =>
-          _DownloadEcoSortDialog(onDownload: _downloadAndroid),
+      builder: (context) => _DownloadEcoSortDialog(
+        release: release,
+        onDownload: _openExternalPage,
+      ),
     );
   }
 
-  Future<void> _downloadAndroid() {
-    const location = String.fromEnvironment(
-      'ECOSORT_ANDROID_DOWNLOAD_URL',
-      defaultValue: 'downloads/ecosort.apk',
-    );
-    final download = Uri.tryParse(location);
-    if (download == null ||
-        location.isEmpty ||
-        (download.hasScheme && download.scheme != 'https')) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('The Android download is unavailable.')),
+  Widget _websiteNotices(SupabaseClient client, List<_GameJson> notices) =>
+      _PublicFrame(
+        minimum: 0,
+        verticalPadding: 20,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 10,
+          children: [
+            for (final notice in notices)
+              Card(
+                key: ValueKey(notice['id']),
+                color: Colors.white,
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: 8,
+                    children: [
+                      Text(
+                        _contentLabel(notice['title']),
+                        style: _publicType(21, weight: FontWeight.w800),
+                      ),
+                      Text(
+                        _contentLabel(notice['message']),
+                        style: _publicType(16),
+                      ),
+                      if (notice['media'] case final String path)
+                        _ContentImage(client, path, height: 150),
+                    ],
+                  ),
+                ),
+              ),
+          ],
+        ),
       );
-      return Future.value();
-    }
-    return _openExternalPage(Uri.base.resolveUri(download));
-  }
 
   Future<void> _openExternalPage(Uri url) async {
     try {
@@ -256,6 +363,16 @@ class _PublicHomePageState extends State<PublicHomePage>
         body: LayoutBuilder(
           builder: (context, bounds) {
             final minimum = bounds.maxWidth >= 1000 ? bounds.maxHeight : 0.0;
+            final serverTime = _contentServerTime?.add(_contentAge.elapsed);
+            final notices = _contentRows(_publishedContent['announcements'])
+                .where((notice) {
+                  final expiresAt = DateTime.tryParse(
+                    _contentLabel(notice['expiresAt']),
+                  );
+                  return expiresAt == null ||
+                      serverTime != null && expiresAt.isAfter(serverTime);
+                })
+                .toList();
             return SingleChildScrollView(
               controller: _scrollController,
               child: Column(
@@ -270,7 +387,11 @@ class _PublicHomePageState extends State<PublicHomePage>
                     download: _showDownloadDialog,
                     explore: () => _scrollTo(_gamesKey),
                     preview: _showTrailerDialog,
+                    introduction: _websiteContent['intro'] as String?,
                   ),
+                  if (widget.supabase case final client?
+                      when notices.isNotEmpty)
+                    _websiteNotices(client, notices),
                   _PublicFrame(
                     key: _aboutKey,
                     minimum: minimum,
@@ -303,15 +424,22 @@ class _PublicHomePageState extends State<PublicHomePage>
                   _PublicFrame(
                     key: _learnKey,
                     minimum: minimum,
-                    child: _PublicLearningGuide(client: widget.supabase),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      spacing: 12,
+                      children: [
+                        if (_websiteContent['education']
+                            case final String notice)
+                          Text(notice, style: _publicType(17)),
+                        _PublicLearningGuide(client: widget.supabase),
+                      ],
+                    ),
                   ),
                   _PublicFrame(
                     key: _leaderboardKey,
                     minimum: minimum,
                     color: _publicMint,
-                    child: _PublicLeaderboard(
-                      connected: widget.supabase != null,
-                    ),
+                    child: _PublicLeaderboard(client: widget.supabase),
                   ),
                   _PublicFrame(
                     key: _contactKey,
@@ -502,10 +630,10 @@ class _PublicHomePageState extends State<PublicHomePage>
             crossAxisAlignment: CrossAxisAlignment.start,
             spacing: 12,
             children: [
-              const _PublicHeading(
+              _PublicHeading(
                 eyebrow: 'PLAY. LEARN. PROTECT.',
                 title: 'Contact EcoSort',
-                detail: 'Start your next adventure with a simple choice. Learn where waste belongs and bring those habits into everyday life.',
+                detail: _websiteContent['contactText'] as String? ?? 'Start your next adventure with a simple choice. Learn where waste belongs and bring those habits into everyday life.',
                 light: true,
                 maxSize: 48,
               ),
@@ -532,10 +660,26 @@ class _PublicHomePageState extends State<PublicHomePage>
                   ),
                 ],
               ),
-              const Text(
-                'A public feedback form is currently unavailable.',
-                style: TextStyle(color: Color(0xFFB8D6C6), fontSize: 15),
-              ),
+              if (_websiteContent['contactEmail'] case final String email)
+                SelectableText(
+                  email,
+                  style: const TextStyle(
+                    color: Color(0xFFB8D6C6),
+                    fontSize: 15,
+                  ),
+                )
+              else
+                const Text(
+                  'A public feedback form is currently unavailable.',
+                  style: TextStyle(color: Color(0xFFB8D6C6), fontSize: 15),
+                ),
+              if (_contentLink(_websiteContent['linkUrl']) case final Uri url)
+                TextButton.icon(
+                  onPressed: () => _openExternalPage(url),
+                  style: TextButton.styleFrom(foregroundColor: Colors.white),
+                  icon: const Icon(Icons.open_in_new, size: 16),
+                  label: Text(_contentLabel(_websiteContent['linkLabel'])),
+                ),
             ],
           );
           final art = ClipRRect(
@@ -637,34 +781,68 @@ class _ExpeditionIcon extends StatelessWidget {
 // DOWNLOAD ECOSORT DIALOG
 // ==========================================
 class _DownloadEcoSortDialog extends StatelessWidget {
-  const _DownloadEcoSortDialog({required this.onDownload});
+  const _DownloadEcoSortDialog({
+    required this.release,
+    required this.onDownload,
+  });
 
-  final VoidCallback onDownload;
+  final Future<_GameJson?> release;
+  final ValueChanged<Uri> onDownload;
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
-    icon: const Icon(Icons.android_rounded, color: _expeditionForest),
-    title: const Text('Download EcoSort'),
-    content: const SizedBox(
-      width: 420,
-      child: Text(
-        'Download the APK on your Android phone and install it. '
-        'Then open EcoSort and tap Create Account to register, or Log In if you already have an account.',
-      ),
-    ),
-    actions: [
-      TextButton(
-        onPressed: () => Navigator.pop(context),
-        child: const Text('Close'),
-      ),
-      FilledButton.icon(
-        onPressed: () {
-          Navigator.pop(context);
-          onDownload();
-        },
-        icon: const Icon(Icons.download_rounded),
-        label: const Text('Download Android APK'),
-      ),
-    ],
+  Widget build(BuildContext context) => FutureBuilder<_GameJson?>(
+    future: release,
+    builder: (context, snapshot) {
+      final data = snapshot.data ?? const {};
+      final url = _contentLink(data['url']);
+      final loading = snapshot.connectionState != ConnectionState.done;
+      return AlertDialog(
+        icon: const Icon(Icons.android_rounded, color: _expeditionForest),
+        title: const Text('Download EcoSort'),
+        content: SizedBox(
+          width: 420,
+          child: loading
+              ? const LinearProgressIndicator()
+              : snapshot.data == null
+              ? const Text(
+                  'Release information is temporarily unavailable. Please try again.',
+                )
+              : url == null
+              ? const Text('An official Android release is not available yet.')
+              : SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: 10,
+                    children: [
+                      Text('Android version ${data['version']}'),
+                      if (data['notes'] case final String notes) Text(notes),
+                      const Text(
+                        'Download the APK on your Android phone and install it. '
+                        'Then open EcoSort and tap Create Account to register, or Log In if you already have an account.',
+                      ),
+                      if (data['sha256'] case final String checksum)
+                        SelectableText('SHA-256 $checksum'),
+                    ],
+                  ),
+                ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Close'),
+          ),
+          if (url != null)
+            FilledButton.icon(
+              onPressed: () {
+                Navigator.pop(context);
+                onDownload(url);
+              },
+              icon: const Icon(Icons.download_rounded),
+              label: const Text('Download Android APK'),
+            ),
+        ],
+      );
+    },
   );
 }

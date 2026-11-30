@@ -4,6 +4,8 @@ EcoSort is a native Flutter Android game about waste segregation and recycling. 
 
 ## Run it on Android
 
+See the [Phase 18L data and recovery guide](../supabase/phase-18l-offline-sync.md) for account storage, offline sync, and the rollout test.
+
 Use Flutter with Dart 3.13.7 or later in the 3.x series, an Android SDK, and an Android phone or emulator. From the project folder, run:
 
 ```sh
@@ -58,10 +60,10 @@ A future backend adapter can implement `SortingProgressRepository` (`LobbyReposi
 ```sh
 flutter analyze
 flutter test
-flutter build apk --release
+flutter build apk --debug
 ```
 
-The build writes `build/app/outputs/flutter-apk/app-release.apk`. The Android release configuration uses development signing for test installations. For store distribution, configure your release signing keys.
+The debug build writes `build/app/outputs/flutter-apk/app-debug.apk`. For public distribution, configure the team's signing key in the ignored `android/key.properties` file. Then run `../flutter_application_1/tool/package_android_download.ps1` from this directory to build the release APK and print its version and SHA-256. Back up the keystore and credentials privately so future APKs can use the same signing key.
 
 See [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md) for typography, color, interaction conventions, and artwork prompts. The Android screenshots and tutorial practice recording are in the local EcoSort delivery folder.
 

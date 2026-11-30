@@ -59,6 +59,7 @@ class _SortingGameScreenState extends State<SortingGameScreen>
   bool _lowTimeCue = false;
   bool _lowLivesCue = false;
   bool _loadingFailed = false;
+  bool _levelUnavailable = false;
   bool _saving = false;
   bool _saveFailed = false;
   bool _reviewOpen = false;
@@ -106,6 +107,7 @@ class _SortingGameScreenState extends State<SortingGameScreen>
     _session?.dispose();
     _session = null;
     _loadingFailed = false;
+    _levelUnavailable = _configuration?.presentation.available == false;
     _lastState = null;
     _lastEvent = null;
     _countdownCue = 0;
@@ -118,7 +120,7 @@ class _SortingGameScreenState extends State<SortingGameScreen>
     final launch = requested.mode.launchLevel(requested.level);
     final level = launch?.level.definition;
     final original = level?.settings;
-    if (launch == null || level == null || original == null) {
+    if (launch == null || level == null || original == null || _levelUnavailable) {
       _loadingFailed = true;
       return;
     }
@@ -131,7 +133,7 @@ class _SortingGameScreenState extends State<SortingGameScreen>
     final pool = filtered ?? basePool;
     try {
       final session = SortingSession(
-        level: level,
+        level: compatible?.presentation.apply(level) ?? level,
         settings: settings,
         pool: pool,
         configurationVersion: compatible?.version,
@@ -403,8 +405,10 @@ class _SortingGameScreenState extends State<SortingGameScreen>
                 ? Center(
                     child: TextButton(
                       onPressed: _exit,
-                      child: const Text(
-                        'Unable to start this shift. Return to Level Selection',
+                      child: Text(
+                        _levelUnavailable
+                            ? 'This shift is currently unavailable. Return to Level Selection'
+                            : 'Unable to start this shift. Return to Level Selection',
                       ),
                     ),
                   )

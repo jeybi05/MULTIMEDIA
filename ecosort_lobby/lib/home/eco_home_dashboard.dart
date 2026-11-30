@@ -25,6 +25,7 @@ class EcoHomeDashboard extends StatelessWidget {
     required this.onContinue,
     this.dailyReward = false,
     this.newGear = false,
+    this.notices,
     super.key,
   });
   final LobbyData data;
@@ -33,6 +34,7 @@ class EcoHomeDashboard extends StatelessWidget {
   final ValueChanged<ModeProgress> onStation;
   final ValueChanged<PlayRecommendation> onContinue;
   final bool dailyReward, newGear;
+  final Widget? notices;
 
   @override
   Widget build(BuildContext context) {
@@ -72,6 +74,7 @@ class EcoHomeDashboard extends StatelessWidget {
                   )?.art,
                   onWardrobe: onWardrobe,
                 ),
+                ?notices,
                 for (final mode in data.modes)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 8),

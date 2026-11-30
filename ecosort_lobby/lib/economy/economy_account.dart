@@ -10,6 +10,7 @@ enum EcoTransactionType {
   bonus,
   purchase,
   migration,
+  adjustment,
 }
 
 class EcoTransaction {
@@ -101,6 +102,12 @@ class EcoAccount {
       );
     }
     equipped.addAll(_map(saved['equipped']).cast<String, String>());
+    for (final offer
+        in (saved['catalog'] as List? ?? const []).whereType<Map>()) {
+      if (offer case {'included': true, 'id': final String id}) {
+        includedItems.add(id);
+      }
+    }
     rewardXp = saved['rewardXp'] as int? ?? 0;
     if (rewardXp < 0) throw const FormatException('Invalid reward XP.');
     celebratedLevel = saved['celebratedLevel'] as int? ?? 1;
@@ -114,6 +121,7 @@ class EcoAccount {
   final _ledger = <String, EcoTransaction>{};
   final owned = <String, CosmeticOwnership>{};
   final equipped = <String, String>{};
+  final includedItems = <String>{};
   final seenItems = <String>{};
   bool historical = false;
   int rewardXp = 0;
@@ -123,7 +131,9 @@ class EcoAccount {
   int _earned = 0;
   int get balance => _balance;
   int get earned => _earned;
-  int get spent => earned - balance;
+  int get spent => _ledger.values
+      .where((entry) => entry.type == EcoTransactionType.purchase)
+      .fold(0, (total, entry) => total - entry.amount);
   List<EcoTransaction> get history => List.unmodifiable(_ledger.values);
   bool has(String key) => _ledger.containsKey(key);
 

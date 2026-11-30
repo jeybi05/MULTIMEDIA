@@ -297,6 +297,7 @@ class ProfileSnapshot {
     required this.overallPerformance,
     required this.stations,
     required this.records,
+    this.recordsError,
     required this.classificationInsights,
     required this.materialInsights,
     required this.recommendations,
@@ -308,6 +309,7 @@ class ProfileSnapshot {
   final PerformanceSnapshot overallPerformance;
   final Map<GameMode, StationMasteryData> stations;
   final List<PersonalRecordItem> records;
+  final String? recordsError;
   final List<CategoryInsight> classificationInsights;
   final List<CategoryInsight> materialInsights;
   final List<LearningRecommendation> recommendations;

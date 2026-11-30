@@ -135,6 +135,7 @@ final class PlayerSummary {
     required this.gamesPlayed,
     required this.bestScore,
     this.avatarId = 'mika',
+    this.username,
     this.avatarBorder,
     this.profileBanner,
     this.cosmeticTitle,
@@ -148,6 +149,7 @@ final class PlayerSummary {
   final int gamesPlayed;
   final int bestScore;
   final String avatarId;
+  final String? username;
   final Color? avatarBorder;
   final String? profileBanner, cosmeticTitle;
 

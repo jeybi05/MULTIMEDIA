@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:ecosort/data/campaign_configuration.dart';
 import 'package:ecosort/data/mock_waste_catcher_levels.dart';
+import 'package:ecosort/maze/maze_levels.dart';
 import 'package:ecosort/quiz/quiz_levels.dart';
 import 'package:ecosort/quiz/quiz_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -40,6 +41,38 @@ void main() {
     expect(settings.xpReward, 100);
     expect(original.timeLimitSeconds, 60);
     expect(settings.scoring, same(original.scoring));
+  });
+
+  test('Maze applies the new rules while preserving the level identity and layout', () {
+    final original = mazeLevels.first;
+    final config = CampaignConfiguration.parse(
+      {
+        'schema': 1,
+        'levelId': original.definition.id,
+        'mode': 'maze',
+        'version': 2,
+        'xp': 120,
+        'presentation': {'title': 'Resupply Route', 'difficulty': 'Hard'},
+        'rules': {
+          'seconds': 85,
+          'lives': 4,
+          'score': 300,
+          'accuracy': 75,
+          'minimumCorrect': 5,
+        },
+      },
+      original.definition.id,
+      'maze',
+    );
+    final updated = config.mazeSettings(original);
+    expect(updated.definition.title, 'Resupply Route');
+    expect(updated.definition.difficulty, 'Hard');
+    expect(updated.seconds, 85);
+    expect(updated.requiredCorrect, 5);
+    expect(updated.definition.id, original.definition.id);
+    expect(updated.definition.prerequisiteIds, original.definition.prerequisiteIds);
+    expect(updated.seed, original.seed);
+    expect(updated.materials, original.materials);
   });
 
   test('a published quiz plan decodes a versioned assigned question', () {

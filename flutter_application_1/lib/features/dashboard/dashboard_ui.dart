@@ -96,7 +96,7 @@ extension _DashboardUi on _AdminDashboardState {
             _dashboardHeader(),
             if (_usesSupabaseDashboard && snapshot != null)
               const Text(
-                'Supabase · Player registrations, latest sign-ins, and online quiz submissions · UTC',
+                'Supabase · Player, campaign, learning, and economy records · UTC',
                 style: TextStyle(color: _muted, fontSize: 12),
               ),
             if (pending)
@@ -457,13 +457,14 @@ extension _DashboardUi on _AdminDashboardState {
               const gap = 9.0;
               final width =
                   (constraints.maxWidth - (columns - 1) * gap) / columns;
-              const details = [
+              final canOpenAnnouncements = widget.supabase != null;
+              final details = [
                 'Specimen library',
                 'Question bank',
                 'Campaign rules',
                 'Planned',
                 'Planned',
-                'Planned',
+                canOpenAnnouncements ? 'Content management' : 'Planned',
               ];
               const accents = [
                 Color(0xFF287956),
@@ -481,8 +482,13 @@ extension _DashboardUi on _AdminDashboardState {
                         label: label,
                         detail: details[index],
                         icon: icon,
-                        color: index < 3 ? accents[index] : _muted,
-                        planned: index >= 3,
+                        color: index < 3
+                            ? accents[index]
+                            : index == 5 && canOpenAnnouncements
+                            ? _accent
+                            : _muted,
+                        planned:
+                            index >= 3 && !(index == 5 && canOpenAnnouncements),
                         onPressed: open,
                       ),
                     ),
@@ -515,12 +521,18 @@ extension _DashboardUi on _AdminDashboardState {
 
   Future<void> _generateDashboardReport(_DashboardSnapshot snapshot) async {
     final range = _dashboardDateRange;
-    final csv = [
-      'From,To,Metric,Value',
+    final csv = _analyticsCsv([
+      ['EcoSort Dashboard Summary'],
+      ['From', _dashboardDate(range.start)],
+      ['To', _dashboardDate(range.end)],
+      ['Reporting time zone', _usesSupabaseDashboard ? 'UTC' : 'Local time'],
+      ['Generated (UTC)', DateTime.now().toUtc().toIso8601String()],
+      [],
+      ['Metric', 'Value'],
       for (final metric in _DashboardSummary.values)
-        if (snapshot.summary[metric] case final value?)
-          '${_dashboardDate(range.start)},${_dashboardDate(range.end)},${metric.label},$value',
-    ].join('\r\n');
+        [metric.label, snapshot.summary[metric] ?? 'Unavailable'],
+    ]);
+    if (downloadAnalyticsCsv('ecosort-dashboard.csv', csv)) return;
     await Clipboard.setData(ClipboardData(text: csv));
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
@@ -535,19 +547,20 @@ extension _DashboardUi on _AdminDashboardState {
     required bool primary,
     required _DashboardMetricState state,
   }) {
-    const supabaseMetrics = {
-      _DashboardSummary.totalRegisteredPlayers,
-      _DashboardSummary.activePlayers,
-      _DashboardSummary.newPlayers,
+    const liveMetrics = {
       _DashboardSummary.onlineQuizAttempts,
       _DashboardSummary.onlineQuizAccuracy,
+      _DashboardSummary.completedLevels,
+      _DashboardSummary.campaignFinishers,
+      _DashboardSummary.archiveDiscoveries,
+      _DashboardSummary.masteredSpecimens,
+      _DashboardSummary.confirmedRewards,
     };
     final visible = _DashboardSummary.values.where(
-      (metric) => _usesSupabaseDashboard
-          ? supabaseMetrics.contains(metric)
-          : (metric != _DashboardSummary.onlineQuizAttempts &&
-                    metric != _DashboardSummary.onlineQuizAccuracy) ||
-                snapshot?.summary.containsKey(metric) == true,
+      (metric) =>
+          _usesSupabaseDashboard ||
+          !liveMetrics.contains(metric) ||
+          snapshot?.summary.containsKey(metric) == true,
     );
     final primaryCount = _usesSupabaseDashboard ? 5 : 4;
     final metrics = primary
@@ -605,7 +618,10 @@ extension _DashboardUi on _AdminDashboardState {
         ? null
         : _usesSupabaseDashboard &&
               (chart == _DashboardChart.registrations ||
-                  chart == _DashboardChart.onlineQuizAttempts)
+                  chart == _DashboardChart.onlineQuizAttempts ||
+                  chart == _DashboardChart.dailyActivePlayers ||
+                  chart == _DashboardChart.gamesPlayed ||
+                  chart == _DashboardChart.cosmeticPurchases)
         ? _dailyDashboardPoints(points, range)
         : points;
     final rangeLabel =
@@ -1145,6 +1161,12 @@ class _DashboardSummaryCard extends StatelessWidget {
         : switch (metric) {
             _DashboardSummary.totalRegisteredPlayers =>
               'All registered accounts',
+            _DashboardSummary.campaignFinishers ||
+            _DashboardSummary.archiveDiscoveries ||
+            _DashboardSummary.masteredSpecimens => 'Lifetime records',
+            _DashboardSummary.activeGameModes ||
+            _DashboardSummary.publishedLevels ||
+            _DashboardSummary.activeDailyChallenges => 'Current configuration',
             _DashboardSummary.onlineQuizAccuracy => 'Correct submitted answers',
             _ => 'Selected reporting period',
           };

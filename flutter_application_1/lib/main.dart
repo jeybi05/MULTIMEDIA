@@ -42,6 +42,8 @@ part 'features/waste_items/waste_items.dart';
 part 'features/waste_items/archive_guidance.dart';
 part 'features/waste_items/archive_content.dart';
 part 'features/waste_items/archive_submodules.dart';
+part 'features/economy/shop_economy.dart';
+part 'features/economy/challenge_admin.dart';
 part 'features/waste_items/waste_library_data.dart';
 part 'features/waste_items/waste_item_editor.dart';
 part 'features/waste_categories/waste_categories.dart';
@@ -50,10 +52,14 @@ part 'features/quiz_management/quiz_bank_data.dart';
 part 'features/quiz_management/bundled_quiz_bank.dart';
 part 'features/quiz_management/quiz_question_editor.dart';
 part 'features/leaderboard/leaderboard.dart';
+part 'features/leaderboard/official_rankings.dart';
 part 'features/reports_analytics/reports_analytics.dart';
 part 'features/reports_analytics/report_presentation.dart';
+part 'features/reports_analytics/live_reports.dart';
+part 'features/content_management/content_workspace.dart';
 part 'features/game_configuration/game_configuration.dart';
 part 'features/security_logs/security_logs.dart';
+part 'features/security_logs/live_operations.dart';
 part 'features/shared/feature_table_widgets.dart';
 part 'features/public_site/turtle_mascot.dart';
 part 'features/public_site/about_page.dart';
@@ -583,12 +589,55 @@ class _AdminDashboardState extends State<AdminDashboard> {
           mastery: _location.section == 'Mastery Analytics',
           key: ValueKey(_location.section),
         ),
+      (_AdminModule.leaderboards, final section) when widget.supabase != null =>
+        _OfficialAdminRankings(
+          key: ValueKey(destination),
+          client: widget.supabase!,
+          section: section,
+          podium: _leaderboardPodium,
+        ),
       (
         _AdminModule.leaderboards,
         'Rankings' || 'Waste Catcher' || 'Maze Waste Sorting' || 'Eco Quiz',
       ) =>
         _leaderboardModule(),
+      (_AdminModule.shop || _AdminModule.economy || _AdminModule.collection, _) when widget.supabase != null =>
+        _ShopEconomyPanel(
+          key: ValueKey(destination),
+          client: widget.supabase!,
+          section: _location.section ?? 'Cosmetic Catalog',
+          catalog: _location.tab.module == _AdminModule.shop,
+        ),
+      (_AdminModule.reports, final section) when widget.supabase != null =>
+        _LiveReports(
+          key: ValueKey(destination),
+          client: widget.supabase!,
+          section: section,
+          openSection: (value) => _openAdminSection(_AdminModule.reports, value),
+          openArchive: () =>
+              _openAdminSection(_AdminModule.archive, 'Discovery Analytics'),
+        ),
+      (_AdminModule.dailyChallenges || _AdminModule.honors, _) when widget.supabase != null =>
+        _ChallengeAdmin(
+          key: ValueKey(destination),
+          client: widget.supabase!,
+          section: _location.section ??
+              (_location.tab.module == _AdminModule.dailyChallenges ? 'Templates' : 'Achievements'),
+        ),
       (_AdminModule.reports, _) => _reportsAnalyticsModule(),
+      (_AdminModule.configuration, null || 'Global Settings' || 'Maintenance' || 'App Versions')
+          when widget.supabase != null => _LiveOperations(
+            key: ValueKey(destination),
+            client: widget.supabase!,
+            versionsOnly: _location.section == 'App Versions',
+            openDownloads: () => _openAdminSection(_AdminModule.website, 'Downloads'),
+          ),
+      (_AdminModule.security, null || 'Admin Accounts' || 'Permissions' || 'Audit Logs')
+          when widget.supabase != null => _LiveSecurity(
+            key: ValueKey(destination),
+            client: widget.supabase!,
+            audit: _location.section == 'Audit Logs',
+          ),
       (_AdminModule.configuration, null || 'Global Settings') =>
         _gameConfigurationModule(),
       (_AdminModule.security, null || 'Admin Accounts') ||
@@ -597,6 +646,20 @@ class _AdminDashboardState extends State<AdminDashboard> {
         null || 'Profile' || 'Password',
       ) => _securityLogsModule(),
       (_AdminModule.security, 'Audit Logs') => _adminAuditWorkspace(),
+      (
+        _AdminModule.announcements || _AdminModule.media || _AdminModule.website,
+        final section,
+      ) when widget.supabase != null &&
+          !(_location.tab.module == _AdminModule.media &&
+              const ['Artwork', 'Icons', 'Game Assets'].contains(section)) &&
+          (_location.tab.module != _AdminModule.website ||
+              const ['Home', 'Downloads', 'Mobile Home'].contains(section)) =>
+        _ContentWorkspace(
+        key: ValueKey(destination),
+        client: widget.supabase!,
+        module: _location.tab.module,
+        section: section,
+      ),
       (_AdminModule.media, _) => _mediaWorkspace(),
       (_AdminModule.website, 'Home' || 'About') => _websitePreviewWorkspace(),
       _ => _plannedAdminWorkspace(),

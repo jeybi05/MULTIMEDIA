@@ -50,6 +50,24 @@ final class LevelDefinition {
   final LevelSettings? settings;
   final CampaignStage? stage;
   final List<String> prerequisiteIds;
+
+  LevelDefinition withPresentation({String? title, String? difficulty, bool? available}) =>
+      LevelDefinition(
+        id: id,
+        title: title ?? this.title,
+        difficulty: difficulty ?? this.difficulty,
+        description: description,
+        objectives: objectives,
+        classifications: classifications,
+        published: published,
+        enabled: enabled && available != false,
+        maxStars: maxStars,
+        unlockRequirement: unlockRequirement,
+        completionRequirement: completionRequirement,
+        settings: settings,
+        stage: stage,
+        prerequisiteIds: prerequisiteIds,
+      );
 }
 
 /// Published gameplay rules. Null fields also support informational levels.

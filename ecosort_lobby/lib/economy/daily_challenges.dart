@@ -6,7 +6,7 @@ import '../models/lobby_data.dart';
 import 'economy_account.dart';
 import 'reward_policy.dart';
 
-enum DailyObjective { correct, clear, accurate, flawless }
+enum DailyObjective { correct, clear, accurate, flawless, level, stars }
 
 enum DailyState { notStarted, inProgress, claimable, claimed, expired }
 
@@ -17,11 +17,15 @@ class DailyTemplate {
     this.target,
     this.text,
     this.xp,
-    this.coins,
-  );
+    this.coins, {
+    this.description = '',
+    this.revision = 1,
+  });
   final String id, text;
   final DailyObjective objective;
   final int target, xp, coins;
+  final String description;
+  final int revision;
 
   int count(SortingReceipt entry) {
     final counts = missionCounts(entry);
@@ -40,6 +44,8 @@ class DailyTemplate {
                 counts.missed == 0
             ? 1
             : 0,
+      DailyObjective.level => 0,
+      DailyObjective.stars => entry.completed ? entry.stars : 0,
     };
   }
 }
@@ -169,24 +175,28 @@ class DailyBoard {
     this.tasks,
     this.bonusClaimed,
     this.expired,
-    this.bonusEligible,
-  );
+    this.bonusEligible, {
+    this.shared = false,
+    this.serverReset,
+  });
   final DateTime day;
   final List<DailyTask> tasks;
   final bool bonusClaimed, expired, bonusEligible;
+  final bool shared;
+  final DateTime? serverReset;
   bool get bonusReady => bonusEligible && !bonusClaimed;
   bool get hasReward =>
       bonusReady || tasks.any((task) => task.state == DailyState.claimable);
   String get id => day.toIso8601String().substring(0, 10);
   DateTime get reset =>
-      day.add(const Duration(days: 1)).subtract(manilaUtcOffset);
+      serverReset ?? day.add(const Duration(days: 1)).subtract(manilaUtcOffset);
   int get completed => tasks.where((task) => task.completed).length;
   int get claimed =>
       tasks.where((task) => task.state == DailyState.claimed).length;
   int get xp => tasks
       .where((task) => task.state == DailyState.claimed)
       .fold(
-        bonusClaimed ? dailyBonusXp : 0,
+        bonusClaimed && !shared ? dailyBonusXp : 0,
         (sum, task) => sum + task.template.xp,
       );
   int get coins => tasks
@@ -198,17 +208,23 @@ class DailyBoard {
 }
 
 class DailySnapshot {
-  const DailySnapshot(this.active, this.history);
+  const DailySnapshot(this.active, this.history, {this.pending = 0});
   final DailyBoard active;
   final List<DailyBoard> history;
+  final int pending;
 }
 
 class DailyService {
-  const DailyService(this.progress);
+  DailyService(this.progress);
   final LocalSortingProgress progress;
+  DateTime? _serverNow;
+  final _elapsed = Stopwatch();
+  bool get shared => progress.ecoPlayer != null;
+  DateTime now() => _serverNow?.add(_elapsed.elapsed) ?? progress.now();
 
   Future<DailyBoard> preview() async {
-    final account = (await progress.readEconomy())!;
+    if (shared) return (await load()).active;
+    final account = (await progress.readLocalEconomy())!;
     final day = currentDay(account, progress.now());
     return _board(account, await progress.read(), day, day);
   }
@@ -273,6 +289,21 @@ class DailyService {
   }
 
   Future<DailySnapshot> load() async {
+    if (progress.ecoPlayer case final player?) {
+      final data = await progress.progressRewardsGateway!.daily(player);
+      _serverNow = DateTime.parse(data['now'] as String);
+      _elapsed
+        ..reset()
+        ..start();
+      return DailySnapshot(
+        _confirmedBoard(data['active'] as Map<String, dynamic>),
+        (data['history'] as List)
+            .cast<Map<String, dynamic>>()
+            .map(_confirmedBoard)
+            .toList(),
+        pending: (await progress.campaignSyncState()).pending.length,
+      );
+    }
     late DailySnapshot result;
     await progress.changeEconomy((account, receipts) {
       final today = currentDay(account, progress.now());
@@ -299,7 +330,53 @@ class DailyService {
     return result;
   }
 
-  Future<bool> claim(DateTime day, {GameMode? mode}) async {
+  DailyBoard _confirmedBoard(Map<String, dynamic> data) {
+    return DailyBoard(
+      DateTime.parse('${data['day']}T00:00:00Z'),
+      [
+        for (final task in (data['tasks'] as List).cast<Map<String, dynamic>>())
+          DailyTask(
+            GameMode.values.byName(task['mode'] as String),
+            DailyTemplate(
+              task['id'] as String,
+              DailyObjective.values.byName(task['objective'] as String),
+              task['target'] as int,
+              task['title'] as String,
+              0,
+              task['coins'] as int,
+              description: task['description'] as String,
+              revision: task['revision'] as int,
+            ),
+            task['current'] as int,
+            DailyState.values.byName(task['state'] as String),
+          ),
+      ],
+      data['bonusClaimed'] == true,
+      data['expired'] == true,
+      data['bonusEligible'] == true,
+      shared: true,
+      serverReset: DateTime.parse(data['reset'] as String),
+    );
+  }
+
+  Future<bool> claim(DateTime day, {GameMode? mode, int revision = 1}) async {
+    if (progress.ecoPlayer case final player?) {
+      final result = await progress.progressRewardsGateway!.claim(
+        player,
+        mode == null ? 'bonus' : 'daily',
+        mode?.name ?? '',
+        revision,
+        day: day.toIso8601String().substring(0, 10),
+      );
+      if (result == 'success' || result == 'alreadyClaimed') {
+        try {
+          await progress.refreshEco();
+        } on Exception {
+          // The claim is already confirmed. Wallet refresh can retry separately.
+        }
+      }
+      return result == 'success';
+    }
     final now = progress.now();
     var granted = false;
     await progress.changeEconomy((account, receipts) {

@@ -95,6 +95,13 @@ class _CampaignEditorState extends State<_CampaignEditor> {
       _field(_draft, 'title', 'Level name'),
       _field(_draft, 'description', 'Description', lines: 2),
       _field(_draft, 'instructions', 'Instructions', lines: 3),
+      SwitchListTile(
+        contentPadding: EdgeInsets.zero,
+        title: const Text('Available in Android'),
+        subtitle: const Text('Applies to new runs after publication and sync.'),
+        value: _draft['mobileAvailable'] != false,
+        onChanged: (value) => setState(() => _draft['mobileAvailable'] = value),
+      ),
       DropdownButtonFormField<String>(
         initialValue: _draft['stageId'] as String?,
         isExpanded: true,
@@ -108,7 +115,7 @@ class _CampaignEditorState extends State<_CampaignEditor> {
           ))
             DropdownMenuItem(value: stage.id, child: Text(stage.name)),
         ],
-        onChanged: (value) => setState(() => _draft['stageId'] = value),
+        onChanged: null,
       ),
       DropdownButtonFormField<String>(
         initialValue: _rules['difficulty'] as String?,
@@ -200,7 +207,7 @@ class _CampaignEditorState extends State<_CampaignEditor> {
     children: [
       ExpansionTile(
         title: const Text('Required levels'),
-        subtitle: Text('${_requirements.length} prerequisites selected'),
+        subtitle: const Text('Uses the built-in campaign order'),
         children: [
           for (final candidate in widget.store.levels.where(
             (row) => row.game == widget.level.game && row.id != widget.level.id,
@@ -208,13 +215,7 @@ class _CampaignEditorState extends State<_CampaignEditor> {
             CheckboxListTile(
               title: Text('${candidate.number}. ${candidate.current['title']}'),
               value: _requirements.contains(candidate.id),
-              onChanged: (value) => setState(() {
-                if (value == true) {
-                  _requirements.add(candidate.id);
-                } else {
-                  _requirements.remove(candidate.id);
-                }
-              }),
+              onChanged: null,
             ),
         ],
       ),
@@ -406,19 +407,13 @@ class _CampaignStageEditorState extends State<_CampaignStageEditor> {
               if (earlier.isNotEmpty)
                 ExpansionTile(
                   title: const Text('Unlock conditions'),
-                  subtitle: Text('${_required.length} prerequisites selected'),
+                  subtitle: const Text('Uses the built-in campaign order'),
                   children: [
                     for (final level in earlier)
                       CheckboxListTile(
                         title: Text(level.current['title'].toString()),
                         value: _required.contains(level.id),
-                        onChanged: (value) => setState(() {
-                          if (value == true) {
-                            _required.add(level.id);
-                          } else {
-                            _required.remove(level.id);
-                          }
-                        }),
+                        onChanged: null,
                       ),
                   ],
                 ),
@@ -513,6 +508,10 @@ Future<void> _showCampaignPreview(
               ),
               Text(values['description']?.toString() ?? ''),
               Text(values['instructions']?.toString() ?? ''),
+              Text(
+                '${rules['difficulty'] ?? 'Campaign difficulty'} · '
+                '${values['mobileAvailable'] == false ? 'Unavailable in Android' : 'Available in Android'}',
+              ),
               Text(_campaignUnlockText(store, values['prerequisiteIds'])),
               Text(
                 'Target score: ${rules['targetScore']} · XP reward: ${values['xpReward']}',
@@ -556,13 +555,14 @@ Future<void> _showCampaignHistory(
                     _gameObject(entry['snapshot'])['title']?.toString() ??
                         level.id,
                   ),
-                  trailing: restore != null && entry['version'] != level.version
+                  trailing: restore != null && entry['status'] == 'Published' &&
+                          entry['version'] is int && (entry['version'] as int) < level.version
                       ? TextButton(
                           onPressed: () {
                             Navigator.of(context).pop();
-                            unawaited(restore(_gameObject(entry['snapshot'])));
+                            unawaited(restore(entry));
                           },
-                          child: const Text('Publish this version'),
+                          child: const Text('Restore this version'),
                         )
                       : null,
                   onTap: entry['snapshot'] is _GameJson

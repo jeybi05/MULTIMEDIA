@@ -4,8 +4,10 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../achievements/data/achievement_repository.dart';
+import '../achievements/data/shared_achievement_repository.dart';
 import '../achievements/hall_of_honors_flow.dart';
 import '../achievements/models/achievement_models.dart';
+import '../data/campaign_configuration.dart';
 import '../data/lobby_repository.dart';
 import '../data/mock_lobby_repository.dart';
 import '../economy/eco_shop_screen.dart';
@@ -21,6 +23,8 @@ import '../guide/eco_archive_flow.dart';
 import '../guide/data/published_archive_content.dart';
 import '../leaderboard/data/leaderboard_repository.dart';
 import '../leaderboard/data/local_leaderboard_repository.dart';
+import '../leaderboard/data/shared_leaderboard_repository.dart';
+import '../expedition/supabase_auth_repository.dart';
 import '../leaderboard/outpost_records_flow.dart';
 import '../models/lobby_data.dart';
 import '../navigation/lobby_navigation.dart';
@@ -33,6 +37,7 @@ import '../theme/game_theme.dart';
 import '../ui/game_controls.dart';
 import 'lobby_hud.dart';
 import 'eco_home_dashboard.dart';
+import 'mobile_announcements.dart';
 import 'world_map.dart';
 
 class LobbyScreen extends StatefulWidget {
@@ -45,7 +50,7 @@ class LobbyScreen extends StatefulWidget {
   State<LobbyScreen> createState() => _LobbyScreenState();
 }
 
-class _LobbyScreenState extends State<LobbyScreen> {
+class _LobbyScreenState extends State<LobbyScreen> with WidgetsBindingObserver {
   late Future<LobbyData> _lobby = switch (widget.initialData) {
     final LobbyData data => Future.value(data),
     null => widget.repository.loadLobby(),
@@ -71,6 +76,50 @@ class _LobbyScreenState extends State<LobbyScreen> {
   bool _celebrating = false;
   bool _dailyReward = false;
   Timer? _dailyReset;
+  Timer? _operationsRefresh;
+  String? _maintenanceNotice;
+
+  Future<void> _checkOperations() async {
+    final client = mobileSupabase;
+    if (client == null) return;
+    try {
+      final status = await client.rpc('ecosort_operations_status').timeout(const Duration(seconds: 8));
+      if (!mounted || status is! Map || status['maintenance'] is! bool) return;
+      final notice = status['maintenance'] == true
+          ? status['message'] as String? ?? 'EcoSort is temporarily undergoing maintenance.'
+          : null;
+      if (notice != _maintenanceNotice) setState(() => _maintenanceNotice = notice);
+    } on Exception {
+      // Keep the last confirmed status until the next refresh.
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      unawaited(_checkOperations());
+      unawaited(_refreshLevelPresentation());
+    }
+  }
+
+  bool _refreshingLevelPresentation = false;
+
+  Future<void> _refreshLevelPresentation() async {
+    final repo = widget.repository;
+    if (repo is! MockLobbyRepository || _refreshingLevelPresentation) return;
+    _refreshingLevelPresentation = true;
+    try {
+      final levels = await loadCampaignPresentation();
+      if (!mounted || !identical(repo, widget.repository) || levels == null) {
+        return;
+      }
+      if (repo.replaceLevelPresentation(levels)) {
+        setState(() => _lobby = repo.loadLobby());
+      }
+    } finally {
+      _refreshingLevelPresentation = false;
+    }
+  }
 
   EcoStore? get _ecoStore {
     final repo = widget.repository;
@@ -93,14 +142,15 @@ class _LobbyScreenState extends State<LobbyScreen> {
     final store = _ecoStore;
     if (store == null) return;
     try {
-      final board = await DailyService(store.progress).preview();
+      final service = DailyService(store.progress);
+      final board = await service.preview();
       if (!mounted) return;
       if (_dailyReward != board.hasReward) {
         setState(() => _dailyReward = board.hasReward);
       }
       _dailyReset?.cancel();
       _dailyReset = Timer(
-        board.reset.difference(store.progress.now()) +
+        board.reset.difference(service.now()) +
             const Duration(seconds: 1),
         _refreshDaily,
       );
@@ -170,7 +220,7 @@ class _LobbyScreenState extends State<LobbyScreen> {
                   'Level ${gain.previous} → ${gain.current} · ${rankForLevel(gain.current)}',
                 ),
                 const SizedBox(height: 12),
-                if (gain.coins > 0)
+                if (gain.coins > 0 && progress.ecoPlayer == null)
                   Center(
                     child: Text(
                       '+${gain.coins} EcoCoins',
@@ -208,6 +258,15 @@ class _LobbyScreenState extends State<LobbyScreen> {
   @override
   void initState() {
     super.initState();
+    if (mobileSupabase != null) {
+      WidgetsBinding.instance.addObserver(this);
+      unawaited(_checkOperations());
+      unawaited(_refreshLevelPresentation());
+      _operationsRefresh = Timer.periodic(const Duration(minutes: 1), (_) {
+        unawaited(_checkOperations());
+        unawaited(_refreshLevelPresentation());
+      });
+    }
     unawaited(_refreshAchievements(notifyNew: false));
     unawaited(_refreshDaily());
   }
@@ -215,6 +274,8 @@ class _LobbyScreenState extends State<LobbyScreen> {
   @override
   void dispose() {
     _dailyReset?.cancel();
+    _operationsRefresh?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
 
@@ -228,6 +289,11 @@ class _LobbyScreenState extends State<LobbyScreen> {
 
   LeaderboardRepository _buildLeaderboardRepository() {
     final repo = widget.repository;
+    if (mobileSupabase case final client?) {
+      return SharedLeaderboardRepository(client, () async => (await _lobby).player,
+        accountId: repo is MockLobbyRepository ? repo.sortingProgress?.ecoPlayer : null,
+      );
+    }
     return LocalLeaderboardRepository(
       playerProvider: () async => (await _lobby).player,
       progress: repo is MockLobbyRepository ? repo.sortingProgress : null,
@@ -238,6 +304,7 @@ class _LobbyScreenState extends State<LobbyScreen> {
     final repo = widget.repository;
     return LocalProfileRepository(
       lobbyRepository: repo,
+      client: mobileSupabase,
       archiveRepository: _archiveRepository,
       progress: repo is MockLobbyRepository ? repo.sortingProgress : null,
     );
@@ -245,10 +312,12 @@ class _LobbyScreenState extends State<LobbyScreen> {
 
   AchievementRepository _buildAchievementRepository() {
     final repo = widget.repository;
+    final progress = repo is MockLobbyRepository ? repo.sortingProgress : null;
+    if (progress?.ecoPlayer != null) return SharedAchievementRepository(progress!);
     return LocalAchievementRepository(
       lobbyRepository: repo,
       archiveRepository: _archiveRepository,
-      progress: repo is MockLobbyRepository ? repo.sortingProgress : null,
+      progress: progress,
     );
   }
 
@@ -355,6 +424,10 @@ class _LobbyScreenState extends State<LobbyScreen> {
       _lobby = Future.value(data);
       _leaderboardFlowKey.currentState?.refresh();
       _profileFlowKey.currentState?.refresh();
+      if (_ecoStore?.shared == true) {
+        unawaited(_refreshAchievements());
+        unawaited(_refreshDaily());
+      }
     }
   }
 
@@ -493,9 +566,20 @@ class _LobbyScreenState extends State<LobbyScreen> {
                     repository: widget.repository,
                     reloadLobby: _reloadLobby,
                     onCampaignClosed: _celebrateLevel,
+                    maintenanceNotice: () => _maintenanceNotice,
                   );
                   return Column(
                     children: [
+                      if (_maintenanceNotice case final notice?)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                          child: Card(child: ListTile(
+                            dense: true,
+                            leading: const Icon(Icons.build_circle_outlined),
+                            title: const Text('Maintenance'),
+                            subtitle: Text(notice, maxLines: 3, overflow: TextOverflow.ellipsis),
+                          )),
+                        ),
                       Expanded(
                         child: IndexedStack(
                           index: switch (_active) {
@@ -512,6 +596,7 @@ class _LobbyScreenState extends State<LobbyScreen> {
                               child: data.economy != null
                                   ? EcoHomeDashboard(
                                       data: data,
+                                      notices: _homeNotices(atHome),
                                       onProfile: () => _select(
                                         LobbyDestination.profile,
                                         navigation,
@@ -552,6 +637,7 @@ class _LobbyScreenState extends State<LobbyScreen> {
                                     )
                                   : _LobbyComposition(
                                       data: data,
+                                      notices: _homeNotices(atHome),
                                       navigation: navigation,
                                       honorsBadgeCount:
                                           (SettingsScope.maybeOf(context)
@@ -659,6 +745,11 @@ class _LobbyScreenState extends State<LobbyScreen> {
   }
 }
 
+Widget? _homeNotices(bool active) => switch (mobileSupabase) {
+  final client? => MobileAnnouncements(client: client, active: active),
+  null => null,
+};
+
 class _LobbyComposition extends StatelessWidget {
   const _LobbyComposition({
     required this.data,
@@ -668,6 +759,7 @@ class _LobbyComposition extends StatelessWidget {
     required this.honorsBadgeCount,
     this.onOpenSettings,
     this.onOpenEco,
+    this.notices,
   });
 
   final LobbyData data;
@@ -677,6 +769,7 @@ class _LobbyComposition extends StatelessWidget {
   final int honorsBadgeCount;
   final VoidCallback? onOpenSettings;
   final ValueChanged<EcoPage>? onOpenEco;
+  final Widget? notices;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
@@ -698,6 +791,7 @@ class _LobbyComposition extends StatelessWidget {
                 honorsBadgeCount: honorsBadgeCount,
               ),
             ),
+            ?notices,
             Expanded(
               child: WorldMap(data: data, onSelect: navigation.openStation),
             ),

@@ -1,8 +1,11 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/services.dart';
 
 import '../economy/economy_account.dart';
+import '../economy/eco_gateway.dart';
+import '../economy/progress_rewards_gateway.dart';
 import '../economy/honor_entitlements.dart';
 import '../economy/cosmetic_catalog.dart';
 import '../economy/reward_policy.dart';
@@ -10,6 +13,7 @@ import '../maze/maze_result.dart';
 import '../models/sorting_result.dart';
 import '../quiz/quiz_session.dart';
 import 'sorting_receipt.dart';
+import 'player_identity_gateway.dart';
 
 export 'sorting_receipt.dart';
 
@@ -34,6 +38,12 @@ final class AndroidSortingProgressStorage implements SortingProgressStorage {
   );
 }
 
+typedef CampaignDelivery = ({
+  int attempts,
+  DateTime? retryAt,
+  String? rejection,
+});
+
 /// Serialized read–modify–write transactions prevent replay and duplicate XP.
 final class LocalSortingProgress {
   LocalSortingProgress(
@@ -41,12 +51,22 @@ final class LocalSortingProgress {
     this.rewards,
     this.queueCampaignSessions = false,
     this.onCampaignSessionSaved,
+    this.ecoGateway,
+    this.progressRewardsGateway,
+    this.ecoPlayer,
+    this.identityGateway,
     DateTime Function()? now,
   }) : now = now ?? DateTime.now;
   final SortingProgressStorage storage;
   final RewardPolicy? rewards;
   final bool queueCampaignSessions;
   final void Function()? onCampaignSessionSaved;
+  final EcoGateway? ecoGateway;
+  final ProgressRewardsGateway? progressRewardsGateway;
+  final String? ecoPlayer;
+  final PlayerIdentityGateway? identityGateway;
+  Map<String, dynamic>? _confirmedEco;
+  Future<bool>? _ecoRefresh;
   final DateTime Function() now;
   Future<void> _pending = Future<void>.value();
 
@@ -72,6 +92,47 @@ final class LocalSortingProgress {
     for (final entry in envelope['sessions'] as List<dynamic>)
       SortingReceipt.fromJson(entry as Map<String, dynamic>),
   ];
+
+  /// Upgrades an already account-namespaced save in place. Its original
+  /// committed data is kept independently of the migration marker.
+  Future<void> prepareAccountSync(SortingProgressStorage recovery) async {
+    final player = ecoPlayer;
+    if (player == null) throw StateError('An account is required.');
+    final original = await storage.read();
+    if (original == null) return;
+    await _write((envelope) async {
+      final migration = envelope['campaignMigration'];
+      if (migration != null) {
+        if (migration is! Map ||
+            migration['owner'] != player ||
+            migration['schema'] != 1 ||
+            migration['status'] != 'prepared') {
+          throw const FormatException('Incompatible account migration.');
+        }
+        return null;
+      }
+      final receipts = _receipts(envelope);
+      final eligible = {
+        for (final receipt in receipts)
+          if (isCampaignReceipt(receipt)) receipt.id,
+      };
+      final prior = envelope['campaignOutbox'] as List<dynamic>? ?? const [];
+      final pending = prior
+          .whereType<String>()
+          .where(eligible.contains)
+          .toSet();
+      if (await recovery.read() == null) await recovery.write(original);
+      envelope['campaignOutbox'] = pending.toList();
+      envelope['campaignMigration'] = {
+        'schema': 1,
+        'owner': player,
+        'status': 'prepared',
+        'queued': pending.length,
+        'unmatchedQueueEntries': prior.length - pending.length,
+      };
+      return 0;
+    });
+  }
 
   Future<int> record(SortingResult result, {required bool alreadyCleared}) {
     if (result.state != SessionState.completed &&
@@ -191,7 +252,7 @@ final class LocalSortingProgress {
         earned,
         {...payload, if (rewards != null) 'dailyEligible': true},
       );
-      if (rewards case final policy?) {
+      if (rewards case final policy? when ecoPlayer == null) {
         final account = _readAccount(envelope, policy, records);
         policy.record(account, records, receipt);
         envelope['economy'] = account.toJson();
@@ -207,7 +268,13 @@ final class LocalSortingProgress {
     return awarded;
   }
 
-  Future<({List<SortingReceipt> pending, int cursor})>
+  Future<
+    ({
+      List<SortingReceipt> pending,
+      int cursor,
+      Map<String, CampaignDelivery> delivery,
+    })
+  >
   campaignSyncState() async {
     await _pending;
     final envelope = await _readEnvelope();
@@ -218,7 +285,42 @@ final class LocalSortingProgress {
           .where((item) => pending.contains(item.id))
           .toList(),
       cursor: envelope['campaignCursor'] as int? ?? 0,
+      delivery: {
+        for (final entry in _campaignDelivery(envelope).entries)
+          if (entry.value case final Map state)
+            entry.key: (
+              attempts: state['attempts'] as int? ?? 0,
+              retryAt: DateTime.tryParse(state['retryAt'] as String? ?? ''),
+              rejection: state['rejection'] as String?,
+            ),
+      },
     );
+  }
+
+  Map<String, dynamic> _campaignDelivery(Map<String, dynamic> envelope) =>
+      (envelope['campaignDelivery'] ??= <String, dynamic>{})
+          as Map<String, dynamic>;
+
+  Future<void> deferCampaignSession(String id, {String? rejection}) async {
+    await _write((envelope) {
+      final pending = envelope['campaignOutbox'] as List<dynamic>? ?? [];
+      if (!pending.contains(id)) return null;
+      final delivery = _campaignDelivery(envelope);
+      final previous = (delivery[id] as Map?)?['attempts'] as int? ?? 0;
+      final attempts = previous < 6 ? previous + 1 : 6;
+      delivery[id] = {
+        'attempts': attempts,
+        if (rejection == null)
+          'retryAt': now()
+              .toUtc()
+              .add(Duration(seconds: 5 * (1 << attempts)))
+              .toIso8601String()
+        else
+          'rejection': rejection,
+      };
+      if (rejection != null) pending.remove(id);
+      return 0;
+    });
   }
 
   Future<void> applyCampaignSync(
@@ -228,6 +330,7 @@ final class LocalSortingProgress {
     await _write((envelope) {
       final existing = envelope['sessions'] as List<dynamic>;
       final pending = envelope['campaignOutbox'] as List<dynamic>? ?? [];
+      final delivery = _campaignDelivery(envelope);
       final indexes = {
         for (final (index, item) in existing.indexed)
           (item as Map)['id']: index,
@@ -241,12 +344,35 @@ final class LocalSortingProgress {
           final local = SortingReceipt.fromJson(
             existing[index] as Map<String, dynamic>,
           );
-          existing[index] = {...local.toJson(), 'xp': receipt.xp};
+          // Retain the original receipt in the recovery data if an identifier
+          // ever collides with a different server session.
+          if (local.levelId != receipt.levelId ||
+              local.score != receipt.score ||
+              local.stars != receipt.stars ||
+              local.completed != receipt.completed ||
+              !local.at.isAtSameMomentAs(receipt.at)) {
+            delivery[receipt.id] = {
+              'attempts': 0,
+              'rejection': 'identifier-conflict',
+              'localReceipt': local.toJson(),
+            };
+            existing[index] = receipt.toJson();
+            pending.remove(receipt.id);
+            continue;
+          }
+          existing[index] = receipt.toJson();
         }
         pending.remove(receipt.id);
+        if ((delivery[receipt.id] as Map?)?['rejection'] !=
+            'identifier-conflict') {
+          delivery.remove(receipt.id);
+        }
       }
       envelope['campaignOutbox'] = pending;
-      if (cursor != null) envelope['campaignCursor'] = cursor;
+      if (cursor != null &&
+          cursor > (envelope['campaignCursor'] as int? ?? 0)) {
+        envelope['campaignCursor'] = cursor;
+      }
       return 0;
     });
   }
@@ -261,18 +387,78 @@ final class LocalSortingProgress {
       envelope['economy'] as Map<String, dynamic>?,
     );
     policy.reconcile(account, receipts, now());
-    for (final claim in envelope['rewardClaims'] as List<dynamic>? ?? const []) {
+    for (final claim
+        in envelope['rewardClaims'] as List<dynamic>? ?? const []) {
       grantHonorEntitlement(account, claim, historical: true);
     }
     return account;
   }
 
-  Future<EcoAccount?> readEconomy() async {
+  Future<EcoAccount?> readLocalEconomy() async {
     final policy = rewards;
     if (policy == null) return null;
     await _pending;
     final envelope = await _readEnvelope();
     return _readAccount(envelope, policy, _receipts(envelope));
+  }
+
+  Future<EcoAccount?> readEconomy() async {
+    final player = ecoPlayer;
+    if (player == null) return readLocalEconomy();
+    await _pending;
+    final envelope = await _readEnvelope();
+    final confirmed = EcoAccount(player, _confirmedEco);
+    final original = envelope['economy'];
+    for (final source in [
+      if (original is Map) original['seenItems'],
+      envelope['sharedCosmeticsSeen'],
+    ]) {
+      if (source is List) {
+        confirmed.seenItems.addAll(source.whereType<String>());
+      }
+    }
+    return confirmed;
+  }
+
+  Future<void> rememberSharedCosmetic(String id) async {
+    await _write((envelope) {
+      final seen = (envelope['sharedCosmeticsSeen'] ??= <dynamic>[]) as List;
+      if (seen.contains(id)) return null;
+      seen.add(id);
+      return 0;
+    });
+  }
+
+  Map<String, dynamic>? get confirmedEco => _confirmedEco;
+
+  Future<bool> refreshEco() async {
+    final player = ecoPlayer;
+    final gateway = ecoGateway;
+    if (player == null || gateway == null) return false;
+    if (_ecoRefresh case final active?) return active;
+    final request = _fetchEco(player, gateway);
+    _ecoRefresh = request;
+    try {
+      return await request;
+    } finally {
+      _ecoRefresh = null;
+    }
+  }
+
+  Future<bool> _fetchEco(String player, EcoGateway gateway) async {
+    late final Map<String, dynamic> state;
+    try {
+      state = await gateway.read(player);
+      final wallet = EcoAccount(player, state);
+      if (wallet.balance != state['balance'] || state['catalog'] is! List) {
+        throw const FormatException('Invalid confirmed wallet.');
+      }
+    } on TypeError {
+      throw const FormatException('Invalid confirmed wallet.');
+    }
+    final changed = jsonEncode(state) != jsonEncode(_confirmedEco);
+    _confirmedEco = state;
+    return changed;
   }
 
   Future<void> changeEconomy(
@@ -373,10 +559,54 @@ final class LocalSortingProgress {
     );
   }
 
+  Future<String?> readPlayerUsername() async {
+    await _pending;
+    return (await _readEnvelope())['profileUsername'] as String?;
+  }
+
+  Future<void> refreshPlayerIdentity() async {
+    final player = ecoPlayer;
+    final gateway = identityGateway;
+    if (player == null || gateway == null) return;
+    await _applyPlayerIdentity(await gateway.read(player));
+  }
+
+  Future<void> _applyPlayerIdentity(PlayerIdentity identity) async {
+    await _write((envelope) {
+      final revision = envelope['profileIdentityRevision'] as int? ?? 0;
+      if (identity.revision < revision) return null;
+      if (identity.revision == revision &&
+          envelope['profileUsername'] == identity.username) {
+        return null;
+      }
+      envelope['profileUsername'] = identity.username;
+      envelope['profileIdentityRevision'] = identity.revision;
+      if (identity.revision > 0) {
+        envelope['playerProfile'] = {
+          'displayName': identity.displayName,
+          'avatarId': identity.avatarId,
+        };
+      }
+      return 0;
+    });
+  }
+
   Future<void> savePlayerProfile({
     required String displayName,
     required String avatarId,
   }) async {
+    if (ecoPlayer case final player? when identityGateway != null) {
+      await _pending;
+      final data = await _readEnvelope();
+      final identity = await identityGateway!.save(
+        player,
+        revision: data['profileIdentityRevision'] as int? ?? 0,
+        displayName: displayName.trim(),
+        avatarId: avatarId,
+      );
+      await _applyPlayerIdentity(identity);
+      return;
+    }
     await _write((envelope) {
       if (rewards case final policy?) {
         final account = _readAccount(envelope, policy, _receipts(envelope));
@@ -453,9 +683,9 @@ final class LocalSortingProgress {
       );
       if (alreadyClaimed) return null;
       final claim = {
-          'rewardId': rewardId,
-          'achievementId': achievementId,
-          'claimedAt': claimedAt.toUtc().toIso8601String(),
+        'rewardId': rewardId,
+        'achievementId': achievementId,
+        'claimedAt': claimedAt.toUtc().toIso8601String(),
       };
       if (rewards case final policy?) {
         final account = _readAccount(envelope, policy, _receipts(envelope));
@@ -506,10 +736,10 @@ final class LocalSortingProgress {
     });
   }
 
-  Future<int> _write(int? Function(Map<String, dynamic>) update) {
+  Future<int> _write(FutureOr<int?> Function(Map<String, dynamic>) update) {
     final write = _pending.then((_) async {
       final envelope = await _readEnvelope();
-      final earned = update(envelope);
+      final earned = await update(envelope);
       if (earned == null) return 0;
       await storage.write(jsonEncode(envelope));
       return earned;

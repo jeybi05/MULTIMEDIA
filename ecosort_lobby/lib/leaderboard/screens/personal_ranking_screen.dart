@@ -76,7 +76,7 @@ class PersonalRankingScreen extends StatelessWidget {
               style: GameType.label(11.5, color: GameColors.mint),
             ),
             const SizedBox(height: 8),
-            for (final mode in RankingMode.values) ...[
+            for (final mode in personal.modeBreakdown.keys) ...[
               () {
                 final stats = personal.modeBreakdown[mode]!;
                 final tint = rankingModeTint(mode);
@@ -109,7 +109,14 @@ class PersonalRankingScreen extends StatelessWidget {
                         spacing: 14,
                         runSpacing: 8,
                         children: [
-                          _Stat('TOTAL SCORE', compactNumber(stats.totalScore)),
+                          _Stat(
+                            availability == RankingAvailability.online
+                                ? (personal.mode == RankingMode.overall
+                                      ? 'CAMPAIGN STARS'
+                                      : 'BEST SCORE')
+                                : 'TOTAL SCORE',
+                            compactNumber(stats.totalScore),
+                          ),
                           _Stat('COMPLETED', '${stats.gamesCompleted}'),
                           _Stat('ACCURACY', formatAccuracy(stats.accuracy)),
                           _Stat(

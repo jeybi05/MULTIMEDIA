@@ -102,7 +102,7 @@ class _QuizGameScreenState extends State<QuizGameScreen>
     _launch = selection;
     final launch = selection.mode.launchLevel(selection.level);
     final original = quizLevelFor(selection.level.selectionId);
-    if (launch == null || original == null) {
+    if (launch == null || original == null || config?.presentation.available == false) {
       _error = 'This mission is locked or no longer available.';
       return;
     }
@@ -269,6 +269,7 @@ class _QuizGameScreenState extends State<QuizGameScreen>
 
   Future<void> _review(QuizResult result) async {
     if (_reviewing || _closing) return;
+    final title = _session?.level.definition.title ?? _launch.level.title;
     _reviewing = true;
     _audio.cue('button');
     try {
@@ -277,7 +278,7 @@ class _QuizGameScreenState extends State<QuizGameScreen>
           settings: const RouteSettings(name: '/quiz/review'),
           builder: (_) => QuizReviewScreen(
             result: result,
-            missionTitle: _launch.level.title,
+            missionTitle: title,
           ),
         ),
       );
@@ -446,7 +447,7 @@ class _QuizGameScreenState extends State<QuizGameScreen>
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  _launch.level.title,
+                  _session?.level.definition.title ?? _launch.level.title,
                   style: GameType.text(27, weight: 810),
                 ),
                 const SizedBox(height: 13),

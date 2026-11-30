@@ -121,7 +121,9 @@ class _MazeGameScreenState extends State<MazeGameScreen>
     _loadError = null;
     final approved = requested.mode.launchLevel(requested.level);
     final original = mazeLevelFor(requested.level.selectionId);
-    if (approved == null || original == null) {
+    if (approved == null ||
+        original == null ||
+        _configuration?.presentation.available == false) {
       _loadError = 'This trail is locked or unavailable.';
       return;
     }
@@ -323,14 +325,14 @@ class _MazeGameScreenState extends State<MazeGameScreen>
 
   Future<void> _openReview(MazeResult result) async {
     if (_reviewing || _closing) return;
+    final title = _session?.level.definition.title ?? _launch.level.title;
     _reviewing = true;
     _audio.cue('button');
     try {
       await Navigator.of(context).push<void>(
         MaterialPageRoute(
           settings: const RouteSettings(name: '/maze/review'),
-          builder: (_) =>
-              MazeReviewScreen(result: result, levelTitle: _launch.level.title),
+          builder: (_) => MazeReviewScreen(result: result, levelTitle: title),
         ),
       );
     } finally {
@@ -407,7 +409,7 @@ class _MazeGameScreenState extends State<MazeGameScreen>
                       ),
                       if (session.state == SessionState.paused)
                         _PauseLayer(
-                          title: _launch.level.title,
+                          title: session.level.definition.title,
                           page: _pausePage,
                           audio: _audio,
                           onPage: (page) => setState(() => _pausePage = page),

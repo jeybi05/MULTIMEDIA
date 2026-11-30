@@ -395,31 +395,38 @@ class _PublicLearningGuideState extends State<_PublicLearningGuide> {
 }
 
 class _PublicLeaderboard extends StatefulWidget {
-  const _PublicLeaderboard({required this.connected});
-  final bool connected;
+  const _PublicLeaderboard({required this.client});
+  final SupabaseClient? client;
 
   @override
   State<_PublicLeaderboard> createState() => _PublicLeaderboardState();
 }
 
 class _PublicLeaderboardState extends State<_PublicLeaderboard> {
-  bool? _demoOverride;
   _ManagedGame? _mode;
-  bool get _showDemo => _demoOverride ?? !widget.connected;
+  String _period = 'all_time';
+  int _page = 1;
+  late Future<_OfficialRankingPage> _standings = _load();
+
+  Future<_OfficialRankingPage> _load() => _readOfficialRankings(
+    widget.client,
+    _mode?.name ?? 'overall',
+    _period,
+    _page,
+  );
+
+  void _change({_ManagedGame? mode, required String period, int page = 1}) {
+    _mode = mode;
+    _period = period;
+    _page = page;
+    final standings = _load();
+    setState(() {
+      _standings = standings;
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
-    final official = _ManagedGame.values.map((game) => game.nameOnMenu).toSet();
-    final rankings = _showDemo
-        ? (_LeaderboardData().entries
-              .where(
-                (entry) =>
-                    official.contains(entry.gameMode) &&
-                    (_mode == null || entry.gameMode == _mode!.nameOnMenu),
-              )
-              .toList()
-            ..sort((a, b) => b.score.compareTo(a.score)))
-        : const <_LeaderboardEntry>[];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 15,
@@ -491,69 +498,100 @@ class _PublicLeaderboardState extends State<_PublicLeaderboard> {
                 selected: _mode == game,
                 selectedColor: _publicLime,
                 onSelected: (selected) {
-                  if (selected) setState(() => _mode = game);
+                  if (selected) _change(mode: game, period: _period);
                 },
               ),
-            const Chip(
-              avatar: Icon(Icons.event_outlined, size: 16),
-              label: Text('All Time'),
+            DropdownButton<String>(
+              value: _period,
+              items: [
+                for (final period in _officialPeriods.entries)
+                  DropdownMenuItem(
+                    value: period.key,
+                    child: Text(period.value),
+                  ),
+              ],
+              onChanged: (value) {
+                if (value != null) _change(mode: _mode, period: value);
+              },
             ),
-            TextButton(
-              onPressed: () => setState(() => _demoOverride = !_showDemo),
-              child: Text(
-                _showDemo ? 'View Public Status' : 'View Demo Standings',
-              ),
+            IconButton(
+              tooltip: 'Refresh standings',
+              onPressed: () =>
+                  _change(mode: _mode, period: _period, page: _page),
+              icon: const Icon(Icons.refresh),
             ),
           ],
         ),
         Text(
-          _showDemo
-              ? 'Demonstration data · Existing example scores are ordered by best single score. Date-based rankings require synchronized sessions.'
-              : 'Public campaign rankings are unavailable. Android rankings currently use completed sessions stored on the player’s device.',
+          _mode == null
+              ? 'Overall standings use the best stars earned per campaign level.'
+              : 'Each player ranks by their best eligible score in this game.',
           style: _publicType(15, color: _publicMuted, height: 1.36),
         ),
-        if (rankings.isEmpty)
-          _recordNotice(
-            _showDemo ? 'No demonstration scores for this game.' : 'Verified public standings will appear when campaign synchronization is available.',
-          )
-        else ...[
-          LayoutBuilder(
-            builder: (context, bounds) => bounds.maxWidth >= 690
-                ? Row(
-                    spacing: 12,
-                    children: [
-                      for (var rank = 0; rank < 3; rank++)
-                        Expanded(
-                          child: _podium(rank, rankings.elementAtOrNull(rank)),
-                        ),
-                    ],
-                  )
-                : Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    spacing: 9,
-                    children: [
-                      for (var rank = 0; rank < 3; rank++)
-                        _podium(rank, rankings.elementAtOrNull(rank)),
-                    ],
+        FutureBuilder<_OfficialRankingPage>(
+          future: _standings,
+          builder: (context, snapshot) {
+            if (snapshot.connectionState == ConnectionState.waiting)
+              return const LinearProgressIndicator();
+            if (snapshot.hasError)
+              return _recordNotice(
+                'Official standings could not load. Refresh to try again.',
+              );
+            final rankings = snapshot.data!.entries;
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 10,
+              children: [
+                if (rankings.isEmpty)
+                  _recordNotice(
+                    'No eligible scores for this game and period yet.',
                   ),
-          ),
-          if (rankings.length > 3)
-            for (final (index, entry) in rankings.skip(3).indexed)
-              ListTile(
-                leading: Text(
-                  '${index + 4}',
-                  style: _publicType(16, weight: FontWeight.w800),
-                ),
-                title: Text(entry.username),
-                subtitle: Text(entry.gameMode),
-                trailing: Text('${_formatReportNumber(entry.score)} pts'),
-              )
-          else
-            const Text(
-              'The sample contains no additional standings.',
-              style: TextStyle(color: _publicMuted),
-            ),
-        ],
+                if (_page == 1 && rankings.isNotEmpty)
+                  LayoutBuilder(
+                    builder: (context, bounds) => bounds.maxWidth >= 690
+                        ? Row(
+                            spacing: 12,
+                            children: [
+                              for (var rank = 0; rank < 3; rank++)
+                                Expanded(
+                                  child: _podium(
+                                    rank,
+                                    rankings.elementAtOrNull(rank),
+                                  ),
+                                ),
+                            ],
+                          )
+                        : Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            spacing: 9,
+                            children: [
+                              for (var rank = 0; rank < 3; rank++)
+                                _podium(rank, rankings.elementAtOrNull(rank)),
+                            ],
+                          ),
+                  ),
+                for (final entry in rankings.skip(_page == 1 ? 3 : 0))
+                  ListTile(
+                    leading: Text(
+                      '${entry.rank}',
+                      style: _publicType(16, weight: FontWeight.w800),
+                    ),
+                    title: Text(entry.username),
+                    subtitle: Text('${entry.accuracy}% accuracy'),
+                    trailing: Text(
+                      '${_formatReportNumber(entry.score)} ${_mode == null ? 'stars' : 'pts'}',
+                    ),
+                  ),
+                if (_page > 1 || snapshot.data!.hasMore)
+                  _rankingPageControls(
+                    _page,
+                    snapshot.data!.hasMore,
+                    (page) => _change(mode: _mode, period: _period, page: page),
+                  ),
+              ],
+            );
+          },
+        ),
       ],
     );
   }
@@ -621,7 +659,7 @@ class _PublicLeaderboardState extends State<_PublicLeaderboard> {
                 ),
                 if (entry != null)
                   Text(
-                    '${_formatReportNumber(entry.score)} pts • ${entry.accuracy}% accuracy',
+                    '${_formatReportNumber(entry.score)} ${_mode == null ? 'stars' : 'pts'} • ${entry.accuracy}% accuracy',
                     style: _publicType(14, color: _publicMuted),
                   ),
               ],

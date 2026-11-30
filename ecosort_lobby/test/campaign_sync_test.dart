@@ -19,8 +19,173 @@ import 'package:ecosort/quiz/quiz_session.dart';
 import 'package:ecosort/waste_catcher/gameplay/sorting_board.dart';
 import 'package:ecosort/waste_catcher/gameplay/sorting_session.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:supabase/supabase.dart';
 
 void main() {
+  test(
+    'account save migration preserves the original across a failed write',
+    () async {
+      final receipt = SortingReceipt(
+        'migration-test',
+        'wc-sorting-basics',
+        100,
+        1,
+        true,
+        DateTime.utc(2026),
+        80,
+      );
+      final original = jsonEncode({
+        'version': 1,
+        'sessions': [receipt.toJson()],
+        'campaignOutbox': [receipt.id, receipt.id, 'missing-record'],
+        'archiveBookmarks': ['banana'],
+        'rewardClaims': ['local-reward'],
+        'economy': {'balance': 100},
+      });
+      final storage = _Storage().._value = original;
+      final recovery = _Storage();
+      final progress = LocalSortingProgress(storage, ecoPlayer: 'player-a');
+      storage.failWrite = true;
+      await expectLater(
+        progress.prepareAccountSync(recovery),
+        throwsStateError,
+      );
+      expect(await storage.read(), original);
+      expect(await recovery.read(), original);
+
+      storage.failWrite = false;
+      final restarted = LocalSortingProgress(storage, ecoPlayer: 'player-a');
+      await restarted.prepareAccountSync(recovery);
+      await restarted.prepareAccountSync(recovery);
+      expect(recovery.writes, 1);
+      expect(
+        (await restarted.campaignSyncState()).pending.single.id,
+        receipt.id,
+      );
+      expect(await restarted.readArchiveBookmarks(), ['banana']);
+      expect((await restarted.readEconomy())?.balance, 0);
+      final migrated = jsonDecode((await storage.read())!) as Map;
+      expect(migrated['rewardClaims'], ['local-reward']);
+      expect(migrated['economy'], {'balance': 100});
+      expect(migrated['campaignMigration']['unmatchedQueueEntries'], 2);
+      await expectLater(
+        LocalSortingProgress(
+          storage,
+          ecoPlayer: 'player-b',
+        ).prepareAccountSync(_Storage()),
+        throwsFormatException,
+      );
+    },
+  );
+
+  test('retry deadlines and rejected results survive a restart', () async {
+    var now = DateTime.utc(2026);
+    final storage = _Storage();
+    final receipts = [
+      for (final id in ['invalid-run', 'prerequisite-run', 'later-valid-run'])
+        SortingReceipt(id, 'wc-sorting-basics', 100, 1, true, now, 80),
+    ];
+    storage._value = jsonEncode({
+      'version': 1,
+      'sessions': receipts.map((receipt) => receipt.toJson()).toList(),
+      'campaignOutbox': receipts.map((receipt) => receipt.id).toList(),
+    });
+    final gateway = _Gateway()
+      ..online = true
+      ..loseFirstAcknowledgement = false
+      ..rejections['invalid-run'] = const PostgrestException(
+        code: '22023',
+        message: 'Invalid campaign submission',
+      )
+      ..rejections['prerequisite-run'] = const PostgrestException(
+        code: '22023',
+        message: 'Campaign prerequisite incomplete',
+      );
+    LocalSortingProgress reopen() =>
+        LocalSortingProgress(storage, now: () => now);
+    Future<bool> sync(LocalSortingProgress progress) => syncCampaignRecords(
+      gateway,
+      progress,
+      'player-a',
+      isActive: () => true,
+    );
+    await sync(reopen());
+    final restarted = reopen();
+    final pending = await restarted.campaignSyncState();
+    expect(pending.delivery['invalid-run']?.rejection, 'incompatible-evidence');
+    expect(pending.pending.single.id, 'prerequisite-run');
+    expect(
+      pending.delivery['prerequisite-run']?.retryAt,
+      now.add(const Duration(seconds: 10)),
+    );
+    await sync(restarted);
+    expect(gateway.submissions, [
+      'invalid-run',
+      'prerequisite-run',
+      'later-valid-run',
+    ]);
+    now = now.add(const Duration(seconds: 11));
+    gateway.rejections.clear();
+    await sync(restarted);
+    expect(gateway.submissions.last, 'prerequisite-run');
+    expect((await restarted.campaignSyncState()).pending, isEmpty);
+    expect(await restarted.read(), hasLength(3));
+  });
+
+  test(
+    'a response arriving after account logout leaves the original queue intact',
+    () async {
+      final receipt = SortingReceipt(
+        'switch-test',
+        'wc-sorting-basics',
+        100,
+        1,
+        true,
+        DateTime.utc(2026),
+        80,
+      );
+      final storage = _Storage()
+        .._value = jsonEncode({
+          'version': 1,
+          'sessions': [receipt.toJson()],
+          'campaignOutbox': [receipt.id],
+        });
+      final gateway = _Gateway()
+        ..online = true
+        ..loseFirstAcknowledgement = false
+        ..acknowledgement = Completer<void>();
+      final owner = LocalSortingProgress(storage);
+      var active = true;
+      final sync = syncCampaignRecords(
+        gateway,
+        owner,
+        'player-a',
+        isActive: () => active,
+      );
+      await gateway.submitted.future;
+      active = false;
+      gateway.acknowledgement!.complete();
+      await sync;
+      expect((await owner.campaignSyncState()).pending.single.id, receipt.id);
+      final other = LocalSortingProgress(_Storage());
+      await syncCampaignRecords(
+        gateway,
+        other,
+        'player-b',
+        isActive: () => true,
+      );
+      expect(await other.read(), isEmpty);
+      await syncCampaignRecords(
+        gateway,
+        owner,
+        'player-a',
+        isActive: () => true,
+      );
+      expect((await owner.campaignSyncState()).pending, isEmpty);
+      expect(gateway.submissions, [receipt.id]);
+    },
+  );
+
   test('campaign saves all modes offline and recovers a lost acknowledgement', () async {
     final storage = _Storage();
     var progress = LocalSortingProgress(storage, queueCampaignSessions: true);
@@ -152,17 +317,27 @@ void main() {
 
 class _Storage implements SortingProgressStorage {
   String? _value;
+  bool failWrite = false;
+  int writes = 0;
 
   @override
   Future<String?> read() async => _value;
 
   @override
-  Future<void> write(String value) async => _value = value;
+  Future<void> write(String value) async {
+    if (failWrite) throw StateError('Simulated interruption');
+    _value = value;
+    writes++;
+  }
 }
 
 class _Gateway implements CampaignGateway {
   bool online = false;
   bool loseFirstAcknowledgement = true;
+  final rejections = <String, PostgrestException>{};
+  final submissions = <String>[];
+  final submitted = Completer<void>();
+  Completer<void>? acknowledgement;
   final records = <String, List<SortingReceipt>>{};
 
   @override
@@ -174,8 +349,15 @@ class _Gateway implements CampaignGateway {
 
   @override
   Future<SortingReceipt> submit(String playerId, SortingReceipt receipt) async {
+    submissions.add(receipt.id);
+    if (rejections[receipt.id] case final rejection?) throw rejection;
     final receipts = records.putIfAbsent(playerId, () => []);
+    if (!submitted.isCompleted) submitted.complete();
+    if (receipts.any((prior) => prior.id == receipt.id)) {
+      return receipts.firstWhere((prior) => prior.id == receipt.id);
+    }
     receipts.add(receipt);
+    await acknowledgement?.future;
     if (loseFirstAcknowledgement) {
       loseFirstAcknowledgement = false;
       throw TimeoutException('response lost after commit');

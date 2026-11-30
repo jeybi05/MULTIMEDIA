@@ -37,7 +37,11 @@ class LeaderboardScreen extends StatelessWidget {
         ? OutpostColors.lime
         : rankingModeTint(query.mode);
     final snap = snapshot;
-    final runnersUp = snap?.runnersUp ?? const <LeaderboardEntry>[];
+    final runnersUp = loading || errorMessage != null || snap?.query != query
+        ? const <LeaderboardEntry>[]
+        : query.page > 1
+        ? snap!.entries
+        : snap!.runnersUp;
 
     return OutpostBackdrop(
       child: RefreshIndicator(
@@ -160,13 +164,13 @@ class LeaderboardScreen extends StatelessWidget {
                   RankingModeSelector(
                     selected: query.mode,
                     onSelect: (mode) =>
-                        onQueryChanged(query.copyWith(mode: mode)),
+                        onQueryChanged(query.copyWith(mode: mode, page: 1)),
                   ),
                   const SizedBox(height: 8),
                   RankingPeriodSelector(
                     selected: query.period,
                     onSelect: (period) =>
-                        onQueryChanged(query.copyWith(period: period)),
+                        onQueryChanged(query.copyWith(period: period, page: 1)),
                   ),
                   const SizedBox(height: 12),
 
@@ -188,7 +192,7 @@ class LeaderboardScreen extends StatelessWidget {
                         ],
                       ),
                     )
-                  else if (loading && snap == null)
+                  else if (loading)
                     const Padding(
                       padding: EdgeInsets.symmetric(vertical: 32),
                       child: Center(
@@ -205,13 +209,21 @@ class LeaderboardScreen extends StatelessWidget {
                       onInspectDetails: onOpenPersonalDetails,
                     ),
                     const SizedBox(height: 12),
-                    ChampionsPodium(
-                      podium: snap.podium,
-                      availability: snap.availability,
-                      accent: accent,
-                      reducedMotion: MediaQuery.disableAnimationsOf(context),
-                      onSelectEntry: onSelectCompetitor,
-                    ),
+                    if (query.page == 1)
+                      ChampionsPodium(
+                        podium: snap.podium,
+                        availability: snap.availability,
+                        accent: accent,
+                        reducedMotion: MediaQuery.disableAnimationsOf(context),
+                        onSelectEntry: onSelectCompetitor,
+                      ),
+                    if (snap.availability == RankingAvailability.online)
+                      Text(
+                        query.mode == RankingMode.overall
+                            ? 'Overall standings use campaign stars.'
+                            : 'Standings use each player’s best score for this game.',
+                        style: GameType.text(13),
+                      ),
                     if (runnersUp.isNotEmpty) ...[
                       const SizedBox(height: 14),
                       Text(
@@ -236,6 +248,37 @@ class LeaderboardScreen extends StatelessWidget {
                       onTap: () => onSelectCompetitor(entry),
                     );
                   },
+                ),
+              ),
+            if (!loading &&
+                errorMessage == null &&
+                snap != null &&
+                (query.page > 1 || snap.hasMore))
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      TextButton(
+                        onPressed: query.page > 1
+                            ? () => onQueryChanged(
+                                query.copyWith(page: query.page - 1),
+                              )
+                            : null,
+                        child: const Text('Previous'),
+                      ),
+                      Text('Page ${query.page}', style: GameType.text(13)),
+                      TextButton(
+                        onPressed: snap.hasMore
+                            ? () => onQueryChanged(
+                                query.copyWith(page: query.page + 1),
+                              )
+                            : null,
+                        child: const Text('Next'),
+                      ),
+                    ],
+                  ),
                 ),
               ),
           ],

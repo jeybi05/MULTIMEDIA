@@ -501,20 +501,20 @@ class _PlayerProfilePageState extends State<_PlayerProfilePage> {
         ],
       );
     }
-    final pending = switch (_tab) {
-      _PlayerTab.wallet when player.ecoCoins == null => 'Wallet balance and purchase history are pending the economy integration.',
+    final unavailable = switch (_tab) {
+      _PlayerTab.wallet => 'Confirmed wallet and purchase records are unavailable.',
       _PlayerTab.collection =>
-        'Owned cosmetics are pending the economy integration.',
+        'Confirmed cosmetic ownership records are unavailable.',
       _PlayerTab.equipment =>
-        'Equipped cosmetics are pending the economy integration.',
+        'Confirmed equipment records are unavailable.',
       _PlayerTab.achievements =>
-        'Player unlocks are pending the achievement integration.',
+        'Confirmed achievement records are unavailable.',
       _PlayerTab.dailyChallenges =>
-        'Player challenge progress is pending the challenge integration.',
+        'Confirmed challenge records are unavailable.',
       _ => null,
     };
-    if (connected && records == null && pending != null) {
-      return _AdminNotice(pending);
+    if (connected && records == null && unavailable != null) {
+      return _AdminNotice(unavailable);
     }
     if (_tab == _PlayerTab.wallet) {
       return _walletWorkspace(player, data, connected: connected);
@@ -871,6 +871,16 @@ class _PlayerProfilePageState extends State<_PlayerProfilePage> {
         : data?.sections[_PlayerTab.wallet];
     final filtered = (records ?? const <_PlayerRecord>[]).where((record) {
       if (_walletFilter == 'All') return true;
+      if ((record.fields['EcoCoins'], record.fields['Type']) case (
+        final num amount, final String type,
+      )) {
+        return switch (_walletFilter) {
+          'Earned' => amount > 0,
+          'Spent' => amount < 0,
+          'Purchases' => type == 'purchase',
+          _ => true,
+        };
+      }
       final text = '${record.title} ${record.fields.values.join(' ')}'
           .toLowerCase();
       return switch (_walletFilter) {
@@ -914,8 +924,8 @@ class _PlayerProfilePageState extends State<_PlayerProfilePage> {
                   balance,
                   Icons.account_balance_wallet_rounded,
                 ),
-                ('Total earned', 'Unavailable', Icons.trending_up_rounded),
-                ('Total spent', 'Unavailable', Icons.shopping_bag_outlined),
+                ('Total earned', player.walletEarned?.toString() ?? 'Unavailable', Icons.trending_up_rounded),
+                ('Total spent', player.walletSpent?.toString() ?? 'Unavailable', Icons.shopping_bag_outlined),
               ];
               final header = Row(
                 spacing: 14,
@@ -952,7 +962,7 @@ class _PlayerProfilePageState extends State<_PlayerProfilePage> {
                         ),
                         Text(
                           connected
-                              ? 'Local wallet ledger has not been synchronized from the player’s device.'
+                              ? 'Confirmed wallet and up to 100 recent transactions.'
                               : 'Session-local preview wallet.',
                           style: const TextStyle(
                             color: _adminRailText,
@@ -1480,12 +1490,12 @@ class _PlayerProfilePageState extends State<_PlayerProfilePage> {
                 fit: BoxFit.contain,
                 excludeFromSemantics: true,
               ),
-              const Expanded(
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   spacing: 4,
                   children: [
-                    Text(
+                    const Text(
                       'HALL OF HONORS · 38 CATALOG ACHIEVEMENTS',
                       style: TextStyle(
                         color: Color(0xFFFFE59B),
@@ -1494,7 +1504,7 @@ class _PlayerProfilePageState extends State<_PlayerProfilePage> {
                         letterSpacing: 1.0,
                       ),
                     ),
-                    Text(
+                    const Text(
                       'Catalog definitions across 8 categories & 4 rarities',
                       style: TextStyle(
                         color: Colors.white,
@@ -1504,8 +1514,10 @@ class _PlayerProfilePageState extends State<_PlayerProfilePage> {
                       ),
                     ),
                     Text(
-                      'Unlocks, featured honors, and reward claims remain device-local until synchronized.',
-                      style: TextStyle(color: _adminRailText, fontSize: 12),
+                      connected && records != null
+                          ? 'Confirmed progress, unlocks, and reward claims.'
+                          : 'Achievement records are unavailable.',
+                      style: const TextStyle(color: _adminRailText, fontSize: 12),
                     ),
                   ],
                 ),
@@ -1668,7 +1680,7 @@ class _PlayerProfilePageState extends State<_PlayerProfilePage> {
                   _PlayerPanelTitle(
                     'Daily Challenges · $manilaDate (Asia/Manila)',
                     Icons.event_available_rounded,
-                    subtitle: '3 daily station tasks · 75 XP + 150 EcoCoins full-set bonus · 0–2 day claim window',
+                    subtitle: 'Confirmed station progress and EcoCoins claims',
                     color: _playerLime,
                   ),
                   const _AdminStatus(
@@ -1677,11 +1689,11 @@ class _PlayerProfilePageState extends State<_PlayerProfilePage> {
                   ),
                 ],
               ),
-              _playerCampaignCards(),
+              if (!connected) _playerCampaignCards(),
               if (records == null)
                 _AdminNotice(
                   connected
-                      ? 'Daily Challenge history and claims are device-local. Daily cycles use Asia/Manila.'
+                      ? 'Daily Challenge records are unavailable. Daily cycles use Asia/Manila.'
                       : 'Records for this section are unavailable.',
                   inline: true,
                 )

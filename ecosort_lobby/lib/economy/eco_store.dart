@@ -9,13 +9,64 @@ enum EcoChange {
   insufficient,
   notOwned,
   wrongSlot,
+  priceChanged,
 }
 
 class EcoStore {
   const EcoStore(this.progress);
   final LocalSortingProgress progress;
 
-  Future<EcoAccount> load() async => (await progress.readEconomy())!;
+  bool get shared => progress.ecoPlayer != null;
+
+  Future<EcoAccount> load() async {
+    if (shared) {
+      if (progress.ecoGateway == null) throw StateError('Wallet unavailable.');
+      await progress.refreshEco();
+    }
+    return (await progress.readEconomy())!;
+  }
+
+  Iterable<CosmeticItem> get catalog {
+    if (!shared) return cosmeticCatalog;
+    final level = progress.confirmedEco?['level'] as int? ?? 1;
+    return [
+      for (final row
+          in (progress.confirmedEco?['catalog'] as List? ?? const [])
+              .whereType<Map>())
+        if (itemsById[row['id']] case final item?)
+          if (row['category'] == item.slot.name &&
+              row['name'] is String &&
+              row['description'] is String &&
+              row['min_level'] is int &&
+              (row['price'] == null || row['price'] is int))
+            CosmeticItem(
+              item.id,
+              row['name'] as String,
+              item.slot,
+              item.rarity,
+              art: item.art,
+              color: item.color,
+              description: row['description'] as String,
+              offerArt: switch (row['art']) {
+                final String object => progress.ecoGateway?.artworkUrl(object),
+                _ => null,
+              },
+              included: row['included'] == true,
+              price:
+                  row['status'] == 'published' &&
+                      row['available'] == true &&
+                      (row['min_level'] as int) <= level
+                  ? row['price'] as int?
+                  : null,
+              unlock: (row['min_level'] as int) > level
+                  ? 'Reach Level ${row['min_level']}'
+                  : item.unlock,
+            ),
+    ];
+  }
+
+  CosmeticItem? offer(String id) =>
+      catalog.where((item) => item.id == id).firstOrNull;
 
   bool owns(EcoAccount account, CosmeticItem item) =>
       item.included || account.owned.containsKey(item.id);
@@ -25,7 +76,8 @@ class EcoStore {
     EquipmentSlot slot, {
     String? legacyAvatarId,
   }) {
-    final item = itemsById[account.equipped[slot.name]];
+    final equippedId = account.equipped[slot.name];
+    final item = equippedId == null ? null : offer(equippedId);
     if (item != null && item.slot == slot && owns(account, item)) return item;
     if (slot == EquipmentSlot.playerAvatar && legacyAvatarId != null) {
       return itemsById[legacyAvatarId] ?? defaultCosmetic(slot);
@@ -33,7 +85,13 @@ class EcoStore {
     return defaultCosmetic(slot);
   }
 
-  Future<EcoChange> buy(String id) async {
+  Future<EcoChange> buy(String id, {int? expectedPrice}) async {
+    if (progress.ecoPlayer case final player?) {
+      if (expectedPrice == null) return EcoChange.unavailable;
+      return EcoChange.values.byName(
+        await progress.ecoGateway!.buy(player, id, expectedPrice),
+      );
+    }
     final item = itemsById[id];
     if (item == null) return EcoChange.unavailable;
     final price = item.price;
@@ -62,6 +120,13 @@ class EcoStore {
   }
 
   Future<EcoChange> equip(EquipmentSlot slot, String? id) async {
+    if (progress.ecoPlayer case final player?) {
+      final status = EcoChange.values.byName(
+        await progress.ecoGateway!.equip(player, slot.name, id),
+      );
+      if (status == EcoChange.success && id != null) await see(id);
+      return status;
+    }
     final item = itemsById[id];
     if (id != null && item?.slot != slot) return EcoChange.wrongSlot;
     var status = EcoChange.success;
@@ -79,8 +144,14 @@ class EcoStore {
   }
 
   Future<void> see(String itemId) async {
+    if (shared) {
+      await progress.rememberSharedCosmetic(itemId);
+      return;
+    }
     await progress.changeEconomy((account, _) {
-      if (account.owned.containsKey(itemId)) account.seenItems.add(itemId);
+      if (account.owned.containsKey(itemId)) {
+        account.seenItems.add(itemId);
+      }
     });
   }
 }

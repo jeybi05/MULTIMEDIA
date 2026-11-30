@@ -12,12 +12,85 @@ import '../quiz/quiz_repository.dart';
 import 'local_sorting_progress.dart';
 import 'published_waste_catalog.dart';
 
+class LevelPresentation {
+  const LevelPresentation({this.title, this.difficulty, this.available});
+
+  factory LevelPresentation.parse(Object? value) {
+    if (value == null) return const LevelPresentation();
+    if (value is! Map<String, dynamic>) {
+      throw const FormatException('Invalid level presentation.');
+    }
+    final title = value['title'];
+    final difficulty = value['difficulty'];
+    final available = value['available'];
+    if ((title != null &&
+            (title is! String || title.isEmpty || title.runes.length > 120)) ||
+        (difficulty != null &&
+            (difficulty is! String ||
+                difficulty.isEmpty ||
+                difficulty.runes.length > 40)) ||
+        (available != null && available is! bool)) {
+      throw const FormatException('Invalid level presentation.');
+    }
+    return LevelPresentation(
+      title: title as String?,
+      difficulty: difficulty as String?,
+      available: available as bool?,
+    );
+  }
+
+  final String? title, difficulty;
+  final bool? available;
+
+  LevelDefinition apply(LevelDefinition level) => level.withPresentation(
+    title: title,
+    difficulty: difficulty,
+    available: available,
+  );
+}
+
+Future<Map<String, LevelPresentation>?> loadCampaignPresentation() async {
+  final client = mobileSupabase;
+  if (client == null) return null;
+  final cache = AndroidSortingProgressStorage(
+    'campaign-presentation-${Uri.parse(client.rest.url).host}',
+  );
+  Map<String, LevelPresentation> parse(Object? value) {
+    if (value case {'schema': 1, 'levels': final Map<String, dynamic> levels}) {
+      return levels.map(
+        (id, fields) => MapEntry(id, LevelPresentation.parse(fields)),
+      );
+    }
+    throw const FormatException('Incompatible campaign presentation.');
+  }
+  try {
+    final response = await client
+        .rpc('ecosort_campaign_presentation')
+        .timeout(const Duration(seconds: 4));
+    final levels = parse(response);
+    try {
+      await cache.write(jsonEncode(response));
+    } on Exception {
+      // The approved data is still usable for this lobby.
+    }
+    return levels;
+  } catch (_) {
+    try {
+      final saved = await cache.read();
+      return saved == null ? null : parse(jsonDecode(saved));
+    } catch (_) {
+      return null;
+    }
+  }
+}
+
 class CampaignConfiguration {
   const CampaignConfiguration._(
     this.version,
     this.rules,
     this.xp,
     this.quizVersion,
+    this.presentation,
     this._plan,
     this._questions,
   );
@@ -77,6 +150,7 @@ class CampaignConfiguration {
       rules,
       value['xp'] as int?,
       quizVersion,
+      LevelPresentation.parse(value['presentation']),
       ids == null ? null : List<String>.from(ids as List),
       updates == null ? const {} : Map<String, dynamic>.from(updates as Map),
     );
@@ -101,6 +175,7 @@ class CampaignConfiguration {
   final int? version;
   final Map<String, dynamic>? rules;
   final int? xp, quizVersion;
+  final LevelPresentation presentation;
   final List<String>? _plan;
   final Map<String, dynamic> _questions;
 
@@ -159,7 +234,7 @@ class CampaignConfiguration {
     final config = rules;
     if (config == null) return original;
     return MazeLevel(
-      definition: original.definition,
+      definition: presentation.apply(original.definition),
       seed: original.seed,
       columns: original.columns,
       rows: original.rows,
@@ -180,7 +255,7 @@ class CampaignConfiguration {
     final config = rules;
     if (config == null) return original;
     return QuizLevel(
-      definition: original.definition,
+      definition: presentation.apply(original.definition),
       slots: original.slots,
       minimumCorrect: config['minimumCorrect'] as int,
       minimumAccuracy: (config['accuracy'] as num).toInt(),
@@ -295,26 +370,41 @@ Future<CampaignConfiguration?> loadCampaignConfiguration(
 ) async {
   final client = mobileSupabase;
   if (client == null) return null;
+  final account = client.auth.currentUser?.id;
+  final audience = mode == 'quiz'
+      ? (account == null ? '-guest' : '-signed-in')
+      : '';
   final cache = AndroidSortingProgressStorage(
-    'config-${Uri.parse(client.rest.url).host}-$mode-$levelId',
+    'config-${Uri.parse(client.rest.url).host}-$mode$audience-$levelId',
   );
+  bool sameAudience() =>
+      mode != 'quiz' || client.auth.currentUser?.id == account;
+  CampaignConfiguration compatible(Object? data) {
+    final config = CampaignConfiguration.parse(data, levelId, mode);
+    if (config.quizVersion != null && account == null) {
+      throw const FormatException('Quiz release requires a player session.');
+    }
+    return config;
+  }
+
   try {
     final data = await client
         .rpc('ecosort_campaign_config', params: {'level_key': levelId})
         .timeout(const Duration(seconds: 4));
-    final config = CampaignConfiguration.parse(data, levelId, mode);
+    if (!sameAudience()) return null;
+    final config = compatible(data);
     try {
       await cache.write(jsonEncode(data));
     } on Exception {
       // The verified release remains usable even if the cache cannot be written.
     }
-    return config;
+    return sameAudience() ? config : null;
   } catch (_) {
     try {
       final cached = await cache.read();
-      return cached == null
+      return cached == null || !sameAudience()
           ? null
-          : CampaignConfiguration.parse(jsonDecode(cached), levelId, mode);
+          : compatible(jsonDecode(cached));
     } catch (_) {
       return null;
     }

@@ -32,8 +32,7 @@ class _DailyScreenState extends State<DailyScreen> with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     _timer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (!mounted || !TickerMode.valuesOf(context).enabled) return;
-      if (_next case final reset?
-          when !widget.service.progress.now().isBefore(reset)) {
+      if (_next case final reset? when !widget.service.now().isBefore(reset)) {
         _reload();
       } else {
         setState(() {});
@@ -60,12 +59,16 @@ class _DailyScreenState extends State<DailyScreen> with WidgetsBindingObserver {
     });
   }
 
-  Future<void> _claim(DailyBoard board, {GameMode? mode}) async {
+  Future<void> _claim(DailyBoard board, {DailyTask? task}) async {
     if (_claiming) return;
     setState(() => _claiming = true);
     try {
-      final granted = await widget.service.claim(board.day, mode: mode);
-      _message = granted ? 'Reward collected' : 'This reward is unavailable.';
+      final granted = await widget.service.claim(
+        board.day,
+        mode: task?.mode,
+        revision: task?.template.revision ?? 1,
+      );
+      _message = granted ? 'Reward collected.' : 'This reward is unavailable.';
     } catch (_) {
       _message = 'Unable to save this reward. Try again.';
     } finally {
@@ -77,14 +80,25 @@ class _DailyScreenState extends State<DailyScreen> with WidgetsBindingObserver {
   }
 
   String _countdown(DateTime reset) {
-    final left = reset.difference(widget.service.progress.now());
+    final left = reset.difference(widget.service.now());
     if (left.isNegative) return 'Refreshing';
     return '${left.inHours}h ${left.inMinutes % 60}m ${left.inSeconds % 60}s until reset';
   }
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: outpostAppBar(context, title: 'Daily Challenge'),
+    appBar: outpostAppBar(
+      context,
+      title: 'Daily Challenge',
+      actions: [
+        if (widget.service.shared)
+          IconButton(
+            tooltip: 'Refresh challenges',
+            onPressed: _reload,
+            icon: const Icon(Icons.refresh),
+          ),
+      ],
+    ),
     body: OutpostBackdrop(
       child: SafeArea(
         top: false,
@@ -109,6 +123,14 @@ class _DailyScreenState extends State<DailyScreen> with WidgetsBindingObserver {
             return ListView(
               padding: const EdgeInsets.all(16),
               children: [
+                if (data.pending > 0)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: Text(
+                      '${data.pending} campaign results awaiting sync. The progress below is confirmed.',
+                      style: GameType.text(13),
+                    ),
+                  ),
                 OutpostFrame(
                   padding: const EdgeInsets.fromLTRB(18, 24, 18, 16),
                   child: Column(
@@ -128,9 +150,8 @@ class _DailyScreenState extends State<DailyScreen> with WidgetsBindingObserver {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 OutpostTitle(
-                                  MaterialLocalizations.of(
-                                    context,
-                                  ).formatFullDate(board.day),
+                                  MaterialLocalizations.of(context)
+                                      .formatFullDate(board.day),
                                   size: 21,
                                 ),
                                 const SizedBox(height: 4),
@@ -148,14 +169,16 @@ class _DailyScreenState extends State<DailyScreen> with WidgetsBindingObserver {
                       ),
                       const SizedBox(height: 12),
                       AnimatedMeter(
-                        value: board.completed / 3,
+                        value: board.tasks.isEmpty
+                            ? 0
+                            : board.completed / board.tasks.length,
                         label: 'Daily missions completed',
                         tint: OutpostColors.lime,
                         height: 6,
                       ),
                       const SizedBox(height: 6),
                       Text(
-                        '${board.completed} / 3 complete · ${board.claimed} claimed',
+                        '${board.completed} / ${board.tasks.length} complete · ${board.claimed} claimed',
                         style: GameType.text(
                           14.5,
                           color: OutpostColors.lime,
@@ -178,7 +201,10 @@ class _DailyScreenState extends State<DailyScreen> with WidgetsBindingObserver {
                     ),
                   ),
                 for (final task in board.tasks) _taskCard(board, task),
-                _bonus(board),
+                if (board.tasks.isEmpty)
+                  const Text('No challenges are scheduled for today.')
+                else if (board.tasks.length == 3)
+                  _bonus(board),
                 if (data.history.isNotEmpty) ...[
                   const SizedBox(height: 13),
                   const OutpostTitle('Challenge History', size: 22),
@@ -188,9 +214,8 @@ class _DailyScreenState extends State<DailyScreen> with WidgetsBindingObserver {
                       margin: const EdgeInsets.only(bottom: 10),
                       decoration: outpostGlass(context, radius: 15),
                       child: Theme(
-                        data: Theme.of(
-                          context,
-                        ).copyWith(dividerColor: Colors.transparent),
+                        data: Theme.of(context)
+                            .copyWith(dividerColor: Colors.transparent),
                         child: ExpansionTile(
                           iconColor: GameColors.gold,
                           collapsedIconColor: OutpostColors.mist,
@@ -199,7 +224,7 @@ class _DailyScreenState extends State<DailyScreen> with WidgetsBindingObserver {
                             style: GameType.text(15, weight: 800),
                           ),
                           subtitle: Text(
-                            '${day.completed} completed · ${day.claimed} claimed · ${day.xp} XP · ${day.coins} EcoCoins',
+                            '${day.completed} completed · ${day.claimed} claimed · ${day.shared ? '' : '${day.xp} XP · '}${day.coins} EcoCoins',
                             style: GameType.text(
                               12.5,
                               color: OutpostColors.mist,
@@ -210,7 +235,7 @@ class _DailyScreenState extends State<DailyScreen> with WidgetsBindingObserver {
                           ),
                           children: [
                             for (final task in day.tasks) _taskCard(day, task),
-                            _bonus(day),
+                            if (day.tasks.length == 3) _bonus(day),
                           ],
                         ),
                       ),
@@ -243,6 +268,8 @@ class _DailyScreenState extends State<DailyScreen> with WidgetsBindingObserver {
           ),
           const SizedBox(height: 5),
           Text(task.template.text, style: GameType.text(18, weight: 820)),
+          if (task.template.description.isNotEmpty)
+            Text(task.template.description, style: GameType.text(13)),
           const SizedBox(height: 6),
           AnimatedMeter(
             value: task.current / task.template.target,
@@ -259,10 +286,11 @@ class _DailyScreenState extends State<DailyScreen> with WidgetsBindingObserver {
                 '${task.current} / ${task.template.target}',
                 style: GameType.text(13, color: OutpostColors.mist),
               ),
-              Text(
-                '+${task.template.xp} XP',
-                style: GameType.text(13, color: GameColors.mint, weight: 780),
-              ),
+              if (task.template.xp > 0)
+                Text(
+                  '+${task.template.xp} XP',
+                  style: GameType.text(13, color: GameColors.mint, weight: 780),
+                ),
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -286,9 +314,7 @@ class _DailyScreenState extends State<DailyScreen> with WidgetsBindingObserver {
               'Claim Reward',
               key: ValueKey('daily-claim-${task.mode.name}'),
               branded: true,
-              onPressed: _claiming
-                  ? null
-                  : () => _claim(board, mode: task.mode),
+              onPressed: _claiming ? null : () => _claim(board, task: task),
             ),
             DailyState.claimed => Text(
               'Claimed',
@@ -324,7 +350,9 @@ class _DailyScreenState extends State<DailyScreen> with WidgetsBindingObserver {
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
             Text(
-              'Claim all three mission rewards for +$dailyBonusXp XP',
+              board.shared
+                  ? 'Claim all three mission rewards'
+                  : 'Claim all three mission rewards for +$dailyBonusXp XP',
               style: GameType.text(13.5, color: OutpostColors.mist),
             ),
             const Row(

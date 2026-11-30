@@ -224,11 +224,13 @@ class _PublicHero extends StatelessWidget {
     required this.download,
     required this.explore,
     required this.preview,
+    this.introduction,
   });
   final double height;
   final Animation<double> lagoonScale;
   final bool reducedMotion;
   final VoidCallback download, explore, preview;
+  final String? introduction;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
@@ -415,7 +417,7 @@ class _PublicHero extends StatelessWidget {
       ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 380),
         child: Text(
-          'Master waste segregation through an exciting educational gaming adventure.',
+          introduction ?? 'Master waste segregation through an exciting educational gaming adventure.',
           style: _publicType(
             compact ? 17 : 19,
             color: _publicMuted,

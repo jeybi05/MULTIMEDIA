@@ -163,6 +163,7 @@ class AchievementDefinition {
     this.isTrophy = false,
     this.secondaryParam,
     this.reward,
+    this.rewardCoins,
     this.catalogVersion = currentAchievementCatalogVersion,
   });
 
@@ -178,6 +179,7 @@ class AchievementDefinition {
   final bool isTrophy;
   final String? secondaryParam;
   final AchievementReward? reward;
+  final int? rewardCoins;
   final int catalogVersion;
 }
 
@@ -308,12 +310,14 @@ class AchievementSnapshot {
     required this.featuredHonorId,
     required this.newlyUnlockedIds,
     required this.reconciledCount,
+    this.pendingSessions = 0,
   });
 
   final List<AchievementItemState> items;
   final String? featuredHonorId;
   final List<String> newlyUnlockedIds;
   final int reconciledCount;
+  final int pendingSessions;
 
   int get totalCount => items.length;
   int get unlockedCount => items.where((i) => i.isUnlocked).length;

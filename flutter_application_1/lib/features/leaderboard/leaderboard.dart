@@ -10,6 +10,7 @@ class _LeaderboardEntry {
     required this.accuracy,
     required this.streakDays,
     required this.latestSession,
+    this.rank,
   });
 
   final String player;
@@ -20,6 +21,7 @@ class _LeaderboardEntry {
   final int accuracy;
   final int streakDays;
   final String latestSession;
+  final int? rank;
 }
 
 class _LeaderboardData {
@@ -173,7 +175,7 @@ extension _LeaderboardPage on _AdminDashboardState {
     },
   );
 
-  Widget _leaderboardPodium(List<_LeaderboardEntry> entries) {
+  Widget _leaderboardPodium(List<_LeaderboardEntry> entries, {bool official = false}) {
     return _PlayerPanelSurface(
       tint: _playerGold,
       child: Padding(
@@ -187,8 +189,8 @@ extension _LeaderboardPage on _AdminDashboardState {
               Icons.military_tech_rounded,
             ),
             if (entries.isEmpty)
-              const _AdminNotice(
-                'There are no sample rankings for these filters.',
+              _AdminNotice(
+                official ? 'No eligible scores for this game and period yet.' : 'There are no sample rankings for these filters.',
                 icon: Icons.leaderboard_outlined,
                 inline: true,
               )
@@ -198,7 +200,7 @@ extension _LeaderboardPage on _AdminDashboardState {
                 desktopWidth: 560,
                 children: [
                   for (final (index, entry) in entries.take(3).indexed)
-                    _PodiumLearner(entry: entry, rank: index + 1),
+                    _PodiumLearner(entry: entry, rank: entry.rank ?? index + 1),
                 ],
               ),
           ],
@@ -395,7 +397,7 @@ class _PodiumLearner extends StatelessWidget {
                     style: const TextStyle(fontWeight: FontWeight.w800),
                   ),
                   Text(
-                    '${_formatReportNumber(entry.score)} pts · ${entry.accuracy}% accuracy',
+                    '${_formatReportNumber(entry.score)} ${entry.gameMode == 'Overall' ? 'stars' : 'pts'} · ${entry.accuracy}% accuracy',
                     style: const TextStyle(color: _muted, fontSize: 12),
                   ),
                 ],

@@ -1,0 +1,703 @@
+part of '../../main.dart';
+
+Future<String?> _operationalReason(BuildContext context, String title) async {
+  var reason = '';
+  return showDialog<String>(
+    context: context,
+    builder: (dialog) => AlertDialog(
+      title: Text(title),
+      content: TextField(
+        autofocus: true,
+        maxLength: 500,
+        decoration: const InputDecoration(labelText: 'Reason'),
+        onChanged: (text) => reason = text.trim(),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(dialog),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: () {
+            if (reason.isNotEmpty) Navigator.pop(dialog, reason);
+          },
+          child: const Text('Confirm'),
+        ),
+      ],
+    ),
+  );
+}
+
+class _LiveOperations extends StatefulWidget {
+  const _LiveOperations({
+    super.key,
+    required this.client,
+    required this.openDownloads,
+    required this.versionsOnly,
+  });
+  final SupabaseClient client;
+  final VoidCallback openDownloads;
+  final bool versionsOnly;
+
+  @override
+  State<_LiveOperations> createState() => _LiveOperationsState();
+}
+
+class _LiveOperationsState extends State<_LiveOperations> {
+  late Future<_GameJson> _request = _read();
+
+  Future<_GameJson> _read() =>
+      _contentRpc(widget.client, 'ecosort_operations_admin');
+
+  void _refresh() {
+    final request = _read();
+    setState(() {
+      _request = request;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => _workspaceCard(
+    icon: widget.versionsOnly ? Icons.system_update : Icons.settings_outlined,
+    title: widget.versionsOnly ? 'Android Release' : 'Global Settings',
+    description: widget.versionsOnly
+        ? 'View the published APK and minimum Android version.'
+        : 'Manage maintenance and Android release information.',
+    child: FutureBuilder<_GameJson>(
+      future: _request,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState != ConnectionState.done) {
+          return const LinearProgressIndicator();
+        }
+        if (snapshot.data case final data?) {
+          final settings = _gameObject(data['settings']);
+          final release = _gameObject(data['release']);
+          if (widget.versionsOnly) {
+            final minimum = _contentLabel(settings['minimum_android_version']);
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 12,
+              children: [
+                _AndroidReleaseDetails(
+                  release: release,
+                  openDownloads: widget.openDownloads,
+                  minimum: minimum,
+                ),
+                TextButton.icon(
+                  onPressed: _refresh,
+                  icon: const Icon(Icons.refresh),
+                  label: const Text('Refresh'),
+                ),
+              ],
+            );
+          }
+          return _OperationsForm(
+            key: ValueKey(settings['revision']),
+            client: widget.client,
+            settings: settings,
+            release: release,
+            refresh: _refresh,
+            openDownloads: widget.openDownloads,
+          );
+        }
+        return _ReportUnavailable(
+          widget.versionsOnly
+              ? 'Android release information is unavailable.'
+              : 'Operational settings are unavailable.',
+          action: TextButton(onPressed: _refresh, child: const Text('Retry')),
+        );
+      },
+    ),
+  );
+}
+
+class _OperationsForm extends StatefulWidget {
+  const _OperationsForm({
+    super.key,
+    required this.client,
+    required this.settings,
+    required this.release,
+    required this.refresh,
+    required this.openDownloads,
+  });
+  final SupabaseClient client;
+  final _GameJson settings, release;
+  final VoidCallback refresh, openDownloads;
+
+  @override
+  State<_OperationsForm> createState() => _OperationsFormState();
+}
+
+class _OperationsFormState extends State<_OperationsForm> {
+  late bool _maintenance = widget.settings['maintenance'] == true;
+  late final _notice = TextEditingController(
+    text: _contentLabel(widget.settings['maintenance_message']),
+  );
+  late final _minimum = TextEditingController(
+    text: _contentLabel(widget.settings['minimum_android_version']),
+  );
+  final _reason = TextEditingController();
+  bool _busy = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _notice.dispose();
+    _minimum.dispose();
+    _reason.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    if (_reason.text.trim().isEmpty || _notice.text.trim().isEmpty) {
+      setState(
+        () => _error =
+            'Enter a maintenance message and a reason for this change.',
+      );
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await _contentRpc(widget.client, 'ecosort_operations_save', {
+        'expected_revision': widget.settings['revision'],
+        'enabled': _maintenance,
+        'notice': _notice.text,
+        'minimum_version': _minimum.text,
+        'change_reason': _reason.text,
+      });
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Settings saved.')));
+      widget.refresh();
+    } on Exception catch (error) {
+      if (mounted) setState(() => _error = _contentError(error));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    spacing: 12,
+    children: [
+      SwitchListTile(
+        contentPadding: EdgeInsets.zero,
+        title: const Text('Maintenance mode'),
+        subtitle: const Text(
+          'Pauses new pilot quizzes, campaign uploads, Shop purchases, and reward claims.',
+        ),
+        value: _maintenance,
+        onChanged: _busy
+            ? null
+            : (value) => setState(() => _maintenance = value),
+      ),
+      TextField(
+        controller: _notice,
+        enabled: !_busy,
+        maxLength: 500,
+        maxLines: 2,
+        decoration: const InputDecoration(
+          labelText: 'Player maintenance message',
+        ),
+      ),
+      TextField(
+        controller: _minimum,
+        enabled: !_busy,
+        maxLength: 32,
+        decoration: const InputDecoration(
+          labelText: 'Minimum Android version (optional)',
+          helperText: 'Advisory version information',
+          hintText: '0.1.0',
+        ),
+      ),
+      TextField(
+        controller: _reason,
+        enabled: !_busy,
+        maxLength: 500,
+        decoration: const InputDecoration(labelText: 'Reason for change'),
+      ),
+      if (_error case final error?)
+        Text(
+          error,
+          style: TextStyle(color: Theme.of(context).colorScheme.error),
+        ),
+      Wrap(
+        spacing: 10,
+        runSpacing: 8,
+        children: [
+          FilledButton(
+            onPressed: _busy ? null : _save,
+            child: const Text('Save Settings'),
+          ),
+          TextButton(
+            onPressed: _busy ? null : widget.refresh,
+            child: const Text('Refresh'),
+          ),
+        ],
+      ),
+      const Divider(),
+      _AndroidReleaseDetails(
+        release: widget.release,
+        openDownloads: widget.openDownloads,
+      ),
+    ],
+  );
+}
+
+class _AndroidReleaseDetails extends StatelessWidget {
+  const _AndroidReleaseDetails({
+    required this.release,
+    required this.openDownloads,
+    this.minimum,
+  });
+
+  final _GameJson release;
+  final VoidCallback openDownloads;
+  final String? minimum;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 8,
+      children: [
+        Text('Published Android release', style: textTheme.titleMedium),
+        if (release['version'] case final String version)
+          Text('Version $version')
+        else
+          const Text('No Android release has been published.'),
+        if (release['notes'] case final String notes when notes.isNotEmpty) ...[
+          Text('Release notes', style: textTheme.titleMedium),
+          Text(notes),
+        ],
+        if (minimum case final version?) ...[
+          Text('Minimum Android version', style: textTheme.titleMedium),
+          Text(
+            version.isEmpty
+                ? 'Advisory minimum is unset.'
+                : '$version (advisory)',
+          ),
+        ],
+        OutlinedButton.icon(
+          onPressed: openDownloads,
+          icon: const Icon(Icons.file_download_outlined),
+          label: const Text('Manage Downloads'),
+        ),
+      ],
+    );
+  }
+}
+
+class _LiveSecurity extends StatefulWidget {
+  const _LiveSecurity({super.key, required this.client, required this.audit});
+  final SupabaseClient client;
+  final bool audit;
+
+  @override
+  State<_LiveSecurity> createState() => _LiveSecurityState();
+}
+
+class _LiveSecurityState extends State<_LiveSecurity> {
+  static const _groups = [
+    'All actions',
+    'admin',
+    'maintenance',
+    'settings',
+    'content',
+    'configuration',
+    'player',
+    'ranking',
+    'wallet',
+    'shop',
+  ];
+  final _search = TextEditingController();
+  final _accountId = TextEditingController();
+  String _group = _groups.first;
+  String _term = '';
+  int _offset = 0;
+  bool _busy = false;
+  late Future<_GameJson> _request = _read();
+
+  Future<_GameJson> _read() => widget.audit
+      ? _contentRpc(widget.client, 'ecosort_security_audit', {
+          'action_group': _group == _groups.first ? null : _group,
+          'search_term': _term,
+          'page_offset': _offset,
+        })
+      : _contentRpc(widget.client, 'ecosort_admin_accounts');
+
+  @override
+  void dispose() {
+    _search.dispose();
+    _accountId.dispose();
+    super.dispose();
+  }
+
+  void _refresh({int? offset}) => setState(() {
+    if (offset != null) _offset = offset;
+    _request = _read();
+  });
+
+  Future<void> _role(String target, bool enabled) async {
+    if (_busy) return;
+    if (!RegExp(r'^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$')
+        .hasMatch(target)) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Enter the account UUID.')));
+      return;
+    }
+    final reason = await _operationalReason(
+      context,
+      enabled ? 'Grant admin access' : 'Revoke admin access',
+    );
+    if (!mounted || reason == null) return;
+    setState(() => _busy = true);
+    try {
+      await widget.client
+          .rpc(
+            'ecosort_admin_role',
+            params: {
+              'target': target,
+              'enabled': enabled,
+              'change_reason': reason,
+            },
+          )
+          .timeout(const Duration(seconds: 12));
+      if (mounted) {
+        _accountId.clear();
+        _refresh();
+      }
+    } on Exception catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(_contentError(error))));
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Widget _accounts(_GameJson data) {
+    final canManage = data['canManage'] == true;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 10,
+      children: [
+        if (canManage)
+          Wrap(
+            spacing: 10,
+            runSpacing: 8,
+            children: [
+              SizedBox(
+                width: 310,
+                child: TextField(
+                  controller: _accountId,
+                  decoration: const InputDecoration(
+                    labelText: 'Confirmed account UUID',
+                  ),
+                ),
+              ),
+              FilledButton(
+                onPressed: _busy
+                    ? null
+                    : () => _role(_accountId.text.trim(), true),
+                child: const Text('Grant Admin'),
+              ),
+            ],
+          )
+        else
+          const Text('Permission changes require an administrator owner.'),
+        for (final account in _contentRows(data['accounts']))
+          ListTile(
+            title: Text(_contentLabel(account['email'])),
+            subtitle: Text(
+              account['owner'] == true ? 'Owner' : 'Administrator',
+            ),
+            trailing: canManage && account['owner'] != true
+                ? TextButton(
+                    onPressed: _busy
+                        ? null
+                        : () => _role(_contentLabel(account['id']), false),
+                    child: const Text('Revoke'),
+                  )
+                : null,
+          ),
+      ],
+    );
+  }
+
+  void _details(_GameJson event) {
+    const encoder = JsonEncoder.withIndent('  ');
+    showDialog<void>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        title: const Text('Audit event'),
+        content: SizedBox(
+          width: 450,
+          child: SingleChildScrollView(
+            child: SelectableText(encoder.convert(event)),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialog),
+            child: const Text('Close'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _audit(_GameJson data) {
+    final events = _contentRows(data['events']);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 8,
+      children: [
+        if (events.isEmpty) const Text('No audit events match these filters.'),
+        for (final event in events)
+          InkWell(
+            onTap: () => _details(event),
+            child: _AuditTrailRow(
+              date: '${_contentTime(event['recorded_at'])} UTC',
+              action: '${event['action']} · ${event['entity']}',
+              actor: _contentLabel(event['actor']),
+              result: _contentLabel(event['outcome']),
+            ),
+          ),
+        Wrap(
+          spacing: 8,
+          children: [
+            TextButton(
+              onPressed: _offset == 0
+                  ? null
+                  : () => _refresh(offset: _offset - 25),
+              child: const Text('Previous'),
+            ),
+            TextButton(
+              onPressed: data['hasMore'] == true
+                  ? () => _refresh(offset: _offset + 25)
+                  : null,
+              child: const Text('Next'),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => _workspaceCard(
+    icon: widget.audit
+        ? Icons.history_rounded
+        : Icons.admin_panel_settings_outlined,
+    title: widget.audit ? 'Audit Logs' : 'Administrator Accounts',
+    description: widget.audit
+        ? 'Review recorded administrative changes.'
+        : 'Review administrator grants and owner permissions.',
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 12,
+      children: [
+        if (widget.audit)
+          Wrap(
+            spacing: 12,
+            runSpacing: 8,
+            children: [
+              SizedBox(
+                width: 180,
+                child: _FeatureFilterDropdown(
+                  value: _group,
+                  items: _groups,
+                  onChanged: (value) {
+                    _group = value;
+                    _refresh(offset: 0);
+                  },
+                ),
+              ),
+              SizedBox(
+                width: 290,
+                child: TextField(
+                  controller: _search,
+                  maxLength: 100,
+                  decoration: const InputDecoration(
+                    labelText: 'Search action, entity, actor, or reason',
+                  ),
+                  onSubmitted: (_) {
+                    _term = _search.text.trim();
+                    _refresh(offset: 0);
+                  },
+                ),
+              ),
+              TextButton(
+                onPressed: () {
+                  _term = _search.text.trim();
+                  _refresh(offset: 0);
+                },
+                child: const Text('Search'),
+              ),
+            ],
+          ),
+        FutureBuilder<_GameJson>(
+          future: _request,
+          builder: (context, snapshot) {
+            if (snapshot.connectionState != ConnectionState.done) {
+              return const LinearProgressIndicator();
+            }
+            if (snapshot.data case final data?) {
+              return widget.audit ? _audit(data) : _accounts(data);
+            }
+            return _ReportUnavailable(
+              'Security records are unavailable.',
+              action: TextButton(
+                onPressed: _refresh,
+                child: const Text('Retry'),
+              ),
+            );
+          },
+        ),
+      ],
+    ),
+  );
+}
+
+class _AdminRecovery extends StatefulWidget {
+  const _AdminRecovery({required this.client, required this.email});
+  final SupabaseClient client;
+  final String email;
+
+  @override
+  State<_AdminRecovery> createState() => _AdminRecoveryState();
+}
+
+class _AdminRecoveryState extends State<_AdminRecovery> {
+  late final _email = TextEditingController(text: widget.email);
+  final _code = TextEditingController();
+  final _password = TextEditingController();
+  bool _sent = false;
+  bool _busy = false;
+  String? _message;
+
+  @override
+  void dispose() {
+    _email.dispose();
+    _code.dispose();
+    _password.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    final email = _email.text.trim();
+    if (!email.contains('@') ||
+        (_sent && (_code.text.trim().isEmpty || _password.text.length < 12))) {
+      setState(
+        () => _message = 'Check the email and recovery code. Use at least 12 password characters.',
+      );
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _message = null;
+    });
+    var recovered = false;
+    try {
+      if (!_sent) {
+        await widget.client.auth.resetPasswordForEmail(email);
+        if (mounted) {
+          setState(() {
+            _sent = true;
+            _message = 'If this address can recover an account, check its inbox for the code.';
+          });
+        }
+        return;
+      }
+      final response = await widget.client.auth.verifyOTP(
+        email: email,
+        token: _code.text.trim(),
+        type: OtpType.recovery,
+      );
+      recovered = response.session != null;
+      if (!recovered) throw StateError('No recovery session');
+      await _contentRpc(widget.client, 'ecosort_operations_admin');
+      await widget.client.auth.updateUser(
+        UserAttributes(password: _password.text),
+      );
+      await widget.client.auth.signOut();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Password updated. Please sign in.')),
+        );
+        Navigator.pop(context);
+      }
+    } on Exception {
+      if (recovered) {
+        try {
+          await widget.client.auth.signOut();
+        } on AuthException {
+          /* The route remains locked. */
+        }
+      }
+      if (mounted) {
+        setState(
+          () => _message = 'Recovery could not be completed. Check the code or request a new one.',
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: const Text('Recover administrator password'),
+    content: SizedBox(
+      width: 420,
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 12,
+          children: [
+            TextField(
+              controller: _email,
+              enabled: !_busy && !_sent,
+              keyboardType: TextInputType.emailAddress,
+              decoration: const InputDecoration(labelText: 'Admin email'),
+            ),
+            if (_sent) ...[
+              TextField(
+                controller: _code,
+                enabled: !_busy,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(labelText: 'Recovery code'),
+              ),
+              TextField(
+                controller: _password,
+                enabled: !_busy,
+                obscureText: true,
+                decoration: const InputDecoration(labelText: 'New password'),
+              ),
+            ],
+            if (_message case final message?) Text(message),
+          ],
+        ),
+      ),
+    ),
+    actions: [
+      TextButton(
+        onPressed: _busy ? null : () => Navigator.pop(context),
+        child: const Text('Close'),
+      ),
+      FilledButton(
+        onPressed: _busy ? null : _submit,
+        child: Text(_sent ? 'Update password' : 'Send recovery code'),
+      ),
+    ],
+  );
+}

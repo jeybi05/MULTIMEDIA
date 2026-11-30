@@ -70,6 +70,7 @@ flutter:
     - assets/expedition/games/waste/
     - assets/expedition/metrics/
     - assets/expedition/players/
+    - assets/expedition/players/avatars/
     - assets/expedition/reports/
     - assets/expedition/public/
     - assets/fonts/Outfit-OFL.txt

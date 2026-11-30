@@ -227,6 +227,9 @@ Future<List<String>> _validateCampaignLevel(
       candidate['instructions']?.toString().trim().isNotEmpty != true) {
     errors.add('Complete the name, description, and instructions.');
   }
+  if ((candidate['title']?.toString().runes.length ?? 0) > 120) {
+    errors.add('Use a level name of 120 characters or fewer.');
+  }
   if (stage == null || stage.game != level.game || !stage.published) {
     errors.add('Assign the level to a published stage in this game.');
   } else if (!await _campaignArtworkAvailable(

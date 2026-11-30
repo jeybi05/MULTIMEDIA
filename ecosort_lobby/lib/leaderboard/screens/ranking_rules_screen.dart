@@ -24,38 +24,32 @@ class RankingRulesScreen extends StatelessWidget {
           children: const [
             _RuleCard(
               title: 'ELIGIBLE SESSIONS',
-              body:
-                  'Only valid completed missions in Waste Catcher, Maze Waste Sorting, and Eco Quiz count toward Outpost Records. Tutorials, practice drills, failed runs, abandoned attempts, and duplicate submissions are excluded.',
+              body: 'Only valid completed missions in Waste Catcher, Maze Waste Sorting, and Eco Quiz count toward Outpost Records. Tutorials, practice drills, failed runs, abandoned attempts, and duplicate submissions are excluded.',
             ),
             SizedBox(height: 10),
             _RuleCard(
-              title: 'TOTAL SCORE & REPLAYS',
-              body:
-                  'Total Score sums the scores of your distinct completed sessions in the selected game mode and time window. Each legitimately completed replay counts once per unique session, while campaign XP remains one-time per level.',
+              title: 'OFFICIAL SCORES & STARS',
+              body: 'Each game board uses your highest eligible score. Overall uses the best stars per distinct level, up to 180 stars. Score-affecting custom configurations are excluded from official standings.',
             ),
             SizedBox(height: 10),
             _RuleCard(
               title: 'ACCURACY CALCULATION',
-              body:
-                  'Aggregate accuracy uses underlying recorded outcomes (Waste Catcher: correct / processed items; Living Maze: correct / delivered items; Eco Quiz: correct / answered questions). Runs with zero applicable attempts show "—".',
+              body: 'Aggregate accuracy uses underlying recorded outcomes (Waste Catcher: correct / processed items; Living Maze: correct / delivered items; Eco Quiz: correct / answered questions). Runs with zero applicable attempts show "—".',
             ),
             SizedBox(height: 10),
             _RuleCard(
               title: 'TIE-BREAKING ORDER',
-              body:
-                  '1. Higher Total Score\n2. Higher Aggregate Accuracy\n3. Earlier Achievement Time',
+              body: 'Higher score or star total, then higher accuracy, then earlier server receipt time. A stable server key breaks exact ties.',
             ),
             SizedBox(height: 10),
             _RuleCard(
               title: 'TIME PERIOD WINDOWS (ASIA/MANILA)',
-              body:
-                  'Daily covers the current calendar day. Weekly runs Monday 00:00 through Sunday 23:59. Monthly covers the calendar month. All Time includes all eligible recorded sessions.',
+              body: 'Daily, weekly (Monday start), and monthly windows use Manila time and the time the server received the session. All Time covers all eligible sessions.',
             ),
             SizedBox(height: 10),
             _RuleCard(
               title: 'LOCAL VS. OFFICIAL ONLINE RANKINGS',
-              body:
-                  'When offline or before connecting to the shared EcoSort server, Outpost Records displays your verified local device performance honestly without assigning a simulated global rank.',
+              body: 'Official ranks load when the server is available. Local performance belongs to this device.',
             ),
           ],
         ),

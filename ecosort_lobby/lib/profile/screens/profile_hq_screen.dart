@@ -136,6 +136,11 @@ class ProfileHqScreen extends StatelessWidget {
                                     style: GameType.text(21, weight: 840),
                                   ),
                                   const SizedBox(height: 4),
+                                  if (player.username case final username?)
+                                    Text(
+                                      '@$username',
+                                      style: GameType.text(12, color: OutpostColors.mist),
+                                    ),
                                   if (player.cosmeticTitle case final title?)
                                     Text(
                                       title,

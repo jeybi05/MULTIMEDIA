@@ -1,8 +1,11 @@
+import 'dart:convert';
+
 import '../expedition/supabase_auth_repository.dart';
 import '../models/level_definition.dart';
 import '../models/maze_material.dart';
 import '../models/waste_item.dart';
 import 'mock_waste_catalog.dart';
+import 'local_sorting_progress.dart';
 
 class PublishedWasteCatalog {
   const PublishedWasteCatalog._(this.version, this._items, this._levels);
@@ -102,14 +105,33 @@ WasteItemDefinition? publishedWasteItem(
 Future<PublishedWasteCatalog?> loadPublishedWasteCatalog() async {
   final client = mobileSupabase;
   if (client == null) return null;
+  final cache = AndroidSortingProgressStorage(
+    'waste-catalog-${Uri.parse(client.rest.url).host}',
+  );
+  PublishedWasteCatalog compatible(Object? data) {
+    if (data is! Map<String, dynamic>) {
+      throw const FormatException('Invalid waste catalog response.');
+    }
+    return PublishedWasteCatalog.fromJson(data);
+  }
+
   try {
     final response = await client
         .rpc('ecosort_waste_catalog')
         .timeout(const Duration(seconds: 4));
-    return response is Map<String, dynamic>
-        ? PublishedWasteCatalog.fromJson(response)
-        : null;
+    final catalog = compatible(response);
+    try {
+      await cache.write(jsonEncode(response));
+    } on Exception {
+      // The compatible release can still be used for this session.
+    }
+    return catalog;
   } on Exception {
-    return null;
+    try {
+      final cached = await cache.read();
+      return cached == null ? null : compatible(jsonDecode(cached));
+    } on Exception {
+      return null;
+    }
   }
 }

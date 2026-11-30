@@ -6,7 +6,10 @@ import 'package:flutter/foundation.dart';
 
 import '../data/campaign_sync.dart';
 import '../data/local_sorting_progress.dart';
+import '../data/player_identity_gateway.dart';
 import '../economy/reward_policy.dart';
+import '../economy/eco_gateway.dart';
+import '../economy/progress_rewards_gateway.dart';
 import '../data/mock_lobby_repository.dart';
 import '../models/lobby_data.dart';
 import '../profile/models/profile_models.dart';
@@ -166,22 +169,41 @@ final class ExpeditionController extends ChangeNotifier {
     required this.legacyId,
     required this.guestPrefix,
     this.campaignGateway,
+    this.ecoGateway,
+    this.progressRewardsGateway,
+    this.identityGateway,
     this.accountStorage,
     this.signOutAccount,
-  });
+    this.authenticatedAccount,
+    Stream<String?>? authChanges,
+  }) {
+    _authSubscription = authChanges?.listen(
+      _checkAccount,
+      onError: (Object _, StackTrace _) {
+        // A transport failure during token refresh is retried by Auth.
+      },
+    );
+  }
 
   final ExpeditionStorage storage;
   final SortingProgressStorage Function(String) campaignStorage;
   final Future<void> Function() loadSettings, flushSettings;
   final String legacyId, guestPrefix;
   final CampaignGateway? campaignGateway;
+  final EcoGateway? ecoGateway;
+  final ProgressRewardsGateway? progressRewardsGateway;
+  final PlayerIdentityGateway? identityGateway;
   final ExpeditionStorage Function(String)? accountStorage;
   final Future<void> Function()? signOutAccount;
+  final String? Function()? authenticatedAccount;
+  StreamSubscription<String?>? _authSubscription;
   String? _accountId;
   LocalExpedition? _guestSession;
   Timer? _syncTimer;
   bool _syncing = false;
   bool _syncRequested = false;
+  DateTime? _syncRetryAt;
+  int _syncFailures = 0;
   bool get signedIn => _accountId != null;
   ExpeditionPage _page = ExpeditionPage.splash;
   StartupStage _stage = StartupStage.storage;
@@ -338,10 +360,25 @@ final class ExpeditionController extends ChangeNotifier {
       rewards: RewardPolicy(id),
       queueCampaignSessions: account && campaignGateway != null,
       onCampaignSessionSaved: account ? syncCampaign : null,
+      ecoPlayer: account ? id.substring('account-'.length) : null,
+      ecoGateway: account ? ecoGateway : null,
+      progressRewardsGateway: account ? progressRewardsGateway : null,
+      identityGateway: account ? identityGateway : null,
     );
+    if (account) {
+      await progress
+          .prepareAccountSync(campaignStorage('recovery-$id'))
+          .timeout(_readTimeout);
+      try {
+        await progress.refreshPlayerIdentity();
+      } on Exception {
+        // Opening a saved expedition is supported when Supabase is offline.
+      }
+    }
     final repo = MockLobbyRepository(
       newPlayer: id != 'demo-player',
       sortingProgress: progress,
+      levelPresentation: {},
     );
     final data = await repo.loadLobby().timeout(_readTimeout);
     final profile = await progress.readPlayerProfile().timeout(_readTimeout);
@@ -389,6 +426,9 @@ final class ExpeditionController extends ChangeNotifier {
   Future<void> openAccount(String playerId) async {
     if (accountStorage == null || _page != ExpeditionPage.welcome) return;
     await _operate(() async {
+      if (authenticatedAccount != null && authenticatedAccount!() != playerId) {
+        throw StateError('Sign in again to open this expedition.');
+      }
       final account = accountStorage!(playerId);
       final raw = await account.read().timeout(_readTimeout);
       final id = 'account-$playerId';
@@ -413,6 +453,10 @@ final class ExpeditionController extends ChangeNotifier {
           }
           next = saved.update(active: true, identityReady: hasIdentity);
           await account.write(next.encode());
+          if (authenticatedAccount != null &&
+              authenticatedAccount!() != playerId) {
+            throw StateError('Sign in again to open this expedition.');
+          }
         },
       );
       if (_disposed) return;
@@ -436,30 +480,55 @@ final class ExpeditionController extends ChangeNotifier {
     if (_disposed || account == null || gateway == null || progress == null) {
       return;
     }
+    if (authenticatedAccount != null && authenticatedAccount!() != account) {
+      _checkAccount(authenticatedAccount!());
+      return;
+    }
+    if (_syncRetryAt case final retryAt?
+        when DateTime.now().isBefore(retryAt)) {
+      return;
+    }
     if (_syncing) {
       _syncRequested = true;
       return;
     }
     _syncing = true;
     unawaited(() async {
+      bool current() =>
+          !_disposed &&
+          _accountId == account &&
+          identical(_progress, progress) &&
+          (authenticatedAccount == null || authenticatedAccount!() == account);
       try {
-        final changed = await syncCampaignRecords(
+        var unavailable = false;
+        var changed = await syncCampaignRecords(
           gateway,
           progress,
           account,
-          isActive: () =>
-              !_disposed &&
-              _accountId == account &&
-              identical(_progress, progress),
+          isActive: current,
+          onUnavailable: () => unavailable = true,
         );
-        if (changed &&
-            !_disposed &&
-            identical(_progress, progress) &&
-            _accountId == account) {
+        if (current() && !unavailable) {
+          try {
+            changed = await progress.refreshEco() || changed;
+          } on Exception {
+            // Keep the last confirmed wallet while the service is unreachable.
+          }
+        }
+        if (current()) {
+          if (unavailable) {
+            if (_syncFailures < 6) _syncFailures++;
+            _syncRetryAt = DateTime.now().add(
+              Duration(seconds: 5 * (1 << _syncFailures)),
+            );
+          } else {
+            _syncFailures = 0;
+            _syncRetryAt = null;
+          }
+        }
+        if (changed && current()) {
           final updated = await repository!.loadLobby();
-          if (!_disposed &&
-              identical(_progress, progress) &&
-              _accountId == account) {
+          if (current()) {
             snapshot = updated;
             _emit();
           }
@@ -474,6 +543,22 @@ final class ExpeditionController extends ChangeNotifier {
         }
       }
     }());
+  }
+
+  void _checkAccount(String? authenticated) {
+    if (_disposed ||
+        _accountId == null ||
+        _accountId == authenticated ||
+        busy) {
+      return;
+    }
+    unawaited(
+      _operate(() async {
+        await _closeAccount(revoke: false);
+        error =
+            'Your session ended. Sign in again to sync your saved gameplay.';
+      }),
+    );
   }
 
   Future<void> resume() => _operate(() async {
@@ -533,17 +618,24 @@ final class ExpeditionController extends ChangeNotifier {
   Future<void> signOut() => _operate(() async {
     final current = session;
     if (_page != ExpeditionPage.lobby || current == null) return;
-    await flushSettings();
     if (signedIn) {
-      await _closeAccount();
+      try {
+        await flushSettings();
+      } finally {
+        await _closeAccount();
+      }
       return;
     }
+    await flushSettings();
     await refreshSnapshot();
     await _store(current.update(active: false));
   });
 
-  Future<void> _closeAccount() async {
+  Future<void> _closeAccount({bool revoke = true}) async {
     _syncTimer?.cancel();
+    _syncRetryAt = null;
+    _syncFailures = 0;
+    _syncRequested = false;
     _accountId = null;
     final accountProgress = _progress;
     session = _guestSession;
@@ -553,13 +645,22 @@ final class ExpeditionController extends ChangeNotifier {
     snapshot = null;
     draftIdentity = null;
     _route();
-    await signOutAccount?.call();
+    _emit();
+    try {
+      if (revoke) await signOutAccount?.call();
+    } finally {
+      if (session case final guest?) await _openCampaign(guest.playerId);
+    }
     await accountProgress?.campaignSyncState();
-    if (session case final guest?) await _openCampaign(guest.playerId);
   }
 
   Future<LobbyData> refreshSnapshot() async {
-    final data = await repository!.loadLobby();
+    final source = repository;
+    if (source == null) throw StateError('No active expedition.');
+    final data = await source.loadLobby();
+    if (_disposed || !identical(repository, source)) {
+      throw StateError('The expedition changed during refresh.');
+    }
     snapshot = data;
     return data;
   }
@@ -593,6 +694,7 @@ final class ExpeditionController extends ChangeNotifier {
     } finally {
       busy = false;
       _emit();
+      if (authenticatedAccount != null) _checkAccount(authenticatedAccount!());
     }
   }
 
@@ -600,6 +702,7 @@ final class ExpeditionController extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     _syncTimer?.cancel();
+    unawaited(_authSubscription?.cancel());
     super.dispose();
   }
 }

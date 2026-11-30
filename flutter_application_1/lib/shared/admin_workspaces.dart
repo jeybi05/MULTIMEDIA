@@ -446,25 +446,23 @@ extension _AdminWorkspaces on _AdminDashboardState {
     );
   }
 
-  Widget _workspaceCard({
-    required IconData icon,
-    required String title,
-    required String description,
-    Widget? child,
-  }) {
-    return _PlayerPanelSurface(
-      child: Padding(
-        padding: const EdgeInsets.all(_adminInset),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: 16,
-          children: [
-            _PlayerPanelTitle(title, icon, subtitle: description),
-            if (child != null)
-              Align(alignment: Alignment.centerLeft, child: child),
-          ],
-        ),
-      ),
-    );
-  }
 }
+
+Widget _workspaceCard({
+  required IconData icon,
+  required String title,
+  required String description,
+  Widget? child,
+}) => _PlayerPanelSurface(
+  child: Padding(
+    padding: const EdgeInsets.all(_adminInset),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 16,
+      children: [
+        _PlayerPanelTitle(title, icon, subtitle: description),
+        if (child != null) Align(alignment: Alignment.centerLeft, child: child),
+      ],
+    ),
+  ),
+);
