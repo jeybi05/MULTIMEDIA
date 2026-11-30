@@ -429,6 +429,8 @@ extension _QuizManagementPage on _AdminDashboardState {
                 child: Text('Inspect performance'),
               ),
               if (canEdit) ...[
+                if (widget.supabase != null)
+                  const PopupMenuItem(value: 'history', child: Text('Version history')),
                 const PopupMenuItem(
                   value: 'duplicate',
                   child: Text('Duplicate'),
@@ -486,6 +488,8 @@ extension _QuizManagementPage on _AdminDashboardState {
     _GameJson question,
   ) async {
     switch (action) {
+      case 'history':
+        await _quizHistory(question, bank, campaign);
       case 'preview':
       case 'performance':
         await _quizInspect(
@@ -524,7 +528,11 @@ extension _QuizManagementPage on _AdminDashboardState {
           bank,
           campaign,
           campaign?.catalog.wasteLibrary,
-          {...question, 'status': action == 'archive' ? 'Archived' : 'Draft'},
+          {
+            ...question,
+            'status': action == 'archive' ? 'Archived' : 'Draft',
+            if (action == 'unpublish' && widget.supabase != null) '_withdraw': true,
+          },
           question,
         );
         if (mounted) {
@@ -532,6 +540,60 @@ extension _QuizManagementPage on _AdminDashboardState {
             SnackBar(content: Text(error ?? 'Question status updated.')),
           );
         }
+    }
+  }
+
+  Future<void> _quizHistory(
+    _GameJson question, _QuizBank bank, _CampaignStore? campaign,
+  ) async {
+    final database = widget.supabase;
+    if (database == null) return;
+    try {
+      final versions = _quizOptions(await database.rpc('ecosort_quiz_admin_history', params: {
+        'question_key': question['id'],
+      }).timeout(const Duration(seconds: 15)));
+      if (!mounted) return;
+      final snapshot = await showDialog<_GameJson>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Published question versions'),
+          content: SizedBox(
+            width: 460,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (versions.isEmpty) const Text('No publish history recorded yet.'),
+                  for (final version in versions)
+                    ListTile(
+                      title: Text('Version ${version['version']}'),
+                      subtitle: Text(_quizText(_gameObject(version['record']), 'prompt')),
+                      trailing: TextButton(
+                        onPressed: () => Navigator.pop(context, _gameObject(version['record'])),
+                        child: const Text('Publish this version'),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      if (snapshot == null || !mounted) return;
+      final error = await _saveQuizRecord(bank, campaign, campaign?.catalog.wasteLibrary, {
+        ...snapshot, 'id': question['id'], 'status': 'Published',
+      }, question);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(error ?? 'Question version restored as a new release.')),
+        );
+      }
+    } on Exception {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Question history could not be loaded.')),
+        );
+      }
     }
   }
 

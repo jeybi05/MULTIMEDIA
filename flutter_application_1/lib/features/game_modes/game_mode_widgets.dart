@@ -3,7 +3,11 @@ part of '../../main.dart';
 extension _GameModeManagementPage on _AdminDashboardState {
   _GameService? get _gameService {
     final endpoint = widget.gamesApiUrl.trim();
-    return endpoint.isEmpty ? null : _GameService(endpoint, widget.gamesClient);
+    if (endpoint.isNotEmpty) return _GameService(endpoint, widget.gamesClient);
+    return switch (widget.supabase) {
+      final database? => _GameService.supabase(database),
+      null => null,
+    };
   }
 
   Widget _gameModeManagementPage({String? mode}) {
@@ -2098,6 +2102,7 @@ extension _GameModeManagementPage on _AdminDashboardState {
   void _reloadManagedGame(_ManagedGame game, _GameService service) {
     _gameRemote[game] = service.fetch(game);
     _gameOverviewRequest = null;
+    _campaignRequest = null;
   }
 }
 

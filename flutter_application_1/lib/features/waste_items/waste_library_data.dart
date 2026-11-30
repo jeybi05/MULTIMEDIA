@@ -29,6 +29,7 @@ class _WasteItem {
   String get difficulty => _wasteDifficulties[values['difficulty']] ?? '—';
   String get status => text('status');
   bool get active => status == 'Published';
+  bool get live => active || values['live'] == true;
   bool get catcher => values['catcher'] == true;
   bool get maze =>
       values['maze'] == true &&
@@ -46,15 +47,29 @@ class _WasteItem {
 }
 
 class _WasteLibrary {
-  _WasteLibrary(this.items, this.categories, this.canEdit, this.connected);
+  _WasteLibrary(
+    this.items,
+    this.categories,
+    this.canEdit,
+    this.connected, {
+    this.publishedItems,
+    this.catalogVersion,
+    this.levelAssignments = const {},
+  });
   final Map<String, _WasteItem> items;
   final Map<String, _GameJson> categories;
   final bool canEdit;
   final bool connected;
+  final Map<String, _WasteItem>? publishedItems;
+  final _GameJson levelAssignments;
+  final int? catalogVersion;
+
+  Iterable<_WasteItem> get published =>
+      (publishedItems ?? items).values.where((item) => item.active);
 
   List<_GameJson> gameItems(_ManagedGame game) => [
-    for (final item in items.values)
-      if (item.active && item.eligible(game))
+    for (final item in published)
+      if (item.eligible(game))
         {
           'id': item.id,
           'name': item.name,
@@ -93,6 +108,9 @@ extension _WasteLibraryData on _AdminDashboardState {
       ? null
       : Uri.base.resolve(widget.wasteApiUrl.trim());
 
+  SupabaseClient? get _wasteDatabase =>
+      _wasteEndpoint == null ? widget.supabase : null;
+
   Future<_WasteLibrary?> _loadWaste() async {
     try {
       final seed = await rootBundle.load(
@@ -108,7 +126,16 @@ extension _WasteLibraryData on _AdminDashboardState {
       };
       final endpoint = _wasteEndpoint;
       _GameJson? remote;
-      if (endpoint != null) {
+      if (_wasteDatabase case final database?) {
+        try {
+          final response = await database
+              .rpc('ecosort_waste_admin_library')
+              .timeout(const Duration(seconds: 12));
+          if (response is _GameJson) remote = response;
+        } on Exception {
+          // The bundled catalog is available for read-only reference.
+        }
+      } else if (endpoint != null) {
         try {
           final response = await (widget.wasteClient?.get ?? http.get)(
             endpoint,
@@ -129,12 +156,25 @@ extension _WasteLibraryData on _AdminDashboardState {
           'id': entry.key,
         });
       }
+      if (_wasteDatabase != null && remote != null) {
+        return _WasteLibrary(
+          records,
+          {},
+          remote['canEdit'] == true,
+          true,
+          publishedItems: _gameObject(remote['publishedItems'])
+              .map((id, value) => MapEntry(id, _WasteItem(_gameObject(value)))),
+          levelAssignments: _gameObject(remote['levels']),
+          catalogVersion: remote['catalogVersion'] as int?,
+        );
+      }
+      final preview = endpoint == null && _wasteDatabase == null;
       return _WasteLibrary(
         records,
         _gameObject(remote?['categories'])
             .map((key, value) => MapEntry(key, _gameObject(value))),
-        endpoint == null || remote?['canEdit'] == true,
-        endpoint == null || remote != null,
+        preview || remote?['canEdit'] == true,
+        preview || remote != null,
       );
     } on Exception {
       return null;
@@ -147,6 +187,7 @@ extension _WasteLibraryData on _AdminDashboardState {
     if (_savingWaste) return false;
     final endpoint = _wasteEndpoint;
     if (endpoint == null) {
+      if (_wasteDatabase != null) return false;
       _update(applyDemo);
       return true;
     }
@@ -167,6 +208,82 @@ extension _WasteLibraryData on _AdminDashboardState {
       return true;
     } on Exception {
       return false;
+    } finally {
+      if (mounted) _update(() => _savingWaste = false);
+    }
+  }
+
+  Future<String?> _saveHostedWasteItem(
+    SupabaseClient database,
+    _WasteItem item,
+    int? revision,
+    String operation,
+    List<String> levels,
+  ) async {
+    if (_savingWaste) return 'Another change is being saved.';
+    _update(() => _savingWaste = true);
+    try {
+      var image = item.text('image');
+      if (_isWasteUpload(image)) {
+        if (!await _verifyWasteImage(image)) {
+          return 'Choose a valid image up to 3 MB.';
+        }
+        final userId = database.auth.currentUser?.id;
+        if (userId == null) return 'Sign in again before uploading.';
+        final separator = image.indexOf(',');
+        final mime = image.substring(5, image.indexOf(';'));
+        final extension = mime == 'image/jpeg' ? 'jpg' : mime.split('/').last;
+        final object = '$userId/${_adminOperationId()}.$extension';
+        final bucket = database.storage.from('waste-catalog-images');
+        await bucket
+            .uploadBinary(
+              object,
+              base64Decode(image.substring(separator + 1)),
+              fileOptions: FileOptions(contentType: mime, upsert: false),
+            )
+            .timeout(const Duration(seconds: 20));
+        image = bucket.getPublicUrl(object);
+      }
+      await database
+          .rpc(
+            'ecosort_waste_admin_save',
+            params: {
+              'item_id': item.id,
+              'expected_revision': revision,
+              'operation': operation,
+              'item_record': {
+                for (final key in [
+                  'name',
+                  'description',
+                  'guidance',
+                  'notes',
+                  'reference',
+                  'category',
+                  'material',
+                  'difficulty',
+                  'catcher',
+                  'maze',
+                  'mazeBin',
+                  'guide',
+                ])
+                  if (item.values.containsKey(key)) key: item.values[key],
+                'image': image,
+                'levelIds': levels,
+              },
+            },
+          )
+          .timeout(const Duration(seconds: 15));
+      if (mounted) _update(_reloadWaste);
+      return null;
+    } on PostgrestException catch (error) {
+      return switch (error.code) {
+        '22023' || '40001' => error.message,
+        _ => 'The catalog change could not be saved. Check the connection and your permissions.',
+      };
+    } on StorageException {
+      return 'The image could not be uploaded. Check the file and Storage permissions.';
+    } on Exception {
+      return 'The catalog change could not be saved. Check the connection and try again.';
     } finally {
       if (mounted) _update(() => _savingWaste = false);
     }

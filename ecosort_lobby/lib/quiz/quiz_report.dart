@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../ui/waste_artwork.dart';
+
 import '../models/lobby_data.dart';
 import '../theme/game_theme.dart';
 import '../ui/outpost_style.dart';
@@ -427,8 +429,8 @@ class _QuizReviewScreenState extends State<QuizReviewScreen> {
                                     quizIcon(event.round.question.kind),
                                     color: labAccent,
                                   )
-                                : Image.asset(
-                                    item.asset,
+                                : Image(
+                                    image: wasteArtworkProvider(item.asset),
                                     width: 35,
                                     height: 35,
                                     excludeFromSemantics: true,
@@ -524,8 +526,8 @@ class QuizAnswerEvidence extends StatelessWidget {
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Image.asset(
-                      round.specimens[id]!.asset,
+                    Image(
+                      image: wasteArtworkProvider(round.specimens[id]!.asset),
                       width: 36,
                       height: 36,
                       excludeFromSemantics: true,

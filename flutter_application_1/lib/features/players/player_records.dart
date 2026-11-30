@@ -176,9 +176,8 @@ class _PlayersRecordsWorkspaceState extends State<_PlayersRecordsWorkspace> {
               const _PlayerAnalyticsPanel(
                 tint: _playerTeal,
                 title: _PlayerPanelTitle(
-                  'Online Eco Quiz pilot',
+                  'Synced gameplay',
                   Icons.info_outline_rounded,
-                  subtitle: 'Read-only Supabase pilot scope',
                   color: _playerTeal,
                 ),
                 child: Column(
@@ -186,11 +185,11 @@ class _PlayersRecordsWorkspaceState extends State<_PlayersRecordsWorkspace> {
                   spacing: 8,
                   children: [
                     _AdminStatus(
-                      'Latest 100 attempts per player',
+                      'Latest 100 records per player',
                       _AdminTone.neutral,
                     ),
                     Text(
-                      'Full campaign sessions, stars, and local device runs are stored on the player’s device until synchronized.',
+                      'Campaign records include completions, failures, scores, and rewards. Online quiz pilot submissions also appear in history.',
                       style: TextStyle(color: _muted, height: 1.35),
                     ),
                   ],
@@ -275,9 +274,7 @@ class _PlayersRecordsWorkspaceState extends State<_PlayersRecordsWorkspace> {
                   records: history,
                   player: profile.player,
                   canExport: widget.canExport,
-                  source: connected
-                      ? 'Online Eco Quiz pilot'
-                      : 'Connected gameplay records',
+                  source: 'Connected gameplay records',
                 );
               },
             ),
@@ -392,6 +389,10 @@ DateTime? _playerRecordDate(_PlayerRecord record) {
     )?.toUtc();
   }
   final date = record.fields['Submitted At'] ?? record.fields['Played At'];
+  final oldPilotDate = record.fields['Submitted (UTC)'];
+  if (date == null && oldPilotDate is String) {
+    return DateTime.tryParse('${oldPilotDate}Z')?.toUtc();
+  }
   return date is String ? DateTime.tryParse(date)?.toUtc() : null;
 }
 
@@ -404,6 +405,7 @@ class _PilotBreakdown extends StatelessWidget {
     final summary = records
         ?.where(
           (record) =>
+              record.title == 'Online quiz pilot' &&
               record.fields['Correct'] is int &&
               record.fields['Incorrect'] is int,
         )

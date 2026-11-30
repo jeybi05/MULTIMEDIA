@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../ui/waste_artwork.dart';
+
 import '../models/lobby_data.dart';
 import '../models/maze_material.dart';
 import '../models/sorting_result.dart';
@@ -456,8 +458,8 @@ class _ReviewDelivery extends StatelessWidget {
     return DecoratedBox(
       decoration: gamePanel(radius: 14, edge: mazeEdge),
       child: ExpansionTile(
-        leading: Image.asset(
-          event.item.asset,
+        leading: Image(
+          image: wasteArtworkProvider(event.item.asset),
           height: 42,
           width: 42,
           excludeFromSemantics: true,

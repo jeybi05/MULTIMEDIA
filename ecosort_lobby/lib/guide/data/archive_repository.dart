@@ -86,6 +86,8 @@ final class LocalEcoArchiveRepository implements EcoArchiveRepository {
       policy: policy,
       hasRecordedGameplay: hasRecorded,
       isDemoProfile: isDemoProfile,
+      specimenStats: statsByItem,
+      bookmarkedIds: bookmarkSet,
     );
   }
 
@@ -105,7 +107,7 @@ final class LocalEcoArchiveRepository implements EcoArchiveRepository {
 
   @override
   Future<ArchiveSnapshot> recordViewed(String itemId) async {
-    if (catalog.resolve([itemId]).isEmpty) return loadArchive();
+    if (!RegExp(r'^[a-z0-9][a-z0-9_-]{0,63}$').hasMatch(itemId)) return loadArchive();
     if (progress != null) {
       await progress!.recordArchiveView(itemId);
     } else {

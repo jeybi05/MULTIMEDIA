@@ -350,6 +350,11 @@ class _LobbyScreenState extends State<LobbyScreen> {
       _achievementRepository = _buildAchievementRepository();
       unawaited(_refreshAchievements(notifyNew: false));
       unawaited(_refreshDaily());
+    } else if (widget.initialData case final data?
+        when data != oldWidget.initialData) {
+      _lobby = Future.value(data);
+      _leaderboardFlowKey.currentState?.refresh();
+      _profileFlowKey.currentState?.refresh();
     }
   }
 
@@ -583,7 +588,8 @@ class _LobbyScreenState extends State<LobbyScreen> {
                                   key: _guideFlowKey,
                                   navigatorKey: _guideNavKey,
                                   repository: _archiveRepository,
-                                  loadPublishedContent: loadPublishedArchiveContent,
+                                  loadPublishedContent:
+                                      loadPublishedArchiveContent,
                                 ),
                               )
                             else

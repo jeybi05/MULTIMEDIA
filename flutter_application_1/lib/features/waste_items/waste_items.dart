@@ -103,7 +103,7 @@ extension _WasteItemsPage on _AdminDashboardState {
   }
 
   Widget _wasteHeader(_WasteLibrary library, _CampaignStore? campaign) {
-    final published = library.items.values.where((item) => item.active).length;
+    final published = library.published.length;
     return _PlayerSurface(
       child: Container(
         padding: const EdgeInsets.all(22),
@@ -135,19 +135,21 @@ extension _WasteItemsPage on _AdminDashboardState {
                     fontWeight: FontWeight.w600,
                   ),
                 ),
-                if (_wasteEndpoint == null)
+                if (_wasteEndpoint == null && _wasteDatabase == null)
                   const Text('Demo changes stay in this console session.')
                 else if (!library.connected)
                   const Text(
                     'The library service is unavailable. Showing the bundled reference.',
-                  ),
+                  )
+                else if (library.catalogVersion case final version?)
+                  Text('Published catalog v$version'),
               ],
             ),
             Wrap(
               spacing: 8,
               runSpacing: 8,
               children: [
-                if (_wasteEndpoint != null)
+                if (_wasteEndpoint != null || _wasteDatabase != null)
                   OutlinedButton.icon(
                     onPressed: _savingWaste
                         ? null
@@ -281,7 +283,7 @@ extension _WasteItemsPage on _AdminDashboardState {
               const PopupMenuItem(value: 'Edit', child: Text('Edit')),
               if (!item.active)
                 const PopupMenuItem(value: 'Publish', child: Text('Publish')),
-              if (item.active)
+              if (item.live)
                 const PopupMenuItem(
                   value: 'Unpublish',
                   child: Text('Unpublish'),
@@ -462,6 +464,7 @@ extension _WasteItemsPage on _AdminDashboardState {
               'status': action == 'Archive' ? 'Archived' : 'Draft',
             }),
             existing: item,
+            operation: action == 'Archive' ? 'archive' : 'unpublish',
             selected: _wasteUsage(
               campaign,
               item.id,
@@ -573,8 +576,8 @@ extension _WasteItemsPage on _AdminDashboardState {
     future: _wasteLibrary,
     builder: (context, snapshot) {
       final items =
-          snapshot.data?.items.values.where(
-            (item) => item.active && item.values['guide'] == true,
+          snapshot.data?.published.where(
+            (item) => item.values['guide'] == true,
           ) ??
           const <_WasteItem>[];
       return Column(

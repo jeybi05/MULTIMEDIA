@@ -534,8 +534,9 @@ Future<void> _showCampaignPreview(
 Future<void> _showCampaignHistory(
   BuildContext context,
   _CampaignStore store,
-  _CampaignLevelRecord level,
-) {
+  _CampaignLevelRecord level, {
+  Future<void> Function(_GameJson snapshot)? restore,
+}) {
   return showDialog<void>(
     context: context,
     builder: (context) => AlertDialog(
@@ -555,6 +556,15 @@ Future<void> _showCampaignHistory(
                     _gameObject(entry['snapshot'])['title']?.toString() ??
                         level.id,
                   ),
+                  trailing: restore != null && entry['version'] != level.version
+                      ? TextButton(
+                          onPressed: () {
+                            Navigator.of(context).pop();
+                            unawaited(restore(_gameObject(entry['snapshot'])));
+                          },
+                          child: const Text('Publish this version'),
+                        )
+                      : null,
                   onTap: entry['snapshot'] is _GameJson
                       ? () => _showCampaignPreview(
                           context,

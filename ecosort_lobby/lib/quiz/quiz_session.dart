@@ -52,13 +52,14 @@ class QuizResult {
     required this.startedAt, required this.endedAt, required this.elapsed,
     required this.score, required this.energy, required this.bestStreak, required this.stars,
     required this.xp, required this.failure, required Iterable<QuizOutcome> outcomes,
-    this.practice = false}) : outcomes = List.unmodifiable(outcomes);
+    this.practice = false, this.configurationVersion, this.quizVersion}) : outcomes = List.unmodifiable(outcomes);
 
   final String levelId, stageId, sessionId;
   final DateTime startedAt, endedAt;
   final Duration elapsed;
   final int score, energy, bestStreak, stars, xp;
   final bool practice;
+  final int? configurationVersion, quizVersion;
   final QuizFailure? failure;
   final List<QuizOutcome> outcomes;
 
@@ -70,6 +71,7 @@ class QuizResult {
 
   Map<String,Object?> toJson() => {
     'gameModeId': 'quiz', 'stageId': stageId,
+    'configurationVersion': ?configurationVersion, 'quizVersion': ?quizVersion,
     'startedAt': startedAt.toIso8601String(), 'durationMs': elapsed.inMilliseconds,
     'energy': energy, 'bestStreak': bestStreak, 'accuracy': accuracy,
     'failureReason': failure?.name, 'outcomes': outcomes.map((outcome) => outcome.toJson()).toList(),
@@ -79,9 +81,9 @@ class QuizResult {
 class QuizSession extends ChangeNotifier {
   QuizSession({
     required this.level, required Iterable<QuizRound> rounds, required Random random,
-    this.practice = false, DateTime Function()? now,
+    this.practice = false, this.configurationVersion, this.quizVersion, DateTime Function()? now,
   }) : rounds = List.unmodifiable(rounds), energy = level.energy, _now = now ?? DateTime.now,
-       _nonce = random.nextInt(1 << 32) {
+       _sessionId = newCampaignSessionId() {
     if (this.rounds.isEmpty || (!practice && this.rounds.length != level.slots.length)) {
       throw const FormatException('Mission question count does not match its definition.');
     }
@@ -91,8 +93,9 @@ class QuizSession extends ChangeNotifier {
   final QuizLevel level;
   final List<QuizRound> rounds;
   final bool practice;
+  final int? configurationVersion, quizVersion;
   final DateTime Function() _now;
-  final int _nonce;
+  final String _sessionId;
   late final DateTime _startedAt;
   final _outcomes = <QuizOutcome>[];
   QuizPhase _phase = QuizPhase.answering;
@@ -195,10 +198,11 @@ class QuizSession extends ChangeNotifier {
         accuracy >= max(85, level.minimumAccuracy) && energy >= 2 ? 2 : 1;
     _result = QuizResult(
       levelId: level.definition.id, stageId: level.definition.stage?.id ?? 'quiz-practice',
-      sessionId: 'quiz-${_startedAt.microsecondsSinceEpoch}-$_nonce',
+      sessionId: _sessionId,
       startedAt: _startedAt, endedAt: _now(), elapsed: elapsed, score: score,
       energy: energy, bestStreak: bestStreak, stars: stars, xp: stars == 0 ? 0 : level.xp,
       failure: failure, outcomes: _outcomes, practice: practice,
+      configurationVersion: configurationVersion, quizVersion: quizVersion,
     );
     _phase = failure == null ? QuizPhase.complete : QuizPhase.failed;
   }

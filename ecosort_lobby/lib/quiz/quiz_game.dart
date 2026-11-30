@@ -3,6 +3,7 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 
+import '../data/campaign_configuration.dart';
 import '../models/lobby_data.dart';
 import '../theme/game_theme.dart';
 import '../ui/outpost_style.dart';
@@ -20,11 +21,13 @@ class QuizGameScreen extends StatefulWidget {
     required this.launch,
     required this.saveResult,
     this.repository,
+    this.loadConfiguration = false,
     super.key,
   });
   final PlayRecommendation launch;
   final Future<QuizReward> Function(QuizResult) saveResult;
   final QuizQuestionRepository? repository;
+  final bool loadConfiguration;
 
   @override
   State<QuizGameScreen> createState() => _QuizGameScreenState();
@@ -37,6 +40,8 @@ class _QuizGameScreenState extends State<QuizGameScreen>
   final _clock = Stopwatch();
   late PlayRecommendation _launch = widget.launch;
   QuizSession? _session;
+  bool _loadingConfiguration = false;
+  int _configurationRequest = 0;
   QuizPhase? _presented;
   Timer? _ticker;
   QuizReward? _reward;
@@ -55,7 +60,7 @@ class _QuizGameScreenState extends State<QuizGameScreen>
     WidgetsBinding.instance.addObserver(this);
     final state = WidgetsBinding.instance.lifecycleState;
     _foreground = state == null || state == AppLifecycleState.resumed;
-    _load(_launch);
+    _startMission(_launch);
     unawaited(_prepareAudio());
   }
 
@@ -66,7 +71,24 @@ class _QuizGameScreenState extends State<QuizGameScreen>
     setState(() {});
   }
 
-  void _load(PlayRecommendation selection) {
+  void _startMission(PlayRecommendation selection) {
+    if (!widget.loadConfiguration || widget.repository != null) {
+      _load(selection);
+      return;
+    }
+    _loadingConfiguration = true;
+    final request = ++_configurationRequest;
+    unawaited(() async {
+      final config = await loadCampaignConfiguration(selection.level.selectionId, 'quiz');
+      if (!mounted || request != _configurationRequest) return;
+      setState(() {
+        _loadingConfiguration = false;
+        _load(selection, config: config);
+      });
+    }());
+  }
+
+  void _load(PlayRecommendation selection, {CampaignConfiguration? config}) {
     _stopClock();
     _session?.removeListener(_observe);
     _session?.dispose();
@@ -79,16 +101,19 @@ class _QuizGameScreenState extends State<QuizGameScreen>
     _controls = false;
     _launch = selection;
     final launch = selection.mode.launchLevel(selection.level);
-    final level = quizLevelFor(selection.level.selectionId);
-    if (launch == null || level == null) {
+    final original = quizLevelFor(selection.level.selectionId);
+    if (launch == null || original == null) {
       _error = 'This mission is locked or no longer available.';
       return;
     }
     try {
       final repository = widget.repository ?? defaultQuizRepository;
+      final level = config?.quizSettings(original) ?? original;
       final session = QuizSession(
         level: level,
-        rounds: repository.select(level, _random),
+        rounds: config?.quizRounds(level, _random) ?? repository.select(level, _random),
+        configurationVersion: config?.version,
+        quizVersion: config?.quizVersion,
         random: _random,
       );
       _session = session..addListener(_observe);
@@ -205,7 +230,7 @@ class _QuizGameScreenState extends State<QuizGameScreen>
   void _restart(PlayRecommendation launch) {
     if (_closing || _saving) return;
     _audio.cue('button');
-    setState(() => _load(launch));
+    setState(() => _startMission(launch));
     _audio.playing(_foreground);
   }
 
@@ -302,7 +327,9 @@ class _QuizGameScreenState extends State<QuizGameScreen>
         backgroundColor: labDark,
         body: OutpostBackdrop(
           child: SafeArea(
-            child: session == null
+            child: _loadingConfiguration
+                ? const Center(child: CircularProgressIndicator())
+                : session == null
                 ? Center(
                     child: Padding(
                       padding: const EdgeInsets.all(17),

@@ -158,8 +158,8 @@ class _ArchiveAnalyticsState extends State<_ArchiveAnalytics> {
         _ArchiveSectionHeading(
           title: mastery ? 'Mastery Analytics' : 'Discovery Analytics',
           description: mastery
-              ? 'Online Eco Quiz performance by specimen. Mastery requires 5 attempts, 80% accuracy, and 3 correct answers.'
-              : 'Unique players and specimen encounters from submitted online Eco Quiz answers.',
+              ? 'Synced specimen performance. Mastery requires 5 attempts, 80% accuracy, and 3 correct answers.'
+              : 'Unique players and specimen encounters from synced gameplay.',
         ),
         FutureBuilder<_GameJson?>(
           future: _request,
@@ -214,7 +214,7 @@ class _ArchiveAnalyticsState extends State<_ArchiveAnalytics> {
                     const Padding(
                       padding: EdgeInsets.all(20),
                       child: Text(
-                        'No submitted online quiz answers tied to specimens yet.',
+                        'No synced gameplay evidence tied to specimens yet.',
                       ),
                     )
                   else
@@ -245,21 +245,24 @@ class _ArchiveAnalyticsState extends State<_ArchiveAnalytics> {
   Widget _resultRow(_GameJson row, _WasteItem? item) {
     final attempts = row['attempts'] as int;
     final correct = row['correct'] as int;
-    final accuracy = (100 * correct / attempts).toStringAsFixed(1);
+    final accuracy = attempts == 0
+        ? 'No graded attempts'
+        : '${(100 * correct / attempts).toStringAsFixed(1)}% accuracy';
+    final encounterCount = row['encounters'] as int? ?? attempts;
     final date = DateTime.tryParse(row['lastSeen']?.toString() ?? '')
         ?.toLocal();
     final seen = date == null
         ? ''
         : ' · ${MaterialLocalizations.of(context).formatMediumDate(date)}';
     final players = row['players'] == 1 ? 'player' : 'players';
-    final encounters = attempts == 1 ? 'encounter' : 'encounters';
+    final encounters = encounterCount == 1 ? 'encounter' : 'encounters';
     return ListTile(
       leading: _WasteThumbnail(path: item?.text('image') ?? ''),
       title: Text(item?.name ?? row['id'].toString()),
       subtitle: Text(
         widget.mastery
-            ? '$accuracy% accuracy · $correct correct · ${attempts - correct} incorrect · ${row['masteredPlayers']} mastered'
-            : '${row['players']} $players · $attempts $encounters$seen',
+            ? '$accuracy · $correct correct · ${attempts - correct} incorrect · ${row['masteredPlayers']} mastered'
+            : '${row['players']} $players · $encounterCount $encounters$seen',
       ),
     );
   }

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
@@ -46,6 +47,16 @@ AuthClientOptions mobileAuthOptions({bool autoRefreshToken = true}) =>
       autoRefreshToken: autoRefreshToken,
       pkceAsyncStorage: _MemoryPkceStorage(),
     );
+
+Future<void> signOutMobileAccount() async {
+  try {
+    await mobileSupabase?.auth.signOut().timeout(const Duration(seconds: 5));
+  } on TimeoutException {
+    // The local session has already been removed.
+  } on AuthException {
+    // GoTrue removes its local session before attempting remote revocation.
+  }
+}
 
 class _MemoryPkceStorage implements GotrueAsyncStorage {
   final _values = <String, String>{};
@@ -117,6 +128,7 @@ final class SupabaseAuthRepository extends UnavailableAuthRepository {
       return AuthRejected(switch (error.code) {
         'invalid_credentials' => AuthFailure.invalidCredentials,
         'email_not_confirmed' => AuthFailure.verificationRequired,
+        'user_banned' => AuthFailure.accountDisabled,
         'email_exists' || 'user_already_exists' => AuthFailure.conflict,
         'weak_password' ||
         'validation_failed' ||

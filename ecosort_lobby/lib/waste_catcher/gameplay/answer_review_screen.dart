@@ -2,6 +2,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../../ui/waste_artwork.dart';
+
 import '../../data/mock_waste_catalog.dart';
 import '../../data/waste_item_repository.dart';
 import '../../models/level_definition.dart';
@@ -1399,8 +1401,8 @@ class _WasteArtworkThumb extends StatelessWidget {
         : null,
     child: asset == null
         ? Icon(Icons.recycling_rounded, color: GameColors.mint, size: size * .5)
-        : Image.asset(
-            asset!,
+        : Image(
+            image: wasteArtworkProvider(asset!),
             fit: BoxFit.contain,
             excludeFromSemantics: true,
             errorBuilder: (_, _, _) => Icon(

@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 
-import '../expedition/supabase_auth_repository.dart';
+
 import '../models/level_definition.dart';
 import '../models/lobby_data.dart';
 import '../theme/game_theme.dart';
 import '../ui/outpost_style.dart';
 import 'quiz_levels.dart';
-import 'quiz_online_pilot.dart';
+
 import 'quiz_style.dart';
 
 class QuizCampaignScreen extends StatefulWidget {
@@ -155,18 +155,7 @@ class _QuizCampaignScreenState extends State<QuizCampaignScreen> {
                       ],
                     ),
                   ),
-                  if (mobileSupabaseConfigured) ...[
-                    const SizedBox(height: 12),
-                    OutlinedButton.icon(
-                      key: const ValueKey('quiz-online-pilot'),
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: labAccent,
-                      ),
-                      onPressed: () => openOnlineQuizPilot(context),
-                      icon: const Icon(Icons.cloud_outlined),
-                      label: const Text('Online quiz pilot'),
-                    ),
-                  ],
+
                   const SizedBox(height: 12),
                   Wrap(
                     alignment: WrapAlignment.spaceBetween,

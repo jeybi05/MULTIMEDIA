@@ -54,9 +54,11 @@ class _ExpeditionAccountManagementState
   Future<void> _signOut() async {
     final approved = await confirmExpedition(
       context,
-      title: 'End Guest Session?',
-      action: 'End Guest Session',
-      message: 'Your explorer identity, campaign progress, archive, achievements, and preferences will stay on this device. You can resume the expedition from the welcome screen.',
+      title: widget.controller.signedIn ? 'Sign Out?' : 'End Guest Session?',
+      action: widget.controller.signedIn ? 'Sign Out' : 'End Guest Session',
+      message: widget.controller.signedIn
+          ? 'Pending runs are saved on this device and sync when you sign back in.'
+          : 'Your explorer identity, campaign progress, archive, achievements, and preferences will stay on this device. You can resume the expedition from the welcome screen.',
     );
     if (mounted && approved == true) await widget.controller.signOut();
   }
@@ -74,18 +76,25 @@ class _ExpeditionAccountManagementState
           const EcoLogo(height: 104),
           ExpeditionPanel(
             children: [
-              const ExpeditionHeading(
+              ExpeditionHeading(
                 'Expedition Identity ',
                 '& Account',
-                'Local Guest Expedition',
+                controller.signedIn
+                    ? 'Signed-in Expedition'
+                    : 'Local Guest Expedition',
               ),
               const SizedBox(height: 14),
               ExpeditionPlayerCard(_player),
               const SizedBox(height: 12),
-              const Text(
-                'Active  •  Progress saved on this device',
+              Text(
+                controller.signedIn
+                    ? 'Campaign syncs when connected'
+                    : 'Active  •  Progress saved on this device',
                 textAlign: TextAlign.center,
-                style: TextStyle(color: lime, fontWeight: FontWeight.w800),
+                style: const TextStyle(
+                  color: lime,
+                  fontWeight: FontWeight.w800,
+                ),
               ),
               const SizedBox(height: 5),
               SelectableText(
@@ -140,7 +149,7 @@ class _ExpeditionAccountManagementState
                 const SizedBox(height: 9),
               ],
               ExpeditionButton(
-                'End Guest Session',
+                controller.signedIn ? 'Sign Out' : 'End Guest Session',
                 busy: controller.busy,
                 icon: Icons.logout_rounded,
                 onPressed: controller.busy ? null : () => unawaited(_signOut()),

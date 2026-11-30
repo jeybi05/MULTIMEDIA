@@ -18,6 +18,8 @@ class MazeSession extends ChangeNotifier {
     this.countdownLength = const Duration(seconds: 3),
     this.feedbackLength = const Duration(milliseconds: 900),
     this.practice = false,
+    this.catalogVersion,
+    this.configurationVersion,
     DateTime Function()? now,
   }) : _now = now ?? DateTime.now,
        _random = math.Random(level.seed),
@@ -48,6 +50,7 @@ class MazeSession extends ChangeNotifier {
   final MazeLayout layout;
   final Duration countdownLength, feedbackLength;
   final bool practice;
+  final int? catalogVersion, configurationVersion;
   final DateTime Function() _now;
   final math.Random _random;
   final List<WasteItemDefinition> _items;
@@ -317,8 +320,9 @@ class MazeSession extends ChangeNotifier {
     _release();
     _item = null;
     _result = MazeResult(
-      sessionId:
-          'maze-${started.microsecondsSinceEpoch}-${_random.nextInt(1 << 30)}',
+      sessionId: newCampaignSessionId(),
+      catalogVersion: catalogVersion,
+      configurationVersion: configurationVersion,
       levelId: level.definition.id,
       stageId: level.definition.stage?.id ?? 'maze-practice',
       startedAt: started,

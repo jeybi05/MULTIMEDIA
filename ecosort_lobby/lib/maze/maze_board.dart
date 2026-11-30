@@ -3,6 +3,8 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 
+import '../ui/waste_artwork.dart';
+
 import '../models/maze_material.dart';
 import '../theme/game_theme.dart';
 import 'maze_layout.dart';
@@ -274,8 +276,8 @@ class _MazeBoardState extends State<MazeBoard> with _HedgeTextureMixin {
                                   ),
                                   child: Padding(
                                     padding: EdgeInsets.all(cell * .08),
-                                    child: Image.asset(
-                                      item.asset,
+                                    child: Image(
+                                      image: wasteArtworkProvider(item.asset),
                                       excludeFromSemantics: true,
                                       errorBuilder: (_, _, _) =>
                                           const Icon(Icons.recycling, size: 16),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase/supabase.dart';
 
 import '../data/mock_waste_catalog.dart';
+import '../expedition/expedition_scope.dart';
 import '../expedition/supabase_auth_repository.dart';
 import '../ui/outpost_style.dart';
 
@@ -11,10 +12,14 @@ const _specimenQuestionId = 'visual-banana';
 Future<void> openOnlineQuizPilot(BuildContext context) async {
   final client = mobileSupabase;
   if (client == null) return;
+  final campaignAccount = ExpeditionScope.maybeOf(context)?.signedIn ?? false;
   await Navigator.of(context).push<void>(
     MaterialPageRoute(
       settings: const RouteSettings(name: '/quiz/online-pilot'),
-      builder: (_) => OnlineQuizPilot(api: OnlineQuizApi(client)),
+      builder: (_) => OnlineQuizPilot(
+        api: OnlineQuizApi(client),
+        campaignAccount: campaignAccount,
+      ),
     ),
   );
 }
@@ -101,8 +106,9 @@ class OnlineQuizApi {
 }
 
 class OnlineQuizPilot extends StatefulWidget {
-  const OnlineQuizPilot({super.key, required this.api});
+  const OnlineQuizPilot({super.key, required this.api, this.campaignAccount = false});
   final OnlineQuizApi api;
+  final bool campaignAccount;
 
   @override
   State<OnlineQuizPilot> createState() => _OnlineQuizPilotState();
@@ -218,7 +224,7 @@ class _OnlineQuizPilotState extends State<OnlineQuizPilot> {
           context,
           title: 'Online quiz pilot',
           actions: [
-            if (_signedIn)
+            if (_signedIn && !widget.campaignAccount)
               TextButton(
                 onPressed: _busy ? null : _signOut,
                 child: const Text('Sign out'),

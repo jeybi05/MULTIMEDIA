@@ -16,6 +16,8 @@ final class SortingSession extends ChangeNotifier {
     math.Random? random,
     DateTime Function()? now,
     this.countdownLength = const Duration(seconds: 3),
+    this.catalogVersion,
+    this.configurationVersion,
   }) : _pool = List.unmodifiable(pool),
        _random = random ?? math.Random(),
        _now = now ?? DateTime.now,
@@ -34,6 +36,7 @@ final class SortingSession extends ChangeNotifier {
   final LevelDefinition level;
   final LevelSettings settings;
   final Duration countdownLength;
+  final int? catalogVersion, configurationVersion;
   final Duration _limit;
   final List<WasteItemDefinition> _pool;
   final math.Random _random;
@@ -296,7 +299,9 @@ final class SortingSession extends ChangeNotifier {
     final ended = _now();
     final started = _started ?? ended;
     result = SortingResult(
-      sessionId: '${started.microsecondsSinceEpoch}-${_random.nextInt(1 << 30)}',
+      sessionId: newCampaignSessionId(),
+      catalogVersion: catalogVersion,
+      configurationVersion: configurationVersion,
       stageId: level.stage?.id ?? 'depot',
       levelId: level.id,
       startedAt: started,

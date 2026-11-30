@@ -4,6 +4,7 @@ import '../../models/level_definition.dart';
 import '../../theme/game_theme.dart';
 import '../../ui/game_controls.dart';
 import '../../ui/waste_bin_badge.dart';
+import '../../ui/waste_artwork.dart';
 import '../models/archive_models.dart';
 
 BoxDecoration archiveCardDecoration({Color? edge, Color? tint}) =>
@@ -29,10 +30,13 @@ class ArchiveSpecimenImage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final bundled = Image.asset(
-      specimen.item.asset,
+    final bundled = Image(
+      image: ResizeImage.resizeIfNeeded(
+        thumbnail ? 140 : null,
+        null,
+        wasteArtworkProvider(specimen.item.asset),
+      ),
       fit: BoxFit.contain,
-      cacheWidth: thumbnail ? 140 : null,
       semanticLabel: specimen.name,
       excludeFromSemantics: thumbnail,
       errorBuilder: (_, _, _) => Icon(classificationIcon(specimen.category)),

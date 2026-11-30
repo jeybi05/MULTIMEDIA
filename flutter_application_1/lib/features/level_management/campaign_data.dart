@@ -38,7 +38,10 @@ class _CampaignLevelRecord {
   int version;
   final List<_GameJson> history;
 
-  _GameJson get working => draft ?? current;
+  _GameJson get working => {
+    ...current, ...?draft,
+    'settings': {..._gameObject(current['settings']), ..._gameObject(draft?['settings'])},
+  };
   String get title => working['title'].toString();
   _GameJson get settings => _gameObject(working['settings']);
   String get stageId => working['stageId'].toString();
@@ -117,6 +120,10 @@ extension _CampaignData on _AdminDashboardState {
               ..._gameObject(campaign['settings']),
               ..._gameObject(imported['settings']),
               if (service == null) ...?_gameLevelEdits[(game, level.id)],
+              if (catalog.wasteLibrary?.levelAssignments[level.id]
+                  case final List<Object?> assigned
+                  when _gameObject(imported['settings'])['itemIds'] == null)
+                'itemIds': assigned,
             },
           };
           final version = (imported['version'] as int?) ?? 1;
@@ -144,6 +151,10 @@ extension _CampaignData on _AdminDashboardState {
                 ..._gameList(imported['history'])
                     .map(_gameObject)
                     .where((entry) => entry['version'] != version),
+                if (service?.database != null && version > 1)
+                  {'version': 1, 'status': 'Published', 'snapshot': {
+                    ...source, 'title': level.title, 'settings': level.settings,
+                  }},
               ],
             ),
           );

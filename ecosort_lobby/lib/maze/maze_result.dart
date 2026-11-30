@@ -49,6 +49,8 @@ class MazeResult {
     required this.state,
     required Iterable<MazeDelivery> deliveries,
     this.failureReason,
+    this.catalogVersion,
+    this.configurationVersion,
   }) : deliveries = List.unmodifiable(deliveries);
 
   final String sessionId, levelId, stageId;
@@ -57,6 +59,7 @@ class MazeResult {
   final int score, lives, bestCombo, stars, xp;
   final SessionState state;
   final FailureReason? failureReason;
+  final int? catalogVersion, configurationVersion;
   final List<MazeDelivery> deliveries;
 
   bool get completed => state == SessionState.completed;
@@ -72,6 +75,8 @@ class MazeResult {
 
   Map<String, Object?> toJson() => {
     'gameModeId': 'maze',
+    'catalogVersion': ?catalogVersion,
+    'configurationVersion': ?configurationVersion,
     'stageId': stageId,
     'failureReason': failureReason?.name,
     'startedAt': startedAt.toIso8601String(),

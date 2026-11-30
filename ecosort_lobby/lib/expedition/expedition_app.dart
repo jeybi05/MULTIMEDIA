@@ -135,6 +135,7 @@ class _ExpeditionAppState extends State<ExpeditionApp>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     _foreground = state == AppLifecycleState.resumed;
+    if (_foreground) widget.controller.syncCampaign();
     _syncAudio();
     // Gameplay owns the native audio pool during a mission.
     if (_foreground && widget.controller.page != ExpeditionPage.lobby) {

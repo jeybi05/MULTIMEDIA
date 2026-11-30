@@ -94,7 +94,10 @@ class _GameCatalog {
 }
 
 class _GameService {
-  const _GameService(this.endpoint, this.client);
+  const _GameService(this.endpoint, this.client) : database = null;
+  const _GameService.supabase(this.database) : endpoint = '', client = null;
+
+  final SupabaseClient? database;
 
   final String endpoint;
   final http.Client? client;
@@ -114,6 +117,11 @@ class _GameService {
 
   Future<_GameJson?> fetch(_ManagedGame game) async {
     try {
+      if (database case final connection?) {
+        final payload = await connection.rpc('ecosort_game_admin', params: {'mode_id': game.name})
+            .timeout(const Duration(seconds: 15));
+        return payload is _GameJson ? payload : null;
+      }
       final response = await (client?.get ?? http.get)(
         _uri(game),
         headers: const {'Accept': 'application/json'},
@@ -130,6 +138,11 @@ class _GameService {
 
   Future<bool> save(_ManagedGame game, _GameJson patch) async {
     try {
+      if (database case final connection?) {
+        return await connection.rpc('ecosort_game_admin_save', params: {
+          'mode_id': game.name, 'patch': patch,
+        }).timeout(const Duration(seconds: 15)) == true;
+      }
       final response = await (client?.patch ?? http.patch)(
         _uri(game),
         headers: const {

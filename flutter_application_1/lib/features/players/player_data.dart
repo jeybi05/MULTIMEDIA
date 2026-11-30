@@ -17,7 +17,8 @@ enum _PlayerAction {
   reactivate('Reactivate Account', Icons.play_circle_outline_rounded),
   recoverPassword('Initiate Password Recovery', Icons.lock_reset_rounded),
   reviewSessions('Review Suspicious Sessions', Icons.manage_search_rounded),
-  requestCorrection('Request Account Correction', Icons.fact_check_outlined);
+  requestCorrection('Request Account Correction', Icons.fact_check_outlined),
+  reviewCorrection('Review Correction', Icons.rule_outlined);
 
   const _PlayerAction(this.label, this.icon);
   final String label;
@@ -30,6 +31,14 @@ enum _PlayerTab {
   gameHistory(
     'Game History',
     'Sessions, scores, accuracy, duration, and results',
+  ),
+  personalRecords(
+    'Personal Records',
+    'Best results from synced campaign sessions',
+  ),
+  learningProgress(
+    'Learning Progress',
+    'Campaign quiz answers and accuracy by topic',
   ),
   performance(
     'Performance',
@@ -57,7 +66,8 @@ enum _PlayerTab {
     overview => Icons.badge_outlined,
     progression => Icons.trending_up_rounded,
     gameHistory => Icons.history_rounded,
-    performance => Icons.insights_outlined,
+    performance || learningProgress => Icons.insights_outlined,
+    personalRecords => Icons.emoji_events_outlined,
     wallet => Icons.account_balance_wallet_outlined,
     collection => Icons.collections_bookmark_outlined,
     equipment => Icons.checkroom_outlined,
@@ -70,12 +80,15 @@ enum _PlayerTab {
 
 List<_PlayerAction> _playerActionsFor(_Player player) => [
   _PlayerAction.editProfile,
-  player.status == _PlayerStatus.active
+  player.status == _PlayerStatus.active ||
+          (player.status == _PlayerStatus.pending &&
+              player.permissions.contains(_PlayerAction.suspend))
       ? _PlayerAction.suspend
       : _PlayerAction.reactivate,
   _PlayerAction.recoverPassword,
   _PlayerAction.reviewSessions,
   _PlayerAction.requestCorrection,
+  _PlayerAction.reviewCorrection,
 ];
 
 bool _playerCan(_Player player, _PlayerAction action, {required bool demo}) =>
@@ -104,6 +117,7 @@ class _Player {
     this.quizAttempts,
     this.bestScore,
     this.streakDays,
+    this.emailVerified,
     this.permissions = const {},
   });
 
@@ -157,13 +171,17 @@ class _Player {
   final int? quizAttempts;
   final int? bestScore;
   final int? streakDays;
+  final bool? emailVerified;
   final Set<_PlayerAction> permissions;
 
-  String? verificationLabel({required bool supabase}) => switch (status) {
-    _PlayerStatus.active when supabase => 'Verified',
-    _PlayerStatus.pending => 'Pending',
-    _ => null,
-  };
+  String? verificationLabel({required bool supabase}) =>
+      switch (emailVerified) {
+        true => 'Verified',
+        false => 'Pending',
+        null when status == _PlayerStatus.active && supabase => 'Verified',
+        null when status == _PlayerStatus.pending => 'Pending',
+        _ => null,
+      };
 
   factory _Player.fromJson(Object? value) {
     final row = _playerObject(value);
@@ -187,6 +205,8 @@ class _Player {
       ecoCoins: row['ecoCoins'] as int?,
       gamesPlayed: row['gamesPlayed'] as int?,
       quizAttempts: row['quizAttempts'] as int?,
+      bestScore: row['bestScore'] as int?,
+      emailVerified: row['emailVerified'] as bool?,
       permissions: {
         if (row['permissions'] case final List<Object?> actions)
           for (final action in _PlayerAction.values)
@@ -218,6 +238,7 @@ class _Player {
     quizAttempts: quizAttempts,
     bestScore: bestScore,
     streakDays: streakDays,
+    emailVerified: emailVerified,
     permissions: permissions,
   );
 }
@@ -401,10 +422,26 @@ class _PlayerService {
   Future<bool> submit(
     String playerId,
     _PlayerAction action,
-    Map<String, String> fields,
-  ) async {
-    if (supabase != null) return false;
+    Map<String, String> fields, {
+    String? operationId,
+  }) async {
     try {
+      if (supabase case final database?) {
+        if (operationId == null) return false;
+        final result = await database
+            .rpc(
+              'ecosort_players_admin_action',
+              params: {
+                'target_player': playerId,
+                'operation_id': operationId,
+                'action_name': action.name,
+                'details': fields,
+              },
+            )
+            .timeout(const Duration(seconds: 15));
+        return result is Map<String, Object?> &&
+            result['actionId'] == operationId;
+      }
       final edit = action == _PlayerAction.editProfile;
       final send = edit
           ? (client?.patch ?? http.patch)
@@ -422,6 +459,17 @@ class _PlayerService {
       return false;
     }
   }
+}
+
+String _adminOperationId() {
+  final random = math.Random.secure();
+  final bytes = List.generate(16, (_) => random.nextInt(256));
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  final hex = bytes
+      .map((byte) => byte.toRadixString(16).padLeft(2, '0'))
+      .join();
+  return '${hex.substring(0, 8)}-${hex.substring(8, 12)}-${hex.substring(12, 16)}-${hex.substring(16, 20)}-${hex.substring(20)}';
 }
 
 String _playerDate(BuildContext context, DateTime? date) {

@@ -43,6 +43,7 @@ extension _WasteEditorActions on _AdminDashboardState {
     _WasteItem item, {
     required _WasteItem? existing,
     required Set<String>? selected,
+    String? operation,
   }) async {
     String? rejection;
     if (!library.canEdit || _savingWaste) {
@@ -69,7 +70,28 @@ extension _WasteEditorActions on _AdminDashboardState {
     }
 
     final usage = _wasteUsage(campaign, item.id);
-    final wanted = selected ?? const <String>{};
+    final wanted =
+        selected ?? _campaignIds(existing?.values['levelIds']).toSet();
+    if (_wasteDatabase case final database?) {
+      final action =
+          operation ??
+          switch (item.status) {
+            'Published' => 'publish',
+            'Archived' => 'archive',
+            _ => 'draft',
+          };
+      final error = await _saveHostedWasteItem(
+        database,
+        item,
+        existing?.values['revision'] as int?,
+        action,
+        wanted.toList()..sort(),
+      );
+      if (mounted && error == null) {
+        _wasteMessage('${item.name} · ${item.status}');
+      }
+      return error;
+    }
     final assignments = <String, List<String>>{};
     if (!item.active && usage != null && usage.isNotEmpty) {
       rejection = 'Remove this item from all assigned levels before unpublishing or archiving.';
@@ -192,10 +214,10 @@ class _WasteItemEditorState extends State<_WasteItemEditor> {
     ...?widget.item?.values,
     if (widget.publish) 'status': 'Published',
   };
-  late final _assigned = {
-    ...?widget.assigned,
-    if (widget.item?.active != true) ..._campaignIds(_draft['levelIds']),
-  };
+  late final Set<String> _assigned =
+      widget.item?.active != true && _draft['levelIds'] is List
+      ? _campaignIds(_draft['levelIds']).toSet()
+      : {...?widget.assigned};
   late final _image = TextEditingController(
     text: _draft['image']?.toString() ?? '',
   );

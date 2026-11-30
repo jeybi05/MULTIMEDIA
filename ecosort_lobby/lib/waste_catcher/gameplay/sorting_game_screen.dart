@@ -4,11 +4,14 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 
+import '../../data/campaign_configuration.dart';
 import '../../data/mock_waste_catalog.dart';
+import '../../data/published_waste_catalog.dart';
 import '../../data/waste_item_repository.dart';
 import '../../models/lobby_data.dart';
 import '../../models/sorting_result.dart';
 import '../../theme/game_theme.dart';
+import '../../ui/waste_artwork.dart';
 import 'answer_review_screen.dart';
 import 'game_over_screen.dart';
 import 'pause_views.dart';
@@ -23,6 +26,7 @@ class SortingGameScreen extends StatefulWidget {
     required this.launch,
     required this.saveResult,
     this.catalog = defaultWasteItemRepository,
+    this.loadCatalog,
     this.arenaBackground,
     this.binSkin,
     super.key,
@@ -31,6 +35,7 @@ class SortingGameScreen extends StatefulWidget {
   final PlayRecommendation launch;
   final Future<SavedSortingRun> Function(SortingResult) saveResult;
   final WasteItemRepository catalog;
+  final Future<PublishedWasteCatalog?> Function()? loadCatalog;
   final String? arenaBackground, binSkin;
 
   @override
@@ -43,6 +48,10 @@ class _SortingGameScreenState extends State<SortingGameScreen>
   late final Ticker _loop = createTicker(_tick);
   late PlayRecommendation _launch = widget.launch;
   SortingSession? _session;
+  PublishedWasteCatalog? _publishedCatalog;
+  CampaignConfiguration? _configuration;
+  int _loadRequest = 0;
+  bool _loadingCatalog = false;
   Duration? _lastTick;
   SessionState? _lastState;
   SortingEvent? _lastEvent;
@@ -63,7 +72,30 @@ class _SortingGameScreenState extends State<SortingGameScreen>
     WidgetsBinding.instance.addObserver(this);
     final lifecycle = WidgetsBinding.instance.lifecycleState;
     _inForeground = lifecycle == null || lifecycle == AppLifecycleState.resumed;
-    _configure(_launch);
+    final loader = widget.loadCatalog;
+    if (loader == null) {
+      _configure(_launch);
+    } else {
+      _loadingCatalog = true;
+      unawaited(_prepareCatalog(_launch, loader));
+    }
+  }
+
+  Future<void> _prepareCatalog(
+    PlayRecommendation requested,
+    Future<PublishedWasteCatalog?> Function() load,
+  ) async {
+    final request = ++_loadRequest;
+    final configRequest = loadCampaignConfiguration(requested.level.selectionId, 'catcher');
+    final published = await load();
+    final config = await configRequest;
+    if (!mounted || request != _loadRequest) return;
+    setState(() {
+      _publishedCatalog = published;
+      _configuration = config;
+      _loadingCatalog = false;
+      _configure(requested);
+    });
   }
 
   void _configure(PlayRecommendation requested) {
@@ -85,18 +117,27 @@ class _SortingGameScreenState extends State<SortingGameScreen>
     _pauseView = PauseView.menu;
     final launch = requested.mode.launchLevel(requested.level);
     final level = launch?.level.definition;
-    final settings = level?.settings;
-    if (launch == null || level == null || settings == null) {
+    final original = level?.settings;
+    if (launch == null || level == null || original == null) {
       _loadingFailed = true;
       return;
     }
     _launch = launch;
-    final pool = widget.catalog.resolve(settings.wasteItemIds);
+    final publishedPool = _publishedCatalog?.poolFor(level.id);
+    final basePool = publishedPool ?? widget.catalog.resolve(original.wasteItemIds);
+    final filtered = _configuration?.filterPool(basePool);
+    final compatible = filtered == null ? null : _configuration;
+    final settings = compatible?.catcherSettings(original) ?? original;
+    final pool = filtered ?? basePool;
     try {
       final session = SortingSession(
         level: level,
         settings: settings,
         pool: pool,
+        configurationVersion: compatible?.version,
+        catalogVersion: publishedPool == null
+            ? null
+            : _publishedCatalog?.version,
       );
       _session = session..addListener(_react);
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -121,7 +162,7 @@ class _SortingGameScreenState extends State<SortingGameScreen>
           arenaArt,
           shiftEndedBannerArt,
           ...fixedBinArt,
-          ...sprites,
+          ...sprites.where((asset) => !isRemoteWasteArtwork(asset)),
         ])
           precacheImage(
             AssetImage(asset),
@@ -320,7 +361,12 @@ class _SortingGameScreenState extends State<SortingGameScreen>
 
   void _restart(PlayRecommendation launch) {
     _audio.cue('button');
-    setState(() => _configure(launch));
+    if (widget.loadCatalog case final loader?) {
+      setState(() => _loadingCatalog = true);
+      unawaited(_prepareCatalog(launch, loader));
+    } else {
+      setState(() => _configure(launch));
+    }
   }
 
   @override
@@ -351,7 +397,9 @@ class _SortingGameScreenState extends State<SortingGameScreen>
             ),
           ),
           child: SafeArea(
-            child: session == null || _loadingFailed
+            child: _loadingCatalog
+                ? const Center(child: CircularProgressIndicator())
+                : session == null || _loadingFailed
                 ? Center(
                     child: TextButton(
                       onPressed: _exit,

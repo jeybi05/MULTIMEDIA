@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../data/lobby_repository.dart';
+import '../data/published_waste_catalog.dart';
 import '../economy/cosmetic_catalog.dart';
+import '../expedition/supabase_auth_repository.dart';
 import '../maze/maze_campaign.dart';
 import '../maze/maze_game.dart';
 import '../maze/maze_result.dart';
@@ -330,6 +332,7 @@ class LobbyNavigation {
                   builder: (_) => QuizGameScreen(
                     launch: launch,
                     saveResult: _saveQuizResult,
+                    loadConfiguration: mobileSupabaseConfigured,
                   ),
                 ),
               ),
@@ -411,6 +414,7 @@ class LobbyNavigation {
                   builder: (_) => MazeGameScreen(
                     launch: launch,
                     saveResult: _saveMazeResult,
+                    loadCatalog: mobileSupabaseConfigured ? loadPublishedWasteCatalog : null,
                     boardTheme: equippedCosmetic(
                       data.economy,
                       EquipmentSlot.mazeTheme,
@@ -520,6 +524,7 @@ class LobbyNavigation {
         builder: (_) => SortingGameScreen(
           launch: launch,
           saveResult: _saveSortingResult,
+          loadCatalog: mobileSupabaseConfigured ? loadPublishedWasteCatalog : null,
           arenaBackground: equippedCosmetic(
             data.economy,
             EquipmentSlot.catcherBackground,

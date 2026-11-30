@@ -5,9 +5,11 @@ enum _PlayerProfileGroup {
   gameplay('Gameplay & Progress', [
     _PlayerTab.gameHistory,
     _PlayerTab.progression,
+    _PlayerTab.personalRecords,
   ]),
   learning('Learning Performance', [
     _PlayerTab.performance,
+    _PlayerTab.learningProgress,
     _PlayerTab.ecoArchive,
   ]),
   rewards('Rewards & Collection', [
@@ -54,6 +56,7 @@ class _PlayerProfilePageState extends State<_PlayerProfilePage> {
   late _PlayerTab _tab = widget.initialTab;
   bool _flaggedOnly = false;
   bool _submitting = false;
+  ({String signature, String id})? _pendingOperation;
   String _walletFilter = 'All';
   String _achievementCategory = 'All';
 
@@ -481,7 +484,7 @@ class _PlayerProfilePageState extends State<_PlayerProfilePage> {
         children: [
           if (connected)
             const _AdminNotice(
-              'Online Eco Quiz pilot · Latest 100 submissions. Mobile campaign sessions have not been synchronized.',
+              'Latest 100 synced campaign sessions and online pilot submissions.',
               inline: true,
             ),
           if (records == null)
@@ -491,14 +494,27 @@ class _PlayerProfilePageState extends State<_PlayerProfilePage> {
               key: ValueKey(player.id),
               records: records,
               player: player,
-              source: connected
-                  ? 'Online Eco Quiz pilot'
-                  : widget.service == null
+              source: widget.service == null
                   ? 'Demo gameplay'
                   : 'Connected gameplay records',
             ),
         ],
       );
+    }
+    final pending = switch (_tab) {
+      _PlayerTab.wallet when player.ecoCoins == null => 'Wallet balance and purchase history are pending the economy integration.',
+      _PlayerTab.collection =>
+        'Owned cosmetics are pending the economy integration.',
+      _PlayerTab.equipment =>
+        'Equipped cosmetics are pending the economy integration.',
+      _PlayerTab.achievements =>
+        'Player unlocks are pending the achievement integration.',
+      _PlayerTab.dailyChallenges =>
+        'Player challenge progress is pending the challenge integration.',
+      _ => null,
+    };
+    if (connected && records == null && pending != null) {
+      return _AdminNotice(pending);
     }
     if (_tab == _PlayerTab.wallet) {
       return _walletWorkspace(player, data, connected: connected);
@@ -524,14 +540,14 @@ class _PlayerProfilePageState extends State<_PlayerProfilePage> {
       children: [
         if (_tab == _PlayerTab.progression) ...[
           _progressionCard(player),
-          _playerCampaignCards(),
+          if (records == null) _playerCampaignCards(),
         ],
         if (_tab == _PlayerTab.performance && connected)
           _PlayerPanels([
             _PilotBreakdown(records: records),
             _profilePilotTrend(data?.sections[_PlayerTab.gameHistory]),
           ]),
-        if (_tab == _PlayerTab.ecoArchive) _ecoArchiveCatalogPreview(),
+        if (_tab == _PlayerTab.ecoArchive && records == null) _ecoArchiveCatalogPreview(),
         _card(
           Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -583,16 +599,10 @@ class _PlayerProfilePageState extends State<_PlayerProfilePage> {
             Icons.paid_rounded,
           ),
           (
-            'Achievements',
-            '38',
-            'Catalog total · Unlocks unavailable',
+            'Best campaign score',
+            player.bestScore?.toString() ?? 'Unavailable',
+            'Synced campaign sessions',
             Icons.emoji_events_rounded,
-          ),
-          (
-            'Cosmetics',
-            '8',
-            'Catalog categories · Ownership separate',
-            Icons.checkroom_rounded,
           ),
         ],
       ),
@@ -602,7 +612,7 @@ class _PlayerProfilePageState extends State<_PlayerProfilePage> {
             title: const _PlayerPanelTitle(
               'Overall campaign progress',
               Icons.donut_large_rounded,
-              subtitle: 'Bundled EcoSort campaign structure',
+              subtitle: 'Clears by game mode',
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -612,7 +622,7 @@ class _PlayerProfilePageState extends State<_PlayerProfilePage> {
                   '3 games · 12 stages · 60 levels · 180 stars',
                   style: TextStyle(fontWeight: FontWeight.w800, color: _ink),
                 ),
-                for (final game in _ManagedGame.values)
+                for (final (label, detail) in _campaignOverview(data))
                   Container(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 10,
@@ -626,27 +636,28 @@ class _PlayerProfilePageState extends State<_PlayerProfilePage> {
                     child: Row(
                       spacing: 8,
                       children: [
-                        Icon(Icons.circle, size: 9, color: game.color),
+                        const Icon(Icons.circle, size: 9, color: _adminRail),
                         Expanded(
                           child: Text(
-                            game.nameOnMenu,
+                            label,
                             style: const TextStyle(
                               fontWeight: FontWeight.w700,
                               fontSize: 13,
                             ),
                           ),
                         ),
-                        const Text(
-                          '4 stages · 20 levels',
-                          style: TextStyle(fontSize: 12, color: _muted),
+                        Text(
+                          detail,
+                          style: const TextStyle(fontSize: 12, color: _muted),
                         ),
                       ],
                     ),
                   ),
-                const Text(
-                  'Personal completion, stars earned, and local session history are unavailable unless synchronized.',
-                  style: TextStyle(fontSize: 12, color: _muted, height: 1.35),
-                ),
+                if (data?.sections[_PlayerTab.progression] == null)
+                  const Text(
+                    'Campaign progress is unavailable for this player.',
+                    style: TextStyle(fontSize: 12, color: _muted, height: 1.35),
+                  ),
               ],
             ),
           ),
@@ -654,9 +665,16 @@ class _PlayerProfilePageState extends State<_PlayerProfilePage> {
             title: const _PlayerPanelTitle(
               'Game progress',
               Icons.sports_esports_rounded,
-              subtitle: 'Campaign catalog by station',
+              subtitle: 'Campaign levels and unlocks',
             ),
-            child: _playerCampaignCards(),
+            child: switch (data?.sections[_PlayerTab.progression]) {
+              final progress? => Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: 8,
+                children: _recordTiles(progress),
+              ),
+              null => _playerCampaignCards(),
+            },
           ),
         ],
         flex: const [2, 5],
@@ -1757,6 +1775,22 @@ class _PlayerProfilePageState extends State<_PlayerProfilePage> {
     ),
   );
 
+  List<(String, String)> _campaignOverview(_PlayerProfile? data) {
+    final records = data?.sections[_PlayerTab.progression];
+    if (records == null) {
+      return [
+        for (final game in _ManagedGame.values) (game.nameOnMenu, '20 levels'),
+      ];
+    }
+    return [
+      for (final record in records)
+        (
+          record.title,
+          '${record.fields['Levels completed']} of ${record.fields['Total levels']} cleared',
+        ),
+    ];
+  }
+
   Widget _accountActivityWorkspace(
     _Player player,
     _PlayerProfile? data, {
@@ -1802,7 +1836,7 @@ class _PlayerProfilePageState extends State<_PlayerProfilePage> {
             ),
             if (connected)
               const _AdminNotice(
-                'Latest activity can be a sign-in or pilot submission. Detailed sign-in history and account moderation are unavailable.',
+                'Latest activity includes sign-ins and submitted gameplay.',
                 inline: true,
               ),
           ],
@@ -1812,7 +1846,7 @@ class _PlayerProfilePageState extends State<_PlayerProfilePage> {
         title: const _PlayerPanelTitle(
           'Recorded activity timeline',
           Icons.history_rounded,
-          subtitle: 'Authentication & online quiz pilot events',
+          subtitle: 'Registration, gameplay, and administrative actions',
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1831,7 +1865,14 @@ class _PlayerProfilePageState extends State<_PlayerProfilePage> {
                 _playerDate(context, date),
               ),
             ..._pilotTimeline(data, limit: 5),
-            if (!connected) ..._sectionRows(data),
+            if (connected &&
+                data?.sections[_PlayerTab.accountActivity]?.isEmpty == true)
+              const _AdminNotice(
+                'No administrative actions recorded.',
+                inline: true,
+              )
+            else
+              ..._sectionRows(data),
           ],
         ),
       ),
@@ -2079,7 +2120,8 @@ class _PlayerProfilePageState extends State<_PlayerProfilePage> {
           widget.service?.supabase == null
               ? 'Records for this section are unavailable.'
               : switch (_tab) {
-                  _PlayerTab.progression => 'Campaign clears, XP and milestone rewards have not been synchronized.',
+                  _PlayerTab.progression =>
+                    'Campaign progression is unavailable for this player.',
                   _PlayerTab.wallet => 'EcoCoin balance and transactions are stored on the player’s device.',
                   _PlayerTab.collection || _PlayerTab.equipment => 'Ownership and equipment are stored on the player’s device. The loadout supports bin skins, Catcher backgrounds, Maze themes, mascot outfits, avatars, avatar borders, profile banners and titles.',
                   _PlayerTab.achievements => 'The Hall of Honors catalog has 38 achievements. Player unlocks, rewards and featured honors have not been synchronized.',
@@ -2134,6 +2176,21 @@ class _PlayerProfilePageState extends State<_PlayerProfilePage> {
                 ),
               for (final entry in record.fields.entries)
                 _info(entry.key, entry.value),
+              if ((record.fields['Status'], record.fields['Action ID']) case (
+                'Pending review',
+                final String requestId,
+              ))
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton(
+                    onPressed: () => _copyPlayerText(
+                      context,
+                      requestId,
+                      'Correction request ID',
+                    ),
+                    child: const Text('Copy correction request ID'),
+                  ),
+                ),
             ],
           ),
         ),
@@ -2222,13 +2279,27 @@ class _PlayerProfilePageState extends State<_PlayerProfilePage> {
     }
 
     final notifyRoster = widget.onChanged;
+    final signature = jsonEncode([player.id, action.name, values]);
+    final pending = _pendingOperation;
+    final id = service.supabase == null
+        ? null
+        : pending?.signature == signature
+        ? pending!.id
+        : _adminOperationId();
+    if (id != null) _pendingOperation = (signature: signature, id: id);
     setState(() => _submitting = true);
-    final accepted = await service.submit(player.id, action, values);
+    final accepted = await service.submit(
+      player.id,
+      action,
+      values,
+      operationId: id,
+    );
     if (accepted) notifyRoster(null);
     if (!mounted) return;
     setState(() {
       _submitting = false;
       if (accepted) {
+        _pendingOperation = null;
         _player = player;
         _profile = service.profile(player.id);
       }
@@ -2240,6 +2311,7 @@ class _PlayerProfilePageState extends State<_PlayerProfilePage> {
                 'Password recovery request accepted.',
               _PlayerAction.requestCorrection =>
                 'Correction request submitted for review.',
+              _PlayerAction.reviewCorrection => 'Correction decision recorded.',
               _ => 'Player account updated.',
             }
           : 'The player service declined the request or could not be reached.',
@@ -2280,6 +2352,7 @@ class _PlayerActionDialogState extends State<_PlayerActionDialog> {
     final editing = action == _PlayerAction.editProfile;
     final correction = action == _PlayerAction.requestCorrection;
     final recovery = action == _PlayerAction.recoverPassword;
+    final review = action == _PlayerAction.reviewCorrection;
     return AlertDialog(
       title: Text(action.label),
       content: ConstrainedBox(
@@ -2303,7 +2376,7 @@ class _PlayerActionDialogState extends State<_PlayerActionDialog> {
                 else ...[
                   if (correction) ...[
                     const Text(
-                      'Submit a documented request for review. Progression and wallet values are updated through the correction process.',
+                      'Record the discrepancy and its evidence for review by another administrator.',
                     ),
                     DropdownButtonFormField<String>(
                       initialValue: _fields['area'],
@@ -2317,6 +2390,8 @@ class _PlayerActionDialogState extends State<_PlayerActionDialog> {
                           'XP',
                           'Stars',
                           'EcoCoins',
+                          'Ownership',
+                          'Progression',
                         ])
                           DropdownMenuItem(value: area, child: Text(area)),
                       ],
@@ -2325,6 +2400,28 @@ class _PlayerActionDialogState extends State<_PlayerActionDialog> {
                       },
                     ),
                     _field('reference', 'Ticket or evidence reference'),
+                  ],
+                  if (review) ...[
+                    _field('requestId', 'Correction request ID'),
+                    DropdownButtonFormField<String>(
+                      isExpanded: true,
+                      decoration: const InputDecoration(labelText: 'Decision'),
+                      items: [
+                        for (final decision in [
+                          'Approved for authorized repair',
+                          'Rejected',
+                        ])
+                          DropdownMenuItem(
+                            value: decision,
+                            child: Text(decision),
+                          ),
+                      ],
+                      onChanged: (value) {
+                        if (value != null) _fields['decision'] = value;
+                      },
+                      validator: (value) =>
+                          value == null ? 'Select a decision.' : null,
+                    ),
                   ],
                   _field('reason', 'Reason', multiline: true),
                 ],
@@ -2372,6 +2469,17 @@ class _PlayerActionDialogState extends State<_PlayerActionDialog> {
       validator: (raw) {
         final value = raw?.trim() ?? '';
         if (value.isEmpty) return 'This field is required.';
+        if (name == 'reason' && value.runes.length > 1000) {
+          return 'Use 1,000 characters or fewer.';
+        }
+        if (name == 'reference' && value.runes.length > 200) {
+          return 'Use 200 characters or fewer.';
+        }
+        if (name == 'requestId' &&
+            !RegExp(r'^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$')
+                .hasMatch(value)) {
+          return 'Enter the correction request ID from Account Activity.';
+        }
         if (name == 'email' &&
             !RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(value)) {
           return 'Enter a valid email address.';

@@ -22,7 +22,7 @@ class ExpeditionAuthScreen extends StatefulWidget {
   final AuthRepository repository;
   final WidgetBuilder guest;
   final String guestLabel;
-  final Future<void> Function()? onSignedIn;
+  final Future<void> Function(RemoteSession)? onSignedIn;
 
   @override
   State<ExpeditionAuthScreen> createState() => _ExpeditionAuthScreenState();
@@ -119,7 +119,7 @@ class _ExpeditionAuthScreenState extends State<ExpeditionAuthScreen> {
           !_reset &&
           result is AuthSuccess<RemoteSession> &&
           mounted) {
-        await widget.onSignedIn?.call();
+        await widget.onSignedIn?.call(result.value);
       }
     } on TimeoutException {
       message = _failureMessage(AuthFailure.requestTimeout);

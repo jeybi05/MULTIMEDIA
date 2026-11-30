@@ -1,5 +1,6 @@
 import 'package:supabase/supabase.dart';
 
+import '../../data/published_waste_catalog.dart';
 import '../../expedition/supabase_auth_repository.dart';
 import '../models/archive_models.dart';
 
@@ -32,6 +33,12 @@ Future<PublishedArchiveContent?> loadPublishedArchiveContent() async {
         specimens: _readEntries(response['specimens']),
         classifications: _readEntries(response['classifications']),
         articles: _readEntries(response['articles']),
+        catalog: [
+          if (response['specimenCatalog'] case final Map<String, dynamic> items)
+            for (final entry in items.entries)
+              if (entry.value case final Map<String, dynamic> record)
+                ?publishedWasteItem(entry.key, record),
+        ],
       );
     } on PostgrestException catch (error) {
       if (error.code != 'PGRST202') rethrow;

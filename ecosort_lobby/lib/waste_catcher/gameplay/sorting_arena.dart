@@ -2,6 +2,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../../ui/waste_artwork.dart';
+
 import '../../models/level_definition.dart';
 import '../../models/sorting_result.dart';
 import '../../settings/models/waste_classification_ext.dart';
@@ -466,8 +468,9 @@ class _WasteSprite extends StatelessWidget {
               padding: const EdgeInsets.all(5),
               child: Transform.rotate(
                 angle: item.held ? 0 : item.rotation,
-                child: Image.asset(
-                  item.definition.asset,
+                child: Image(
+                  image: wasteArtworkProvider(item.definition.asset),
+                  errorBuilder: (_, _, _) => Center(child: Text(item.definition.name, textAlign: TextAlign.center)),
                   fit: BoxFit.contain,
                   filterQuality: FilterQuality.medium,
                   excludeFromSemantics: true,

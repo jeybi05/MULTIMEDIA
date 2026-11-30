@@ -32,6 +32,36 @@ void main() {
         'status': 'active',
         'quizAttempts': 1,
       };
+      var suspended = false;
+      Map<String, Object?>? wasteDraft;
+      Map<String, Object?> saveWasteDraft(http.Request request) {
+        final body = jsonDecode(request.body) as Map<String, Object?>;
+        expect(request.headers['authorization'], 'Bearer mock-access-token');
+        expect(body['item_id'], 'aaa-shared-specimen');
+        expect(body['expected_revision'], isNull);
+        expect(body['operation'], 'draft');
+        final record = body['item_record'] as Map<String, Object?>;
+        expect(record['name'], 'AAA Shared Specimen');
+        wasteDraft = {...record, 'status': 'Draft', 'revision': 1};
+        return {'revision': 1, 'catalogVersion': null};
+      }
+      Map<String, Object?> connectedPlayer() => {
+        ...player,
+        'status': suspended ? 'suspended' : 'active',
+        'emailVerified': true,
+        'permissions': [suspended ? 'reactivate' : 'suspend', 'requestCorrection'],
+      };
+      Map<String, Object?> suspendPlayer(http.Request request) {
+        final action = jsonDecode(request.body) as Map<String, Object?>;
+        expect(request.headers['authorization'], 'Bearer mock-access-token');
+        expect(action['target_player'], player['id']);
+        expect(action['action_name'], 'suspend');
+        expect(action['details'], {'reason': 'Test moderation decision'});
+        expect(action['operation_id'], matches(r'^[0-9a-f-]{36}$'));
+        suspended = true;
+        return {'actionId': action['operation_id']};
+      }
+
       final client = (await tester.runAsync(
         () async => SupabaseClient(
           'https://test.example',
@@ -78,8 +108,9 @@ void main() {
                         'code': '42501',
                         'message': 'Administrator access required',
                       },
+              '/rest/v1/rpc/ecosort_players_admin_action' => suspendPlayer(request),
               '/rest/v1/rpc/ecosort_players_admin_roster' => {
-                'players': [player],
+                'players': [connectedPlayer()],
                 'canExport': true,
               },
               '/rest/v1/rpc/ecosort_admin_dashboard' => {
@@ -132,10 +163,45 @@ void main() {
                 ],
               },
               '/rest/v1/rpc/ecosort_archive_publish_content' => null,
+              '/rest/v1/rpc/ecosort_waste_admin_save' => saveWasteDraft(request),
+              '/rest/v1/rpc/ecosort_waste_admin_library' => {
+                'canEdit': true,
+                'catalogVersion': 1,
+                'items': {'aaa-shared-specimen': ?wasteDraft},
+                'publishedItems': {
+                  'banana': {
+                    'id': 'banana',
+                    'name': 'Banana peel',
+                    'guide': true,
+                    'status': 'Published',
+                    'image': 'assets/expedition/games/waste/banana.webp',
+                  },
+                },
+                'levels': <String, Object?>{},
+              },
               '/rest/v1/rpc/ecosort_players_admin_profile' => {
-                'player': player,
+                'player': connectedPlayer(),
                 'sections': {
+                  'accountActivity': [
+                    if (suspended)
+                      {
+                        'title': 'Account suspended',
+                        'fields': {'Reason': 'Test moderation decision'},
+                      },
+                  ],
                   'gameHistory': [
+                    {
+                      'title': 'Sorting Basics',
+                      'fields': {
+                        'Mode': 'Waste Catcher',
+                        'Result': 'Completed',
+                        'Score': 800,
+                        'Accuracy': '100.00%',
+                        'XP': 80,
+                        'Stars': 3,
+                        'Played At': '2026-11-29T12:30:00Z',
+                      },
+                    },
                     {
                       'title': 'Submitted specimen question',
                       'fields': {
@@ -279,6 +345,15 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Supabase Player').last);
       await tester.pumpAndSettle();
+      expect(find.text('Sorting Basics'), findsOneWidget);
+      await tester.ensureVisible(find.text('Sorting Basics'));
+      await tester.tap(find.text('Sorting Basics'));
+      await tester.pumpAndSettle();
+      expect(find.text('Record details'), findsOneWidget);
+      expect(find.text('100.00%'), findsOneWidget);
+      expect(find.text('Played At'), findsOneWidget);
+      await tester.tap(find.text('Close'));
+      await tester.pumpAndSettle();
       expect(find.text('Submitted specimen question'), findsOneWidget);
       await tester.ensureVisible(find.text('Submitted specimen question'));
       await tester.tap(find.text('Submitted specimen question'));
@@ -292,7 +367,21 @@ void main() {
       await tester.tap(find.text('Supabase Player'));
       await tester.pumpAndSettle();
       expect(find.text('Email verification'), findsOneWidget);
-      expect(find.text('Suspend Account'), findsNothing);
+      final suspend = find.byKey(const ValueKey('player-action-suspend'));
+      await tester.ensureVisible(suspend);
+      await tester.tap(suspend);
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const ValueKey('player-form-reason')),
+        'Test moderation decision',
+      );
+      await tester.tap(find.text('Confirm'));
+      await tester.pumpAndSettle();
+      expect(suspended, isTrue);
+      expect(find.byKey(const ValueKey('player-action-reactivate')), findsOneWidget);
+      expect(find.text('Account suspended'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
       await tester.pageBack();
       await tester.pumpAndSettle();
       await _openAdminModule(tester, 'archive');
@@ -329,6 +418,22 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Disposal guidance'), findsOneWidget);
       await tester.tap(find.widgetWithText(TextButton, 'Close'));
+      await tester.pumpAndSettle();
+      await _openAdminModule(tester, 'waste');
+      expect(find.text('Published catalog v1'), findsOneWidget);
+      final add = find.text('Add Waste Item');
+      await tester.ensureVisible(add);
+      await tester.tap(add);
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const ValueKey('waste-item-name')),
+        'AAA Shared Specimen',
+      );
+      await tester.tap(find.text('Save item'));
+      await tester.pumpAndSettle();
+      expect(wasteDraft, isNotNull);
+      expect(find.text('AAA Shared Specimen'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 5));
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Sign out'));
       await tester.pumpAndSettle();

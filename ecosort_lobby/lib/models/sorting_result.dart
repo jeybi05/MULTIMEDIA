@@ -1,8 +1,26 @@
+import 'dart:math';
+
 import 'level_definition.dart';
+
+final _sessionRandom = Random.secure();
+
+String newCampaignSessionId() => List.generate(
+  16,
+  (_) => _sessionRandom.nextInt(256).toRadixString(16).padLeft(2, '0'),
+).join();
 
 enum SortOutcome { correct, incorrect, missed }
 
-enum SessionState { initializing, ready, countdown, playing, paused, completed, failed, abandoned }
+enum SessionState {
+  initializing,
+  ready,
+  countdown,
+  playing,
+  paused,
+  completed,
+  failed,
+  abandoned,
+}
 
 enum FailureReason {
   noLivesRemaining,
@@ -57,9 +75,12 @@ final class SortingResult {
     required this.xp,
     required List<SortingEvent> events,
     this.failureReason,
+    this.catalogVersion,
+    this.configurationVersion,
   }) : events = List.unmodifiable(events);
 
   final String sessionId;
+  final int? catalogVersion, configurationVersion;
   String get gameModeId => 'catcher';
   final String stageId;
   final String levelId;

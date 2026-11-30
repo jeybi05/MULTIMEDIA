@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../ui/waste_artwork.dart';
+
 import '../models/waste_item.dart';
 import '../theme/game_theme.dart';
 import '../ui/outpost_style.dart';
@@ -57,8 +59,8 @@ class QuizWorkstation extends StatelessWidget {
                 child: InteractiveViewer(
                   maxScale: 4,
                   child: Center(
-                    child: Image.asset(
-                      item.asset,
+                    child: Image(
+                      image: wasteArtworkProvider(item.asset),
                       semanticLabel: item.name,
                       fit: BoxFit.contain,
                     ),
@@ -117,8 +119,8 @@ class QuizWorkstation extends StatelessWidget {
                                     painter: const LabDial(),
                                     child: Padding(
                                       padding: const EdgeInsets.all(16),
-                                      child: Image.asset(
-                                        item.asset,
+                                      child: Image(
+                                        image: wasteArtworkProvider(item.asset),
                                         fit: BoxFit.contain,
                                         excludeFromSemantics: true,
                                       ),
@@ -330,8 +332,8 @@ class _QuizInputState extends State<QuizInput> {
                 },
                 child: Row(
                   children: [
-                    Image.asset(
-                      round.specimens[id]!.asset,
+                    Image(
+                      image: wasteArtworkProvider(round.specimens[id]!.asset),
                       width: 39,
                       height: 34,
                       excludeFromSemantics: true,

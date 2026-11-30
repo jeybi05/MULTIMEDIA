@@ -211,11 +211,13 @@ class PublishedArchiveContent {
     this.specimens = const {},
     this.classifications = const {},
     this.articles = const {},
+    this.catalog = const [],
   });
 
   final ArchiveEntries specimens;
   final ArchiveEntries classifications;
   final ArchiveEntries articles;
+  final List<WasteItemDefinition> catalog;
 
   List<String>? classificationExamples(
     WasteClassification category,
@@ -237,6 +239,8 @@ class ArchiveSnapshot {
     required this.hasRecordedGameplay,
     required this.isDemoProfile,
     this.content = const PublishedArchiveContent(),
+    this.specimenStats = const {},
+    this.bookmarkedIds = const {},
   });
 
   final List<ArchiveSpecimen> specimens;
@@ -245,8 +249,11 @@ class ArchiveSnapshot {
   final bool hasRecordedGameplay;
   final bool isDemoProfile;
   final PublishedArchiveContent content;
+  final Map<String, SpecimenStats> specimenStats;
+  final Set<String> bookmarkedIds;
 
   ArchiveSnapshot withPublishedContent(PublishedArchiveContent content) {
+    final bundledIds = specimens.map((entry) => entry.id).toSet();
     return ArchiveSnapshot(
       specimens: [
         for (final specimen in specimens)
@@ -263,12 +270,27 @@ class ArchiveSnapshot {
             )
           else
             specimen,
+        for (final item in content.catalog)
+          if (!bundledIds.contains(item.id))
+            ArchiveSpecimen(
+              item: item,
+              stats: specimenStats[item.id] ?? SpecimenStats(itemId: item.id),
+              discoveryState: policy.evaluate(
+                specimenStats[item.id] ?? SpecimenStats(itemId: item.id),
+              ),
+              isBookmarked: bookmarkedIds.contains(item.id),
+              info: const SpecimenSupplementalInfo(),
+              quizTopics: const [],
+              education: content.specimens[item.id] ?? const {},
+            ),
       ],
       recentViewIds: recentViewIds,
       policy: policy,
       hasRecordedGameplay: hasRecordedGameplay,
       isDemoProfile: isDemoProfile,
       content: content,
+      specimenStats: specimenStats,
+      bookmarkedIds: bookmarkedIds,
     );
   }
 

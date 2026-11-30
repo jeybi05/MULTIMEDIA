@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'data/campaign_sync.dart';
 import 'data/local_sorting_progress.dart';
 import 'expedition/expedition_app.dart';
 import 'expedition/local_expedition.dart';
@@ -32,6 +33,12 @@ Future<void> main() async {
           newPlayer ? 'new-player' : 'standard',
         ),
         campaignStorage: AndroidSortingProgressStorage.new,
+        accountStorage: (id) => AndroidExpeditionStorage('account-$id'),
+        campaignGateway: switch (mobileSupabase) {
+          final client? => SupabaseCampaignGateway(client),
+          null => null,
+        },
+        signOutAccount: signOutMobileAccount,
         loadSettings: () async {
           await settings.load();
           if (settings.lastError case final String error) {

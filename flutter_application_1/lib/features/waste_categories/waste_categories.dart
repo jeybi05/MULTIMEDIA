@@ -135,7 +135,7 @@ extension _WasteCategoriesPage on _AdminDashboardState {
                     )
                     .length,
                 onViewItems: () => _viewCategoryItems(category),
-                onEdit: library.canEdit && !_savingWaste
+                onEdit: library.canEdit && _wasteDatabase == null && !_savingWaste
                     ? () => _editWasteCategory(library, category)
                     : null,
               ),

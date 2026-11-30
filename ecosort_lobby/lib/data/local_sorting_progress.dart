@@ -36,10 +36,17 @@ final class AndroidSortingProgressStorage implements SortingProgressStorage {
 
 /// Serialized read–modify–write transactions prevent replay and duplicate XP.
 final class LocalSortingProgress {
-  LocalSortingProgress(this.storage, {this.rewards, DateTime Function()? now})
-    : now = now ?? DateTime.now;
+  LocalSortingProgress(
+    this.storage, {
+    this.rewards,
+    this.queueCampaignSessions = false,
+    this.onCampaignSessionSaved,
+    DateTime Function()? now,
+  }) : now = now ?? DateTime.now;
   final SortingProgressStorage storage;
   final RewardPolicy? rewards;
+  final bool queueCampaignSessions;
+  final void Function()? onCampaignSessionSaved;
   final DateTime Function() now;
   Future<void> _pending = Future<void>.value();
 
@@ -83,8 +90,10 @@ final class LocalSortingProgress {
       payload: {
         'stageId': result.stageId,
         'gameModeId': result.gameModeId,
+        'catalogVersion': ?result.catalogVersion,
+        'configurationVersion': ?result.configurationVersion,
         'failureReason': result.failureReason?.name,
-        'startedAt': result.startedAt.toIso8601String(),
+        'startedAt': result.startedAt.toUtc().toIso8601String(),
         'durationMs': result.duration.inMilliseconds,
         'remainingLives': result.lives,
         'bestCombo': result.bestCombo,
@@ -124,7 +133,10 @@ final class LocalSortingProgress {
       endedAt: result.endedAt,
       xp: result.xp,
       alreadyCleared: alreadyCleared,
-      payload: result.toJson(),
+      payload: {
+        ...result.toJson(),
+        'startedAt': result.startedAt.toUtc().toIso8601String(),
+      },
     );
   }
 
@@ -139,7 +151,10 @@ final class LocalSortingProgress {
       endedAt: result.endedAt,
       xp: result.xp,
       alreadyCleared: alreadyCleared,
-      payload: result.toJson(),
+      payload: {
+        ...result.toJson(),
+        'startedAt': result.startedAt.toUtc().toIso8601String(),
+      },
     );
   }
 
@@ -153,35 +168,88 @@ final class LocalSortingProgress {
     required int xp,
     required bool alreadyCleared,
     required Map<String, Object?> payload,
-  }) => _write((envelope) {
-    final records = _receipts(envelope);
-    if (records.any((record) => record.id == id)) return null;
-    final earned =
-        completed &&
-            !alreadyCleared &&
-            !records.any(
-              (record) => record.levelId == levelId && record.completed,
-            )
-        ? xp
-        : 0;
-    final receipt = SortingReceipt(
-      id,
-      levelId,
-      score,
-      stars,
-      completed,
-      endedAt,
-      earned,
-      {...payload, if (rewards != null) 'dailyEligible': true},
+  }) async {
+    var queued = false;
+    final awarded = await _write((envelope) {
+      final records = _receipts(envelope);
+      if (records.any((record) => record.id == id)) return null;
+      final earned =
+          completed &&
+              !alreadyCleared &&
+              !records.any(
+                (record) => record.levelId == levelId && record.completed,
+              )
+          ? xp
+          : 0;
+      final receipt = SortingReceipt(
+        id,
+        levelId,
+        score,
+        stars,
+        completed,
+        endedAt,
+        earned,
+        {...payload, if (rewards != null) 'dailyEligible': true},
+      );
+      if (rewards case final policy?) {
+        final account = _readAccount(envelope, policy, records);
+        policy.record(account, records, receipt);
+        envelope['economy'] = account.toJson();
+      }
+      (envelope['sessions'] as List<dynamic>).add(receipt.toJson());
+      if (queueCampaignSessions && isCampaignReceipt(receipt)) {
+        (envelope['campaignOutbox'] ??= <dynamic>[]).add(id);
+        queued = true;
+      }
+      return earned;
+    });
+    if (queued) onCampaignSessionSaved?.call();
+    return awarded;
+  }
+
+  Future<({List<SortingReceipt> pending, int cursor})>
+  campaignSyncState() async {
+    await _pending;
+    final envelope = await _readEnvelope();
+    final pending = (envelope['campaignOutbox'] as List<dynamic>? ?? const [])
+        .toSet();
+    return (
+      pending: _receipts(envelope)
+          .where((item) => pending.contains(item.id))
+          .toList(),
+      cursor: envelope['campaignCursor'] as int? ?? 0,
     );
-    if (rewards case final policy?) {
-      final account = _readAccount(envelope, policy, records);
-      policy.record(account, records, receipt);
-      envelope['economy'] = account.toJson();
-    }
-    (envelope['sessions'] as List<dynamic>).add(receipt.toJson());
-    return earned;
-  });
+  }
+
+  Future<void> applyCampaignSync(
+    Iterable<SortingReceipt> receipts, {
+    int? cursor,
+  }) async {
+    await _write((envelope) {
+      final existing = envelope['sessions'] as List<dynamic>;
+      final pending = envelope['campaignOutbox'] as List<dynamic>? ?? [];
+      final indexes = {
+        for (final (index, item) in existing.indexed)
+          (item as Map)['id']: index,
+      };
+      for (final receipt in receipts) {
+        final index = indexes[receipt.id];
+        if (index == null) {
+          indexes[receipt.id] = existing.length;
+          existing.add(receipt.toJson());
+        } else {
+          final local = SortingReceipt.fromJson(
+            existing[index] as Map<String, dynamic>,
+          );
+          existing[index] = {...local.toJson(), 'xp': receipt.xp};
+        }
+        pending.remove(receipt.id);
+      }
+      envelope['campaignOutbox'] = pending;
+      if (cursor != null) envelope['campaignCursor'] = cursor;
+      return 0;
+    });
+  }
 
   EcoAccount _readAccount(
     Map<String, dynamic> envelope,

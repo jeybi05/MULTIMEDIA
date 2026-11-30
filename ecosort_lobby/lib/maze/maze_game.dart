@@ -3,7 +3,9 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 
+import '../data/campaign_configuration.dart';
 import '../data/mock_waste_catalog.dart';
+import '../data/published_waste_catalog.dart';
 import '../data/waste_item_repository.dart';
 import '../models/lobby_data.dart';
 import '../models/maze_material.dart';
@@ -11,6 +13,7 @@ import '../models/sorting_result.dart';
 import '../theme/game_theme.dart';
 import '../ui/outpost_style.dart';
 import '../ui/game_controls.dart';
+import '../ui/waste_artwork.dart';
 import '../waste_catcher/gameplay/pause_views.dart';
 import '../waste_catcher/gameplay/sorting_audio.dart';
 import 'maze_board.dart';
@@ -28,12 +31,14 @@ class MazeGameScreen extends StatefulWidget {
     required this.launch,
     required this.saveResult,
     this.catalog = defaultWasteItemRepository,
+    this.loadCatalog,
     this.boardTheme,
     super.key,
   });
   final PlayRecommendation launch;
   final SaveMazeResult saveResult;
   final WasteItemRepository catalog;
+  final Future<PublishedWasteCatalog?> Function()? loadCatalog;
   final Color? boardTheme;
 
   @override
@@ -46,6 +51,10 @@ class _MazeGameScreenState extends State<MazeGameScreen>
   late final Ticker _ticker = createTicker(_tick);
   late PlayRecommendation _launch = widget.launch;
   MazeSession? _session;
+  PublishedWasteCatalog? _publishedCatalog;
+  CampaignConfiguration? _configuration;
+  int _loadRequest = 0;
+  bool _loadingCatalog = false;
   Duration? _previousTick;
   MazeDelivery? _lastDelivery;
   MazeReward? _reward;
@@ -64,8 +73,31 @@ class _MazeGameScreenState extends State<MazeGameScreen>
     WidgetsBinding.instance.addObserver(this);
     final lifecycle = WidgetsBinding.instance.lifecycleState;
     _inForeground = lifecycle == null || lifecycle == AppLifecycleState.resumed;
-    _configure(_launch);
+    final loader = widget.loadCatalog;
+    if (loader == null) {
+      _configure(_launch);
+    } else {
+      _loadingCatalog = true;
+      unawaited(_prepareCatalog(_launch, loader));
+    }
     unawaited(_prepareAudio());
+  }
+
+  Future<void> _prepareCatalog(
+    PlayRecommendation requested,
+    Future<PublishedWasteCatalog?> Function() load,
+  ) async {
+    final request = ++_loadRequest;
+    final configRequest = loadCampaignConfiguration(requested.level.selectionId, 'maze');
+    final published = await load();
+    final config = await configRequest;
+    if (!mounted || request != _loadRequest) return;
+    setState(() {
+      _publishedCatalog = published;
+      _configuration = config;
+      _loadingCatalog = false;
+      _configure(requested);
+    });
   }
 
   Future<void> _prepareAudio() async {
@@ -88,17 +120,29 @@ class _MazeGameScreenState extends State<MazeGameScreen>
     _countdownSound = null;
     _loadError = null;
     final approved = requested.mode.launchLevel(requested.level);
-    final level = mazeLevelFor(requested.level.selectionId);
-    if (approved == null || level == null) {
+    final original = mazeLevelFor(requested.level.selectionId);
+    if (approved == null || original == null) {
       _loadError = 'This trail is locked or unavailable.';
       return;
     }
     _launch = approved;
+    final publishedPool = _publishedCatalog?.poolFor(
+      original.definition.id,
+      materials: original.materials,
+    );
+    final basePool = publishedPool ?? original.items(widget.catalog);
+    final filtered = _configuration?.filterPool(basePool);
+    final compatible = filtered == null ? null : _configuration;
+    final level = compatible?.mazeSettings(original) ?? original;
     try {
       _session = MazeSession(
         level: level,
         layout: generateMaze(level),
-        items: level.items(widget.catalog),
+        items: filtered ?? basePool,
+        configurationVersion: compatible?.version,
+        catalogVersion: publishedPool == null
+            ? null
+            : _publishedCatalog?.version,
       );
       _session!.addListener(_observe);
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -238,7 +282,12 @@ class _MazeGameScreenState extends State<MazeGameScreen>
     _audio.cue('button');
     setState(() {
       _presentedState = null;
-      _configure(level);
+      if (widget.loadCatalog case final loader?) {
+        _loadingCatalog = true;
+        unawaited(_prepareCatalog(level, loader));
+      } else {
+        _configure(level);
+      }
     });
   }
 
@@ -312,7 +361,9 @@ class _MazeGameScreenState extends State<MazeGameScreen>
         backgroundColor: mazeDark,
         body: OutpostBackdrop(
           child: SafeArea(
-            child: session == null
+            child: _loadingCatalog
+                ? const Center(child: CircularProgressIndicator())
+                : session == null
                 ? Center(
                     child: Padding(
                       padding: const EdgeInsets.all(20),
@@ -578,8 +629,8 @@ class _FieldFeedback extends StatelessWidget {
         child: Row(
           children: [
             if (item != null)
-              Image.asset(
-                item.asset,
+              Image(
+                image: wasteArtworkProvider(item.asset),
                 width: 40,
                 height: 40,
                 excludeFromSemantics: true,

@@ -2,6 +2,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../ui/waste_artwork.dart';
+
 import '../theme/game_theme.dart';
 import '../ui/outpost_style.dart';
 import 'quiz_question.dart';
@@ -41,8 +43,8 @@ class LabArt extends StatelessWidget {
     fit: StackFit.expand,
     children: [
       const ColoredBox(color: labPanel),
-      Image.asset(
-        asset,
+      Image(
+        image: wasteArtworkProvider(asset),
         fit: BoxFit.cover,
         alignment: alignment,
         excludeFromSemantics: true,

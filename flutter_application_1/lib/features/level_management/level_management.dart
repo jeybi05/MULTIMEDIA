@@ -572,7 +572,9 @@ extension _LevelManagementPage on _AdminDashboardState {
       return;
     }
     if (action == _CampaignAction.history) {
-      await _showCampaignHistory(context, store, level);
+      await _showCampaignHistory(context, store, level, restore: _gameService?.database == null || !level.canEdit
+          ? null
+          : (snapshot) => _commitCampaignLevel(store, level, _CampaignAction.publish, snapshot));
       return;
     }
     if (action == _CampaignAction.validate) {
