@@ -122,6 +122,7 @@ class EcoAccount {
   }
 
   final String playerId;
+  Map<int, String> rankNames = const {};
   final _ledger = <String, EcoTransaction>{};
   final owned = <String, CosmeticOwnership>{};
   final equipped = <String, String>{};

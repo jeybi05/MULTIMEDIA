@@ -54,6 +54,7 @@ final class LocalProfileRepository implements ProfileRepository {
               totalXp: lobby.player.totalXp,
               levelStartXp: lobby.player.levelStartXp,
               nextLevelXp: lobby.player.nextLevelXp,
+              rankNames: lobby.player.rankNames,
               gamesPlayed: lobby.player.gamesPlayed,
               bestScore: lobby.player.bestScore,
             ),

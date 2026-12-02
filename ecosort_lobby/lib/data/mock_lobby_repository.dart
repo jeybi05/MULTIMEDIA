@@ -120,6 +120,7 @@ class MockLobbyRepository
         equippedAvatarArt: avatar?.art,
         profileBanner: banner?.art,
         cosmeticTitle: title?.included == false ? title?.name : null,
+        rankNames: economy?.rankNames ?? const {},
         level: level,
         totalXp: xp,
         levelStartXp: (level - 1) * xpPerLevel,
