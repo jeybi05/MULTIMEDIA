@@ -386,6 +386,21 @@ class _LiveSecurityState extends State<_LiveSecurity> {
     }
   }
 
+  Future<void> _createAccount() async {
+    if (_busy) return;
+    final created = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => _CreateAdminDialog(client: widget.client),
+    );
+    if (mounted && created == true) {
+      _refresh();
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Administrator account created.')),
+      );
+    }
+  }
+
   Widget _accounts(_GameJson data) {
     final canManage = data['canManage'] == true;
     return Column(
@@ -396,7 +411,13 @@ class _LiveSecurityState extends State<_LiveSecurity> {
           Wrap(
             spacing: 10,
             runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
+              FilledButton.icon(
+                onPressed: _busy ? null : _createAccount,
+                icon: const Icon(Icons.person_add_outlined),
+                label: const Text('Create Admin Account'),
+              ),
               SizedBox(
                 width: 310,
                 child: TextField(
@@ -406,7 +427,7 @@ class _LiveSecurityState extends State<_LiveSecurity> {
                   ),
                 ),
               ),
-              FilledButton(
+              OutlinedButton(
                 onPressed: _busy
                     ? null
                     : () => _role(_accountId.text.trim(), true),
@@ -751,6 +772,150 @@ class _AdminRecoveryState extends State<_AdminRecovery> {
       FilledButton(
         onPressed: _busy ? null : _submit,
         child: Text(_sent ? 'Update password' : 'Send recovery code'),
+      ),
+    ],
+  );
+}
+
+class _CreateAdminDialog extends StatefulWidget {
+  const _CreateAdminDialog({required this.client});
+  final SupabaseClient client;
+
+  @override
+  State<_CreateAdminDialog> createState() => _CreateAdminDialogState();
+}
+
+class _CreateAdminDialogState extends State<_CreateAdminDialog> {
+  final _form = GlobalKey<FormState>();
+  final _email = TextEditingController();
+  final _name = TextEditingController();
+  final _password = TextEditingController();
+  final _reason = TextEditingController(text: 'Added via Web Admin');
+  bool _busy = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    for (final controller in [_email, _name, _password, _reason]) {
+      controller.dispose();
+    }
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (_busy || !_form.currentState!.validate()) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await widget.client.functions
+          .invoke(
+            'create-admin',
+            body: {
+              'email': _email.text.trim(),
+              'full_name': _name.text.trim(),
+              'password': _password.text,
+              'reason': _reason.text.trim(),
+            },
+          )
+          .timeout(const Duration(seconds: 20));
+      if (mounted) Navigator.pop(context, true);
+    } on FunctionException catch (error) {
+      final details = error.details;
+      final message = details is Map && details['message'] is String
+          ? details['message'] as String
+          : 'Could not create the administrator account.';
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _error = message;
+        });
+      }
+    } on Exception {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _error = 'The request could not be completed. Please retry.';
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: const Text('Create Administrator Account'),
+    content: SizedBox(
+      width: 420,
+      child: SingleChildScrollView(
+        child: Form(
+          key: _form,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 10,
+            children: [
+              TextFormField(
+                controller: _email,
+                enabled: !_busy,
+                keyboardType: TextInputType.emailAddress,
+                decoration: const InputDecoration(labelText: 'Email address'),
+                validator: (value) {
+                  final text = (value ?? '').trim();
+                  return RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(text)
+                      ? null
+                      : 'Enter a valid email address.';
+                },
+              ),
+              TextFormField(
+                controller: _name,
+                enabled: !_busy,
+                maxLength: 100,
+                decoration: const InputDecoration(labelText: 'Display name'),
+                validator: (value) => (value?.trim().isEmpty ?? true)
+                    ? 'Enter a display name.'
+                    : null,
+              ),
+              TextFormField(
+                controller: _password,
+                enabled: !_busy,
+                obscureText: true,
+                maxLength: 72,
+                decoration: const InputDecoration(
+                  labelText: 'Temporary password (min 8 chars)',
+                ),
+                validator: (value) => (value ?? '').length < 8
+                    ? 'Enter at least 8 characters.'
+                    : null,
+              ),
+              TextFormField(
+                controller: _reason,
+                enabled: !_busy,
+                maxLength: 500,
+                decoration: const InputDecoration(labelText: 'Audit reason'),
+                validator: (value) => (value?.trim().isEmpty ?? true)
+                    ? 'Enter an audit reason.'
+                    : null,
+              ),
+              if (_error case final error?)
+                Text(
+                  error,
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
+              if (_busy) const LinearProgressIndicator(),
+            ],
+          ),
+        ),
+      ),
+    ),
+    actions: [
+      TextButton(
+        onPressed: _busy ? null : () => Navigator.pop(context, false),
+        child: const Text('Cancel'),
+      ),
+      FilledButton(
+        onPressed: _busy ? null : _submit,
+        child: const Text('Create Admin'),
       ),
     ],
   );
