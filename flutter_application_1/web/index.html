@@ -182,6 +182,8 @@
 
   <script>
     (function () {
+      var startTime = Date.now();
+      var minDurationMs = 7000;
       function dismissLoader() {
         var el = document.getElementById('ecosort-web-loader');
         if (!el || el.classList.contains('is-done')) return;
@@ -190,7 +192,11 @@
           if (el.parentNode) el.parentNode.removeChild(el);
         }, 450);
       }
-      window.addEventListener('flutter-first-frame', dismissLoader, { once: true });
+      function scheduleDismiss() {
+        var remaining = Math.max(0, minDurationMs - (Date.now() - startTime));
+        window.setTimeout(dismissLoader, remaining);
+      }
+      window.addEventListener('flutter-first-frame', scheduleDismiss, { once: true });
       window.setTimeout(dismissLoader, 20000);
     })();
   </script>
