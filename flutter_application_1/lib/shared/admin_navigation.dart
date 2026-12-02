@@ -537,6 +537,14 @@ extension _AdminNavigation on _AdminDashboardState {
     );
   }
 
+  String _adminDisplayName(User? user) {
+    final fullName = (user?.userMetadata?['full_name'] as String?)?.trim();
+    if (fullName != null && fullName.isNotEmpty) return fullName;
+    final email = user?.email?.trim() ?? '';
+    if (email.contains('@')) return email.split('@').first;
+    return 'EcoAdmin';
+  }
+
   Widget _adminAccount({bool compact = false}) => PopupMenuButton<String>(
     key: const ValueKey('admin-account-area'),
     tooltip: 'Admin account',
@@ -552,33 +560,50 @@ extension _AdminNavigation on _AdminDashboardState {
       PopupMenuItem(value: 'account', child: Text('Profile and password')),
       PopupMenuItem(value: 'logout', child: Text('Logout')),
     ],
-    child: Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        spacing: 9,
-        children: [
-          const CircleAvatar(
-            radius: 17,
-            foregroundColor: _accent,
-            backgroundColor: _expeditionMint,
-            child: Text('E', style: TextStyle(fontWeight: FontWeight.w700)),
-          ),
-          if (!compact)
-            const Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  'EcoAdmin',
-                  style: TextStyle(color: _ink, fontWeight: FontWeight.w700),
+    child: StreamBuilder<AuthState>(
+      stream: widget.supabase?.auth.onAuthStateChange,
+      builder: (context, _) {
+        final name = _adminDisplayName(widget.supabase?.auth.currentUser);
+        final initial = name.characters.first.toUpperCase();
+        return Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: 9,
+            children: [
+              CircleAvatar(
+                radius: 17,
+                foregroundColor: _accent,
+                backgroundColor: _expeditionMint,
+                child: Text(
+                  initial,
+                  style: const TextStyle(fontWeight: FontWeight.w700),
                 ),
-                Text('Admin', style: TextStyle(color: _muted, fontSize: 12)),
-              ],
-            ),
-          if (!compact) const Icon(Icons.expand_more, size: 16, color: _muted),
-        ],
-      ),
+              ),
+              if (!compact)
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      name,
+                      style: const TextStyle(
+                        color: _ink,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const Text(
+                      'Admin',
+                      style: TextStyle(color: _muted, fontSize: 12),
+                    ),
+                  ],
+                ),
+              if (!compact)
+                const Icon(Icons.expand_more, size: 16, color: _muted),
+            ],
+          ),
+        );
+      },
     ),
   );
 
