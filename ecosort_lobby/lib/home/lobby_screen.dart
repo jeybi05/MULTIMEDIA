@@ -38,6 +38,7 @@ import '../ui/game_controls.dart';
 import 'lobby_hud.dart';
 import 'eco_home_dashboard.dart';
 import 'mobile_announcements.dart';
+import 'player_notifications_screen.dart';
 import 'world_map.dart';
 
 class LobbyScreen extends StatefulWidget {
@@ -207,12 +208,12 @@ class _LobbyScreenState extends State<LobbyScreen> with WidgetsBindingObserver {
               children: [
                 ExplorerMascot(
                   height: 135,
-                  outfit: equippedCosmetic(
+                  cosmetic: equippedCosmetic(
                     repo is MockLobbyRepository
                         ? (widget.initialData?.economy)
                         : null,
                     EquipmentSlot.mascotOutfit,
-                  )?.art,
+                  ),
                 ),
                 ExpeditionHeading(
                   'Level ',
@@ -372,6 +373,21 @@ class _LobbyScreenState extends State<LobbyScreen> with WidgetsBindingObserver {
     );
   }
 
+  Widget? _notificationButton() {
+    final repo = widget.repository;
+    final player = repo is MockLobbyRepository ? repo.sortingProgress?.ecoPlayer : null;
+    final client = mobileSupabase;
+    if (client == null || player == null || client.auth.currentUser?.id != player) return null;
+    return Align(
+      alignment: AlignmentDirectional.centerEnd,
+      child: PlayerNotificationButton(
+        key: ValueKey(player),
+        client: client,
+        playerId: player,
+      ),
+    );
+  }
+
   void _openHonors(LobbyData data) {
     final navigation = LobbyNavigation(
       context,
@@ -397,7 +413,7 @@ class _LobbyScreenState extends State<LobbyScreen> with WidgetsBindingObserver {
               mascotOutfit: equippedCosmetic(
                 data.economy,
                 EquipmentSlot.mascotOutfit,
-              )?.art,
+              ),
               onChanged: () =>
                   unawaited(_refreshAchievements(notifyNew: false)),
             ),
@@ -570,6 +586,7 @@ class _LobbyScreenState extends State<LobbyScreen> with WidgetsBindingObserver {
                   );
                   return Column(
                     children: [
+                      ?_notificationButton(),
                       if (_maintenanceNotice case final notice?)
                         Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),

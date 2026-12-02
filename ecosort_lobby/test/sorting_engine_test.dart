@@ -8,6 +8,7 @@ import 'package:ecosort/data/mock_waste_catcher_levels.dart';
 import 'package:ecosort/models/level_definition.dart';
 import 'package:ecosort/models/lobby_data.dart';
 import 'package:ecosort/models/sorting_result.dart';
+import 'package:ecosort/models/waste_item.dart';
 import 'package:ecosort/waste_catcher/gameplay/sorting_board.dart';
 import 'package:ecosort/waste_catcher/gameplay/sorting_session.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -25,6 +26,102 @@ class _MemoryStorage implements SortingProgressStorage {
 }
 
 void main() {
+  test('each group mixes slow, normal, and fast waste at the level speed', () {
+    for (final level in [mockWasteCatcherLevels.first, mockWasteCatcherLevels.last]) {
+      final settings = level.settings!;
+      final session = SortingSession(
+        level: level,
+        settings: settings,
+        pool: defaultWasteItemRepository.resolve(settings.wasteItemIds),
+        random: math.Random(7),
+        countdownLength: Duration.zero,
+      )..prepare();
+      addTearDown(session.dispose);
+      session.begin();
+      final velocities = <double>[];
+      while (velocities.length < 8) {
+        final item = session.board.items.firstOrNull;
+        if (item == null) {
+          session.advance(settings.spawn!.interval);
+          continue;
+        }
+        velocities.add(item.velocity);
+        session.grab(item.position, .2, .2);
+        session.drag(SortingGeometry.opening(item.definition.category).center);
+        session.release();
+      }
+      final base = settings.fallingSpeed!;
+      expect(velocities.take(2), [base * .65, base * 1.65]);
+      for (var start = 0; start < velocities.length; start += 4) {
+        expect(
+          velocities.skip(start).take(4),
+          unorderedEquals([base * .65, base, base, base * 1.65]),
+        );
+      }
+    }
+  });
+
+  test('Catcher levels allow overlapping drops with increasing pressure', () {
+    final spawns = mockWasteCatcherLevels.map((level) => level.settings!.spawn!).toList();
+    expect(spawns.map((spawn) => spawn.maxActive).toSet(), {3, 4, 5});
+    for (var i = 1; i < spawns.length; i++) {
+      expect(spawns[i].maxActive, greaterThanOrEqualTo(spawns[i - 1].maxActive));
+      expect(spawns[i].interval, lessThan(spawns[i - 1].interval));
+    }
+    for (final level in mockWasteCatcherLevels) {
+      final settings = level.settings!;
+      final session = SortingSession(
+        level: level,
+        settings: settings,
+        pool: defaultWasteItemRepository.resolve(settings.wasteItemIds),
+        countdownLength: Duration.zero,
+      )..prepare();
+      addTearDown(session.dispose);
+      session.begin();
+      final opening = session.board.items.toList();
+      expect(opening.map((item) => item.position.dx).toSet(), hasLength(3));
+      expect(opening.map((item) => item.spawnedAt).toSet(), {Duration.zero});
+      expect(opening.map((item) => item.velocity).toSet(), hasLength(3));
+      for (final item in opening) {
+        session.grab(item.position, .15, .15);
+        session.drag(SortingGeometry.opening(item.definition.category).center);
+        session.release();
+      }
+      session.advance(settings.spawn!.interval * 2);
+      expect(session.board.items, isEmpty);
+      session.advance(settings.spawn!.interval);
+      expect(session.board.items, hasLength(1));
+    }
+  });
+
+  test('an assigned published upload gets an early turn without duplication', () {
+    final level = mockWasteCatcherLevels.first;
+    final settings = level.settings!;
+    const upload = WasteItemDefinition(
+      'published-bottle',
+      'Published bottle',
+      WasteClassification.recyclable,
+      'Plastic bottle',
+      assetOverride: 'https://example.com/bottle.webp',
+    );
+    final bundled = defaultWasteItemRepository.resolve(settings.wasteItemIds);
+    for (var seed = 0; seed < 12; seed++) {
+      final session = SortingSession(
+        level: level,
+        settings: settings,
+        pool: [...bundled, upload],
+        random: math.Random(seed),
+        countdownLength: Duration.zero,
+        catalogVersion: 8,
+      )..prepare();
+      session.begin();
+      session.advance(settings.spawn!.interval);
+      expect(session.board.items.map((item) => item.definition), contains(upload));
+      expect(session.board.items.map((item) => item.definition.id).toSet(), hasLength(3));
+      session.dispose();
+    }
+  });
+
   test('a published pause blocks launches and preserves an in-flight clear', () async {
     final progress = LocalSortingProgress(_MemoryStorage());
     final repo = MockLobbyRepository(
@@ -141,13 +238,13 @@ void main() {
     expect(session.elapsed, Duration.zero);
     expect(session.board.items, isEmpty);
 
-    // Finishing countdown transitions to playing and spawns first item
+    // Finishing countdown transitions to playing and releases the opening wave.
     session.advance(const Duration(seconds: 1));
     expect(session.state, SessionState.playing);
-    expect(session.board.items.length, 1);
+    expect(session.board.items.length, 3);
 
     // Holding an item does not stop the official gameplay timer
-    final item1 = session.board.items.single;
+    final item1 = session.board.items.first;
     expect(session.grab(item1.position, .15, .15), isTrue);
     session.advance(const Duration(seconds: 1));
     expect(session.elapsed, const Duration(seconds: 1));
@@ -179,7 +276,7 @@ void main() {
 
     // Incorrect sort resets combo, deducts 25 pts and 1 life
     if (session.board.items.isEmpty) {
-      session.advance(const Duration(seconds: 3));
+      session.advance(level.settings!.spawn!.interval * 3 - session.elapsed);
     }
     final active = session.board.items.first;
     final wrongBin = WasteClassification.values.firstWhere(
@@ -375,7 +472,7 @@ void main() {
     session.prepare();
     session.begin();
     expect(session.state, SessionState.playing);
-    expect(session.board.items.length, 1);
+    expect(session.board.items.length, 3);
 
     final first = session.board.items.first;
     final initialPos = first.position;

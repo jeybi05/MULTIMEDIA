@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../economy/cosmetic_catalog.dart';
 import '../../models/lobby_data.dart';
 import '../../theme/game_theme.dart';
 
@@ -38,8 +39,8 @@ class ProfileArtBackdrop extends StatelessWidget {
     fit: StackFit.expand,
     children: [
       const ColoredBox(color: GameColors.surface),
-      Image.asset(
-        asset,
+      Image(
+        image: cosmeticImage(asset),
         fit: BoxFit.cover,
         alignment: alignment,
         excludeFromSemantics: true,
@@ -68,6 +69,7 @@ class ExplorerPortrait extends StatelessWidget {
     this.size = 64,
     this.borderColor = GameColors.gold,
     this.radius = 18,
+    this.frame,
     super.key,
   });
 
@@ -75,6 +77,7 @@ class ExplorerPortrait extends StatelessWidget {
   final double size;
   final Color borderColor;
   final double radius;
+  final String? frame;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -92,16 +95,35 @@ class ExplorerPortrait extends StatelessWidget {
       ],
     ),
     clipBehavior: Clip.antiAlias,
-    child: Image.asset(
-      asset,
-      fit: BoxFit.cover,
-      excludeFromSemantics: true,
-      errorBuilder: (_, _, _) => Image.asset(
-        GameAssets.avatar,
+    child: PlayerPortraitArtwork(asset: asset, frame: frame),
+  );
+}
+
+class PlayerPortraitArtwork extends StatelessWidget {
+  const PlayerPortraitArtwork({required this.asset, this.frame, super.key});
+
+  final String asset;
+  final String? frame;
+
+  @override
+  Widget build(BuildContext context) => Stack(
+    fit: StackFit.expand,
+    children: [
+      Image(
+        image: cosmeticImage(asset),
         fit: BoxFit.cover,
         excludeFromSemantics: true,
+        errorBuilder: (_, _, _) =>
+            Image.asset(GameAssets.avatar, fit: BoxFit.cover),
       ),
-    ),
+      if (frame case final artwork?)
+        Image(
+          image: cosmeticImage(artwork),
+          fit: BoxFit.fill,
+          excludeFromSemantics: true,
+          errorBuilder: (_, _, _) => const SizedBox.shrink(),
+        ),
+    ],
   );
 }
 

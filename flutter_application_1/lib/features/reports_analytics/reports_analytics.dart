@@ -47,6 +47,10 @@ extension _ReportsAnalyticsPage on _AdminDashboardState {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 14,
       children: [
+        _ReportNavigation(
+          section: _location.section,
+          open: (section) => _openAdminSection(_AdminModule.reports, section),
+        ),
         _ReportingHero(
           title: economy
               ? 'Economy Analytics'
@@ -59,9 +63,13 @@ extension _ReportsAnalyticsPage on _AdminDashboardState {
               ? 'Explore EcoCoins circulation, shop performance, and player spending in EcoSort.'
               : 'Understand how players are learning, track game performance, and evaluate content effectiveness in EcoSort.',
           economy: economy,
+          mascotAsset: player
+              ? 'assets/expedition/players/directory.webp'
+              : learning
+              ? 'assets/expedition/games/mascot-scientist.png'
+              : null,
         ),
-        _reportActions(economy: economy, learning: learning),
-        _reportPeriod(economy: economy),
+        _reportPeriod(economy: economy, learning: learning),
         if (economy)
           ..._economySections()
         else ...[
@@ -71,37 +79,30 @@ extension _ReportsAnalyticsPage on _AdminDashboardState {
                 : 'Mobile campaign session records are not synchronized. Published catalog counts and online quiz specimen evidence are separate sources.',
             inline: true,
           ),
-          _AdminBalancedGrid(
-            desktopWidth: 860,
-            tabletWidth: 520,
+          _ReportMetrics(
             children: [
               _AnalyticsMetric(
                 'Total Game Sessions',
                 totals?.sessions,
-                'Recorded rounds',
-                Icons.sports_esports_rounded,
-                _playerJade,
+                icon: Icons.sports_esports_outlined,
               ),
               _AnalyticsMetric(
                 'Active Players',
                 totals?.players,
-                'Unique learners',
-                Icons.groups_rounded,
-                _reportsBlue,
+                icon: Icons.groups_outlined,
+                color: _playerTeal,
               ),
               _AnalyticsMetric(
                 'Average Score',
                 totals?.score,
-                'Points per recorded session',
-                Icons.star_rounded,
-                _playerGold,
+                icon: Icons.star_outline,
+                color: _playerGold,
               ),
               _AnalyticsMetric(
                 'Average Accuracy',
                 totals?.accuracy,
-                'Mean of reported session accuracy',
-                Icons.adjust_rounded,
-                _playerViolet,
+                icon: Icons.track_changes,
+                color: _playerViolet,
                 percent: true,
               ),
             ],
@@ -117,83 +118,11 @@ extension _ReportsAnalyticsPage on _AdminDashboardState {
     );
   }
 
-  Widget _reportActions({required bool economy, required bool learning}) =>
-      Wrap(
-        alignment: WrapAlignment.spaceBetween,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        spacing: 12,
-        runSpacing: 8,
-        children: [
-          if (!economy)
-            Text(
-              'Understand how players are learning.',
-              style: _adminTheme.textTheme.titleLarge,
-            ),
-          Wrap(
-            spacing: 8,
-            runSpacing: 6,
-            children: [
-              OutlinedButton.icon(
-                onPressed: () => _openAdminSection(
-                  _AdminModule.reports,
-                  economy ? 'Game Reports' : 'Economy Reports',
-                ),
-                icon: Icon(
-                  economy
-                      ? Icons.sports_esports_outlined
-                      : Icons.account_balance_wallet_outlined,
-                  size: 17,
-                ),
-                label: Text(economy ? 'Game Sessions' : 'Economy Analytics'),
-              ),
-              PopupMenuButton<String>(
-                tooltip: 'Other reports',
-                onSelected: (section) =>
-                    _openAdminSection(_AdminModule.reports, section),
-                itemBuilder: (context) => const [
-                  PopupMenuItem(
-                    value: 'Player Reports',
-                    child: Text('Player Analytics'),
-                  ),
-                  PopupMenuItem(
-                    value: 'Learning Reports',
-                    child: Text('Learning Analytics'),
-                  ),
-                ],
-                icon: const Icon(Icons.more_horiz_rounded),
-              ),
-              if (learning)
-                OutlinedButton(
-                  onPressed: () => _openAdminSection(
-                    _AdminModule.archive,
-                    'Discovery Analytics',
-                  ),
-                  child: const Text('View Eco Archive analytics'),
-                ),
-              Tooltip(
-                message: economy
-                    ? 'Export requires synchronized Economy records'
-                    : 'Copy the current report as CSV',
-                child: OutlinedButton.icon(
-                  onPressed: economy ? null : _exportReportCsv,
-                  icon: const Icon(Icons.file_download_outlined, size: 17),
-                  label: const Text('Export'),
-                ),
-              ),
-              OutlinedButton.icon(
-                onPressed: _printReport,
-                icon: const Icon(Icons.print_outlined, size: 17),
-                label: const Text('Print'),
-              ),
-            ],
-          ),
-        ],
-      );
-
-  Widget _reportPeriod({required bool economy}) {
+  Widget _reportPeriod({required bool economy, required bool learning}) {
     final data = _reportsAnalyticsData;
     final period = economy ? 'All Time' : data.rangeSelection;
-    return _PlayerPanelSurface(
+    return _AdminSurface(
+      raised: true,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
         child: Wrap(
@@ -220,30 +149,38 @@ extension _ReportsAnalyticsPage on _AdminDashboardState {
                 onChanged: economy ? null : _selectReportPeriod,
               ),
             ),
-            DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: economy
-                    ? null
-                    : const LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [Color(0xFF239966), Color(0xFF005439)],
-                      ),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: FilledButton.icon(
-                style: FilledButton.styleFrom(
-                  backgroundColor: Colors.transparent,
+            FilledButton.icon(
+              onPressed: economy
+                  ? null
+                  : () => _update(() {
+                      data.appliedRange = data.rangeSelection;
+                      data.appliedCustom = data.selectedCustom;
+                    }),
+              icon: const Icon(Icons.filter_list_rounded, size: 17),
+              label: const Text('Apply Date Range'),
+            ),
+            if (learning)
+              OutlinedButton(
+                onPressed: () => _openAdminSection(
+                  _AdminModule.archive,
+                  'Discovery Analytics',
                 ),
-                onPressed: economy
-                    ? null
-                    : () => _update(() {
-                        data.appliedRange = data.rangeSelection;
-                        data.appliedCustom = data.selectedCustom;
-                      }),
-                icon: const Icon(Icons.filter_list_rounded, size: 17),
-                label: const Text('Apply Date Range'),
+                child: const Text('View Eco Archive analytics'),
               ),
+            Tooltip(
+              message: economy
+                  ? 'Export requires synchronized Economy records'
+                  : 'Copy the current report as CSV',
+              child: OutlinedButton.icon(
+                onPressed: economy ? null : _exportReportCsv,
+                icon: const Icon(Icons.file_download_outlined, size: 17),
+                label: const Text('Export'),
+              ),
+            ),
+            OutlinedButton.icon(
+              onPressed: _printReport,
+              icon: const Icon(Icons.print_outlined, size: 17),
+              label: const Text('Print'),
             ),
             Text(
               economy
@@ -620,38 +557,12 @@ extension _ReportsAnalyticsPage on _AdminDashboardState {
       'Economy records are device-local. Values will appear once an authoritative EcoCoins ledger is synchronized.',
       inline: true,
     ),
-    const _AdminBalancedGrid(
-      desktopWidth: 860,
-      tabletWidth: 520,
+    const _ReportMetrics(
       children: [
-        _AnalyticsMetric(
-          'Total EcoCoins Earned',
-          null,
-          'Credits from supported reward sources',
-          Icons.paid_rounded,
-          _playerJade,
-        ),
-        _AnalyticsMetric(
-          'Total EcoCoins Spent',
-          null,
-          'Cosmetic purchase debits',
-          Icons.shopping_cart_rounded,
-          _reportsBlue,
-        ),
-        _AnalyticsMetric(
-          'Active Spenders',
-          null,
-          'Unique players with purchases',
-          Icons.groups_rounded,
-          _playerGold,
-        ),
-        _AnalyticsMetric(
-          'Average Balance',
-          null,
-          'Verified player wallets',
-          Icons.query_stats_rounded,
-          _playerViolet,
-        ),
+        _AnalyticsMetric('Total EcoCoins Earned', null),
+        _AnalyticsMetric('Total EcoCoins Spent', null),
+        _AnalyticsMetric('Active Spenders', null),
+        _AnalyticsMetric('Average Balance', null),
       ],
     ),
     const _ReportPanelPair(

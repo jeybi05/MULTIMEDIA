@@ -107,6 +107,14 @@ enum _LiveReport {
     quiz,
   ].contains(this);
   bool get economy => index >= transactions.index;
+  IconData get icon => switch (this) {
+    transactions => Icons.receipt_long_outlined,
+    economyTrend || registrations || participation => Icons.show_chart_rounded,
+    cosmetics => Icons.shopping_bag_outlined,
+    ownership => Icons.inventory_2_outlined,
+    levels => Icons.layers_outlined,
+    _ => Icons.analytics_outlined,
+  };
   bool get lifetime => this == ranks || this == archive;
   bool get dated => !lifetime && this != coverage;
   bool get categories =>
@@ -120,10 +128,12 @@ enum _LiveReport {
     if (this == levels) {
       final xp = columns.indexOf('XP earned');
       final stars = columns.indexOf('Stars earned');
+      final clearRate = columns.indexOf('Clear %');
       order
         ..remove(xp)
         ..remove(stars)
-        ..insertAll(3, [xp, stars]);
+        ..remove(clearRate)
+        ..insertAll(3, [clearRate, xp, stars]);
     }
     return order;
   }
@@ -149,12 +159,14 @@ class _LiveReports extends StatefulWidget {
     required this.section,
     required this.openSection,
     required this.openArchive,
+    this.embedded = false,
   });
 
   final SupabaseClient client;
   final String? section;
   final ValueChanged<String> openSection;
   final VoidCallback openArchive;
+  final bool embedded;
 
   @override
   State<_LiveReports> createState() => _LiveReportsState();
@@ -401,7 +413,7 @@ class _LiveReportsState extends State<_LiveReports> {
     ),
   );
 
-  Widget _filters(List<_GameJson> levels) {
+  Widget _filters(List<_GameJson> levels, _LiveReportPage? page) {
     final byGame = levels.where(
       (level) => _game == null || level['game'] == _game,
     );
@@ -420,7 +432,8 @@ class _LiveReportsState extends State<_LiveReports> {
         'metal': 'Metal',
       },
     };
-    return _PlayerPanelSurface(
+    return _AdminSurface(
+      raised: true,
       child: Padding(
         padding: const EdgeInsets.all(14),
         child: Wrap(
@@ -535,6 +548,21 @@ class _LiveReportsState extends State<_LiveReports> {
               }),
               child: const Text('Reset'),
             ),
+            if (widget.section == 'Learning Reports')
+              OutlinedButton(
+                onPressed: widget.openArchive,
+                child: const Text('View Eco Archive analytics'),
+              ),
+            OutlinedButton.icon(
+              onPressed: page == null || _exporting ? null : _export,
+              icon: const Icon(Icons.file_download_outlined, size: 17),
+              label: Text(_exporting ? 'Exporting…' : 'Export'),
+            ),
+            OutlinedButton.icon(
+              onPressed: page == null ? null : () => _print(page),
+              icon: const Icon(Icons.print_outlined, size: 17),
+              label: const Text('Print'),
+            ),
           ],
         ),
       ),
@@ -542,41 +570,140 @@ class _LiveReportsState extends State<_LiveReports> {
   }
 
   Widget _metrics(List<num?> values) {
-    final labels = _view.economy
-        ? const [
-            'EcoCoins Issued',
-            'EcoCoins Spent',
-            'Confirmed Purchases',
-            'Challenge and Achievement Rewards',
-          ]
-        : const [
-            'Total Game Sessions',
-            'Participating Players',
-            'Completed Sessions',
-            'Average Accuracy',
-          ];
-    const icons = [
-      Icons.bar_chart_rounded,
-      Icons.groups_outlined,
-      Icons.task_alt,
-      Icons.track_changes,
-    ];
-    const colors = [_playerJade, _reportsBlue, _playerGold, _playerViolet];
-    return _AdminBalancedGrid(
-      desktopWidth: 860,
-      tabletWidth: 520,
-      children: [
-        for (final (i, value) in values.indexed)
-          _AnalyticsMetric(
-            labels[i],
-            value,
-            _dateLabel,
-            icons[i],
-            colors[i],
-            percent: !_view.economy && i == 3,
-          ),
-      ],
+    final sessions = values[0];
+    final completed = values[2];
+    final completionRate =
+        sessions == null || sessions == 0 || completed == null
+        ? null
+        : completed * 100 / sessions;
+    return _ReportMetrics(
+      children: _view.economy
+          ? [
+              _AnalyticsMetric(
+                'EcoCoins Issued',
+                values[0],
+                icon: Icons.add_circle_outline,
+              ),
+              _AnalyticsMetric(
+                'EcoCoins Spent',
+                values[1],
+                icon: Icons.payments_outlined,
+                color: _playerTeal,
+              ),
+              _AnalyticsMetric(
+                'Confirmed Purchases',
+                values[2],
+                icon: Icons.shopping_bag_outlined,
+                color: _playerGold,
+              ),
+              _AnalyticsMetric(
+                'Challenge and Achievement Rewards',
+                values[3],
+                icon: Icons.emoji_events_outlined,
+                color: _playerViolet,
+              ),
+            ]
+          : [
+              _AnalyticsMetric(
+                'Total Game Sessions',
+                sessions,
+                icon: Icons.sports_esports_outlined,
+              ),
+              _AnalyticsMetric(
+                'Participating Players',
+                values[1],
+                icon: Icons.groups_outlined,
+                color: _playerTeal,
+              ),
+              _AnalyticsMetric(
+                'Completion Rate',
+                completionRate,
+                icon: Icons.task_alt_rounded,
+                color: _playerGold,
+                percent: true,
+                detail: completed == null
+                    ? null
+                    : '${_reportValue(completed)} completed',
+              ),
+              _AnalyticsMetric(
+                'Average Accuracy',
+                values[3],
+                percent: true,
+                icon: Icons.track_changes,
+                color: _playerViolet,
+              ),
+            ],
     );
+  }
+
+  List<Widget> _tableCells(List<Object?> row, int index) {
+    final cells = _cells(_view, row);
+    final ranked =
+        _view == _LiveReport.cosmetics || _view == _LiveReport.ownership;
+    final visibleColumns = _view.visibleColumns;
+    return [
+      for (final (column, value) in cells.indexed)
+        if (ranked && column == 0)
+          Row(
+            spacing: 10,
+            children: [
+              _ReportBadge(
+                '${_offset + index + 1}',
+                _view == _LiveReport.cosmetics ? _playerGold : _playerTeal,
+              ),
+              Expanded(
+                child: Text(
+                  value,
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+              ),
+            ],
+          )
+        else if (_view == _LiveReport.transactions &&
+            column == 3 &&
+            row[3] is num)
+          Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: _ReportBadge(
+              (row[3] as num) > 0 ? '+$value' : value,
+              (row[3] as num) < 0 ? _playerRed : _playerJade,
+            ),
+          )
+        else if (_view == _LiveReport.levels &&
+            _view.columns[visibleColumns[column]] == 'Clear %' &&
+            row[visibleColumns[column]] is num)
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 5,
+            children: [
+              Text(
+                '$value%',
+                textAlign: TextAlign.end,
+                style: _adminNumber.copyWith(color: _accent, letterSpacing: 0),
+              ),
+              ExcludeSemantics(
+                child: LinearProgressIndicator(
+                  value: ((row[visibleColumns[column]] as num) / 100).clamp(
+                    0.0,
+                    1.0,
+                  ),
+                  minHeight: 4,
+                  borderRadius: BorderRadius.circular(4),
+                  color: _playerJade,
+                  backgroundColor: _adminTableHeader,
+                ),
+              ),
+            ],
+          )
+        else if (row[visibleColumns[column]] is num)
+          Text(
+            value,
+            textAlign: TextAlign.end,
+            style: _adminNumber.copyWith(letterSpacing: 0),
+          )
+        else
+          Text(value),
+    ];
   }
 
   @override
@@ -590,76 +717,39 @@ class _LiveReportsState extends State<_LiveReports> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 14,
         children: [
-          _ReportingHero(
-            title: switch (widget.section) {
-              'Economy Reports' => 'Economy Analytics',
-              'Player Reports' => 'Player Analytics',
-              'Learning Reports' => 'Learning Analytics',
-              _ => 'Reports & Analytics',
-            },
-            description: _view.economy
-                ? 'Explore confirmed EcoCoins activity and cosmetic ownership.'
-                : 'Review player participation, campaign performance, and learning evidence.',
-            economy: _view.economy,
-          ),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              OutlinedButton.icon(
-                onPressed: () => widget.openSection(
-                  _view.economy ? 'Game Reports' : 'Economy Reports',
-                ),
-                label: Text(
-                  _view.economy ? 'Game Sessions' : 'Economy Analytics',
-                ),
-                icon: const Icon(Icons.analytics_outlined, size: 17),
-              ),
-              PopupMenuButton<String>(
-                tooltip: 'Other reports',
-                onSelected: widget.openSection,
-                itemBuilder: (_) => const [
-                  PopupMenuItem(
-                    value: 'Game Reports',
-                    child: Text('Game Sessions'),
-                  ),
-                  PopupMenuItem(
-                    value: 'Player Reports',
-                    child: Text('Player Analytics'),
-                  ),
-                  PopupMenuItem(
-                    value: 'Learning Reports',
-                    child: Text('Learning Analytics'),
-                  ),
-                ],
-              ),
-              if (widget.section == 'Learning Reports')
-                OutlinedButton(
-                  onPressed: widget.openArchive,
-                  child: const Text('View Eco Archive analytics'),
-                ),
-              OutlinedButton.icon(
-                onPressed: page == null || _exporting ? null : _export,
-                icon: const Icon(Icons.file_download_outlined, size: 17),
-                label: Text(_exporting ? 'Exporting…' : 'Export'),
-              ),
-              OutlinedButton.icon(
-                onPressed: page == null ? null : () => _print(page),
-                icon: const Icon(Icons.print_outlined, size: 17),
-                label: const Text('Print'),
-              ),
-            ],
-          ),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
+          if (!widget.embedded) ...[
+            _ReportNavigation(
+              section: widget.section,
+              open: widget.openSection,
+            ),
+            _ReportingHero(
+              title: switch (widget.section) {
+                'Economy Reports' => 'Economy Analytics',
+                'Player Reports' => 'Player Analytics',
+                'Learning Reports' => 'Learning Analytics',
+                _ => 'Reports & Analytics',
+              },
+              description: _view.economy
+                  ? 'Explore confirmed EcoCoins activity and cosmetic ownership.'
+                  : 'Review player participation, campaign performance, and learning evidence.',
+              economy: _view.economy,
+              mascotAsset: switch (widget.section) {
+                'Player Reports' => 'assets/expedition/players/directory.webp',
+                'Learning Reports' => 'assets/expedition/games/mascot-scientist.png',
+                _ => null,
+              },
+            ),
+          ],
+          _ReportControlGroup(
             children: [
               for (final view in _views)
-                ChoiceChip(
-                  label: Text(view.title),
+                _AdminTabChip(
+                  identifier: 'report-view-${view.name}',
+                  chipKey: ValueKey('report-view-${view.name}'),
+                  label: view.title,
                   selected: view == _view,
-                  onSelected: (_) {
+                  secondary: true,
+                  onSelected: () {
                     if (view == _view) return;
                     setState(() {
                       if (view == _LiveReport.coverage) _category = null;
@@ -672,7 +762,7 @@ class _LiveReportsState extends State<_LiveReports> {
           ),
           FutureBuilder<List<_GameJson>>(
             future: _catalog,
-            builder: (_, catalog) => _filters(catalog.data ?? const []),
+            builder: (_, catalog) => _filters(catalog.data ?? const [], page),
           ),
           Text(
             [
@@ -681,7 +771,11 @@ class _LiveReportsState extends State<_LiveReports> {
             ].where((line) => line.isNotEmpty).join(' · '),
             style: const TextStyle(color: _muted),
           ),
-          if (page != null && page.metrics.isNotEmpty) _metrics(page.metrics),
+          if (page != null &&
+              page.metrics.isNotEmpty &&
+              _view != _LiveReport.levels &&
+              (!_view.economy || _view == _LiveReport.transactions))
+            _metrics(page.metrics),
           if (page == null)
             if (snapshot.connectionState == ConnectionState.done)
               _ReportUnavailable(
@@ -694,17 +788,27 @@ class _LiveReportsState extends State<_LiveReports> {
             else
               const LinearProgressIndicator()
           else
-            _PlayerPanelSurface(
-              child: _ReportBody(
-                title: _view.title,
-                subtitle: _view.dated
-                    ? 'Records matching the applied filters'
-                    : _dateLabel,
-                icon: Icons.analytics_outlined,
+            _AdminSurface(
+              raised: true,
+              child: Padding(
+                padding: const EdgeInsets.all(14),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
-                  spacing: 8,
+                  spacing: 12,
                   children: [
+                    _PlayerPanelTitle(
+                      switch (_view) {
+                        _LiveReport.transactions => 'EcoCoins ledger',
+                        _LiveReport.economyTrend => 'EcoCoins activity by day',
+                        _LiveReport.cosmetics => 'Cosmetics by purchases',
+                        _LiveReport.ownership => 'Cosmetics by owners acquired',
+                        _LiveReport.games => 'Campaign results by game',
+                        _LiveReport.levels => 'Campaign results by level',
+                        _ => _view.title,
+                      },
+                      _view.icon,
+                      color: _view.economy ? _playerGold : _playerJade,
+                    ),
                     if (const [
                           _LiveReport.registrations,
                           _LiveReport.participation,
@@ -739,11 +843,23 @@ class _LiveReportsState extends State<_LiveReports> {
                       ),
                     _ReportTable(
                       labels: _columns(_view),
-                      flex: [for (final _ in _view.visibleColumns) 1],
+                      flex: switch (_view) {
+                        _LiveReport.transactions => const [2, 2, 2, 1],
+                        _LiveReport.cosmetics => const [3, 1, 1],
+                        _LiveReport.ownership => const [3, 1],
+                        _ => [for (final _ in _view.visibleColumns) 1],
+                      },
+                      trailingColumns: {
+                        for (final (i, column) in _view.visibleColumns.indexed)
+                          if (_view == _LiveReport.transactions &&
+                                  column == 3 ||
+                              page.rows.any((row) => row[column] is num))
+                            i,
+                      },
                       minimum: _view.visibleColumns.length * 112,
                       rows: [
-                        for (final row in page.rows)
-                          [for (final value in _cells(_view, row)) Text(value)],
+                        for (final (index, row) in page.rows.indexed)
+                          _tableCells(row, index),
                       ],
                       emptyState: const Text(
                         'No records match the applied filters.',

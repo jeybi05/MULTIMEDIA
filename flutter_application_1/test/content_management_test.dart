@@ -9,6 +9,280 @@ import 'package:http/testing.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 void main() {
+  testWidgets('admin bell opens the inbox and sends a player notification', (
+    tester,
+  ) async {
+    setViewport(tester);
+    Map<String, Object?>? sent;
+    final client = (await tester.runAsync(
+      () async => makeClient((request) {
+        switch (request.url.path.split('/').last) {
+          case 'ecosort_notifications':
+            expect(jsonDecode(request.body), {'inbox': 'admin'});
+            return [
+              {
+                'id': 'game:1',
+                'title': 'Level cleared',
+                'body': 'Sorting Basics',
+                'is_read': false,
+                'created_at': '2026-12-02T00:00:00Z',
+              },
+            ];
+          case 'ecosort_notify_players':
+            sent = jsonDecode(request.body) as Map<String, Object?>;
+            return 1;
+          default:
+            return {};
+        }
+      }),
+    ))!;
+    addTearDown(client.dispose);
+    await tester.pumpWidget(
+      MaterialApp(home: AdminDashboard(supabase: client)),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Notifications'));
+    await tester.pumpAndSettle();
+    expect(find.text('Level cleared'), findsOneWidget);
+    await tester.tap(find.text('Notify players'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Player account UUID'),
+      'a0000000-0000-4000-8000-000000000001',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Title'),
+      'Training update',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Message'),
+      'The maze practice guide is ready.',
+    );
+    await tester.tap(find.text('Send notification'));
+    await tester.pumpAndSettle();
+    expect(
+      sent,
+      containsPair('target_player', 'a0000000-0000-4000-8000-000000000001'),
+    );
+    expect(sent, containsPair('title', 'Training update'));
+    expect(find.text('Notifications'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('player signs in and submits a bug from Contact', (tester) async {
+    setViewport(tester);
+    const playerId = 'a0000000-0000-4000-8000-000000000001';
+    const reportId = 'a0000000-0000-4000-8000-000000000002';
+    Map<String, Object?>? submitted;
+    final client = (await tester.runAsync(
+      () async => makeClient((request) {
+        if (request.url.path.endsWith('/auth/v1/token')) {
+          return {
+            'access_token': 'test-player-session',
+            'refresh_token': 'test-player-refresh',
+            'token_type': 'bearer',
+            'expires_in': 3600,
+            'user': {
+              'id': playerId,
+              'aud': 'authenticated',
+              'email': 'player@example.test',
+              'app_metadata': {},
+              'user_metadata': {},
+              'created_at': '2026-12-01T00:00:00Z',
+            },
+          };
+        }
+        if (request.url.path.endsWith('/ecosort_support_submit')) {
+          expect(
+            request.headers['authorization'],
+            'Bearer test-player-session',
+          );
+          submitted = jsonDecode(request.body) as Map<String, Object?>;
+          return reportId;
+        }
+        return {};
+      }),
+    ))!;
+    addTearDown(client.dispose);
+    await tester.pumpWidget(
+      MaterialApp(home: PublicHomePage(supabase: client, autoAnimate: false)),
+    );
+    await tester.pumpAndSettle();
+
+    final bug = find.text('Report a Bug');
+    await tester.ensureVisible(bug);
+    await tester.tap(bug);
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Player email'),
+      'player@example.test',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Password'),
+      'test-password',
+    );
+    await tester.tap(find.text('Sign in'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Send report'));
+    await tester.pumpAndSettle();
+    expect(submitted, isNull);
+    expect(find.text('Enter 5–100 characters.'), findsOneWidget);
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Subject'),
+      'Maze controls freeze',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'What happened?'),
+      'Controls did not respond after pausing the maze.',
+    );
+    await tester.tap(find.text('Send report'));
+    await tester.pumpAndSettle();
+    expect(submitted, containsPair('report_kind', 'bug'));
+    expect(submitted, containsPair('expected_player', playerId));
+    expect(submitted?['request_key'], matches(RegExp(r'^[a-f0-9-]{36}$')));
+    expect(submitted, isNot(contains('password')));
+    expect(find.text(reportId), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('Support keeps separate queues and refreshes review history', (
+    tester,
+  ) async {
+    setViewport(tester);
+    const id = 'a0000000-0000-4000-8000-000000000002';
+    var status = 'new';
+    String? reply;
+    Map<String, Object?>? reviewed;
+    final client = (await tester.runAsync(
+      () async => makeClient((request) {
+        final path = request.url.path.split('/').last;
+        final report = {
+          'id': id,
+          'title': 'Maze controls freeze',
+          'reporter': 'reef_explorer',
+          'game': 'maze',
+          'status': status,
+          'revision': status == 'new' ? 1 : 2,
+          'submitted_at': '2026-12-01T12:00:00Z',
+          'details': 'Controls did not respond after pausing the maze.',
+        };
+        switch (path) {
+          case 'ecosort_support_admin_queue':
+            final args = jsonDecode(request.body) as Map;
+            return {
+              'rows': [if (args['queue_kind'] == 'bug') report],
+              'hasMore': false,
+            };
+          case 'ecosort_support_admin_detail':
+            return {
+              'report': report,
+              'history': [
+                if (reviewed != null)
+                  {
+                    'from_status': 'new',
+                    'to_status': 'reviewing',
+                    'note': reviewed!['review_note'],
+                    'recorded_at': '2026-12-01T12:01:00Z',
+                    'actor': 'admin',
+                  },
+              ],
+            };
+          case 'ecosort_support_admin_review':
+            reviewed = jsonDecode(request.body) as Map<String, Object?>;
+            status = reviewed!['next_status'] as String;
+            return 2;
+          case 'ecosort_support_thread':
+            return {
+              'report': report,
+              'messages': [
+                {
+                  'id': 1,
+                  'sender': 'player',
+                  'body': 'It happened again.',
+                  'created_at': '2026-12-01T12:02:00Z',
+                },
+                if (reply != null)
+                  {
+                    'id': 2,
+                    'sender': 'support',
+                    'body': reply,
+                    'created_at': '2026-12-01T12:03:00Z',
+                  },
+              ],
+            };
+          case 'ecosort_support_reply':
+            final args = jsonDecode(request.body) as Map;
+            expect(args['report_id'], id);
+            expect(args['request_key'], matches(RegExp(r'^[a-f0-9-]{36}$')));
+            reply = args['message'] as String;
+            return 2;
+          default:
+            return {};
+        }
+      }),
+    ))!;
+    addTearDown(client.dispose);
+    await tester.pumpWidget(
+      MaterialApp(home: AdminDashboard(supabase: client)),
+    );
+    await tester.pumpAndSettle();
+    final settings = find.text('System Settings');
+    await tester.ensureVisible(settings);
+    await tester.tap(settings);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Support'));
+    await tester.pumpAndSettle();
+    expect(find.text('No reports match the selected filters.'), findsOneWidget);
+    await tester.tap(
+      find.byKey(const ValueKey('admin-section-support-Bug Reports')),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Maze controls freeze'), findsOneWidget);
+    await tester.tap(find.text('Review'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Choose action'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Start Review').last);
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Internal review note'),
+      'Reproduced on the test emulator.',
+    );
+    final save = find.text('Save review');
+    await tester.ensureVisible(save);
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    expect(reviewed, {
+      'report_id': id,
+      'expected_revision': 1,
+      'next_status': 'reviewing',
+      'review_note': 'Reproduced on the test emulator.',
+    });
+    expect(
+      find.textContaining('Reproduced on the test emulator.'),
+      findsOneWidget,
+    );
+    expect(find.text('New → In Review'), findsOneWidget);
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Open conversation'));
+    await tester.pumpAndSettle();
+    expect(find.text('It happened again.'), findsOneWidget);
+    expect(
+      find.textContaining('Reproduced on the test emulator.'),
+      findsNothing,
+    );
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Reply visible to the player'),
+      'Thanks for the update.',
+    );
+    await tester.tap(find.text('Send reply'));
+    await tester.pumpAndSettle();
+    expect(reply, 'Thanks for the update.');
+    expect(find.text('Thanks for the update.'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('App Versions reads the release and opens Downloads', (
     tester,
   ) async {
@@ -242,18 +516,17 @@ void setViewport(WidgetTester tester) {
   addTearDown(tester.view.resetDevicePixelRatio);
 }
 
-SupabaseClient makeClient(
-  Map<String, Object?> Function(http.Request) respond,
-) => SupabaseClient(
-  'https://test.example',
-  'sb_publishable_test',
-  authOptions: const AuthClientOptions(autoRefreshToken: false),
-  httpClient: MockClient(
-    (request) async => http.Response(
-      jsonEncode(respond(request)),
-      200,
-      headers: {'content-type': 'application/json'},
-      request: request,
-    ),
-  ),
-);
+SupabaseClient makeClient(Object? Function(http.Request) respond) =>
+    SupabaseClient(
+      'https://test.example',
+      'sb_publishable_test',
+      authOptions: const AuthClientOptions(autoRefreshToken: false),
+      httpClient: MockClient(
+        (request) async => http.Response(
+          jsonEncode(respond(request)),
+          200,
+          headers: {'content-type': 'application/json'},
+          request: request,
+        ),
+      ),
+    );

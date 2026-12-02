@@ -726,6 +726,17 @@ class _EcoShopScreenState extends State<EcoShopScreen> {
       if (!_walletPurchasesOnly || row.type == EcoTransactionType.purchase)
         EcoTransactionCard(
           row: row,
+          artwork: switch (row.type == EcoTransactionType.purchase
+              ? widget.store.offer(row.source) ?? itemsById[row.source]
+              : null) {
+            final item? => FittedBox(
+              child: SizedBox.square(
+                dimension: 90,
+                child: _CardArtwork(item, widget.player),
+              ),
+            ),
+            null => null,
+          },
           dateLabel: MaterialLocalizations.of(context)
               .formatMediumDate(row.at.toLocal()),
         ),
@@ -1115,7 +1126,7 @@ class _ActiveLoadoutCard extends StatelessWidget {
               SizedBox(
                 width: 68,
                 height: 68,
-                child: ExplorerMascot(height: 68, outfit: outfit?.art),
+                child: ExplorerMascot(height: 68, cosmetic: outfit),
               ),
               const SizedBox(width: 8),
               ExplorerPortrait(
@@ -1371,6 +1382,14 @@ class _CardArtwork extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final artwork = item.offerArt;
+    if (item.mascotOverlay) {
+      return LayoutBuilder(
+        builder: (context, bounds) => ExplorerMascot(
+          height: bounds.maxHeight,
+          cosmetic: item,
+        ),
+      );
+    }
     return artwork == null
         ? _bundled()
         : Image.network(
@@ -1421,8 +1440,8 @@ class CosmeticPreview extends StatelessWidget {
   Widget build(BuildContext context) {
     final art = item.art;
     if (art != null) {
-      return Image.asset(
-        art,
+      return Image(
+        image: cosmeticImage(art),
         fit: item.slot == EquipmentSlot.mascotOutfit
             ? BoxFit.contain
             : BoxFit.cover,
@@ -1523,6 +1542,7 @@ class _FittingPreview extends StatelessWidget {
         reducedMotion: true,
         training: true,
         binSkin: item.slot == EquipmentSlot.catcherBinSkin ? item.id : null,
+        binArtwork: item.binArtwork,
         background:
             item.slot == EquipmentSlot.catcherBackground && !item.included
             ? item.art
@@ -1535,6 +1555,7 @@ class _FittingPreview extends StatelessWidget {
     EquipmentSlot.avatarBorder => Center(
       child: ExplorerPortrait(
         asset: player.avatarAsset,
+        frame: item.art,
         size: 126,
         borderColor: item.color ?? GameColors.gold,
         radius: 25,

@@ -42,6 +42,7 @@ extension _QuizManagementPage on _AdminDashboardState {
     String subtitle, {
     List<Widget> actions = const [],
     List<(String, String)> metrics = const [],
+    String mascotAsset = 'assets/expedition/games/mascot-scientist.png',
   }) => _GameCinematicHero(
     eyebrow: 'ECO QUIZ EDUCATIONAL REPOSITORY',
     title: title,
@@ -49,7 +50,7 @@ extension _QuizManagementPage on _AdminDashboardState {
     gradientColors: _GameThemeSpec.of(_ManagedGame.quiz).gradientColors,
     accent: _GameThemeSpec.of(_ManagedGame.quiz).accent,
     backdropAsset: 'assets/expedition/games/quiz-lab.jpg',
-    mascotAsset: 'assets/expedition/games/mascot-scientist.png',
+    mascotAsset: mascotAsset,
     bannerArt: 'assets/expedition/games/quiz-lab.jpg',
     badges: [
       _GameSourceBadge(
@@ -860,6 +861,7 @@ extension _QuizManagementPage on _AdminDashboardState {
         _quizBanner(
           'Quiz topics',
           'Browse the question bank by learning topic.',
+          mascotAsset: 'assets/expedition/players/records.webp',
           metrics: [
             ('Learning topics', '${_quizTopics.length}'),
             ('Published questions', '$totalPublished'),
@@ -1068,6 +1070,7 @@ extension _QuizManagementPage on _AdminDashboardState {
         _quizBanner(
           'Quiz level assignments',
           'Review the published questions eligible for each level.',
+          mascotAsset: 'assets/expedition/shop/mascot-rainforest.png',
           metrics: [
             ('Quiz stages', '${quizStages.length}'),
             ('Quiz levels', '${quizLevels.length}'),

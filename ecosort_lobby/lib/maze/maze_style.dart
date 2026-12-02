@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../economy/cosmetic_catalog.dart';
+
 import '../models/maze_material.dart';
 import '../theme/game_theme.dart';
 
@@ -61,18 +63,21 @@ class MaterialLabel extends StatelessWidget {
 }
 
 class MazeScenery extends StatelessWidget {
-  const MazeScenery(this.asset, {super.key});
+  const MazeScenery(this.asset, {this.fallback, super.key});
   final String asset;
+  final String? fallback;
   @override
   Widget build(BuildContext context) => Stack(
     fit: StackFit.expand,
     children: [
       const ColoredBox(color: Color(0xFF1E3824)),
-      Image.asset(
-        asset,
+      Image(
+        image: cosmeticImage(asset),
         fit: BoxFit.cover,
         excludeFromSemantics: true,
-        errorBuilder: (_, _, _) => const SizedBox.shrink(),
+        errorBuilder: (_, _, _) => fallback == null || fallback == asset
+            ? const SizedBox.shrink()
+            : Image.asset(fallback!, fit: BoxFit.cover),
       ),
       const DecoratedBox(
         decoration: BoxDecoration(

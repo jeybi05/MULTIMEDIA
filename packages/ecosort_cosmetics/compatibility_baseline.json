@@ -1,0 +1,167 @@
+{
+  "baseline_version": 1,
+  "categories": {
+    "catcherBinSkin": {
+      "renderer": "fourBundledSprites",
+      "slots": [
+        "green",
+        "blue",
+        "amber",
+        "red"
+      ],
+      "fallback": "bins-classic",
+      "source_sizes": [
+        [
+          320,
+          320
+        ],
+        [
+          290,
+          290
+        ]
+      ],
+      "placement": "bottomCenter",
+      "opening": [
+        0.012,
+        0.805,
+        0.226,
+        0.165
+      ],
+      "horizontal_step": 0.25,
+      "visual_size": [
+        0.234,
+        0.172
+      ]
+    },
+    "catcherBackground": {
+      "renderer": "catcherScenery",
+      "slots": [
+        "scenery"
+      ],
+      "fallback": "arena-classic",
+      "placement": "coverTopCenter"
+    },
+    "mazeTheme": {
+      "renderer": "mazeTint",
+      "slots": [],
+      "shared_assets": [
+        "assets/art/maze/hedge.png",
+        "assets/art/maze/living-maze.jpg",
+        "assets/art/maze/garden.jpg",
+        "assets/art/maze/coast.jpg",
+        "assets/art/maze/research.jpg",
+        "assets/art/maze/mastery.jpg"
+      ],
+      "fallback": "maze-classic",
+      "preview_fixture": [
+        7,
+        5
+      ]
+    },
+    "mascotOutfit": {
+      "renderer": "mascotSprite",
+      "slots": [
+        "sprite"
+      ],
+      "fallback": "mascot-classic",
+      "overlay_canvas": [
+        980,
+        1220
+      ]
+    },
+    "playerAvatar": {
+      "renderer": "portrait",
+      "slots": [
+        "portrait"
+      ],
+      "fallback": "mika",
+      "placement": "centerCover"
+    },
+    "avatarBorder": {
+      "renderer": "borderColor",
+      "slots": [],
+      "fallback": "border-classic"
+    },
+    "profileBanner": {
+      "renderer": "banner",
+      "slots": [
+        "banner"
+      ],
+      "fallback": "banner-tropical",
+      "placement": "centerCover"
+    },
+    "playerTitle": {
+      "renderer": "titleText",
+      "slots": [],
+      "fallback": "title-none"
+    }
+  },
+  "honor_rewards": {
+    "B06": [
+      "title-sorter"
+    ],
+    "C06": [
+      "title-pathfinder"
+    ],
+    "D03": [
+      "title-scholar"
+    ],
+    "H03": [
+      "title-master",
+      "avatar-ecologist"
+    ]
+  },
+  "items": [
+    {"id":"bins-classic","category":"catcherBinSkin","name":"Classic Trash Bins","price":null,"included":true,"reward_level":null,"runtime":{"green":"assets/art/arena/bin_green.png","blue":"assets/art/arena/bin_blue.png","amber":"assets/art/arena/bin_amber.png","red":"assets/art/arena/bin_red.png"}},
+    {"id":"bins-nature","category":"catcherBinSkin","name":"Nature Collection","price":500,"included":false,"reward_level":null,"runtime":{"green":"assets/art/gear/bins-nature-green.png","blue":"assets/art/gear/bins-nature-blue.png","amber":"assets/art/gear/bins-nature-amber.png","red":"assets/art/gear/bins-nature-red.png"}},
+    {"id":"bins-tech","category":"catcherBinSkin","name":"Smart Tech Collection","price":1500,"included":false,"reward_level":null,"runtime":{"green":"assets/art/gear/bins-tech-green.png","blue":"assets/art/gear/bins-tech-blue.png","amber":"assets/art/gear/bins-tech-amber.png","red":"assets/art/gear/bins-tech-red.png"}},
+    {"id":"bins-gold","category":"catcherBinSkin","name":"Golden Collection","price":3000,"included":false,"reward_level":null,"runtime":{"green":"assets/art/gear/bins-gold-green.png","blue":"assets/art/gear/bins-gold-blue.png","amber":"assets/art/gear/bins-gold-amber.png","red":"assets/art/gear/bins-gold-red.png"}},
+    {"id":"arena-classic","category":"catcherBackground","name":"Tropical Outpost","price":null,"included":true,"reward_level":null,"runtime":{"scenery":"assets/art/arena/shaft.webp"}},
+    {"id":"arena-rainforest","category":"catcherBackground","name":"Rainforest Sanctuary","price":800,"included":false,"reward_level":null,"runtime":{"scenery":"assets/art/gear/arena-rainforest.jpg"}},
+    {"id":"arena-future","category":"catcherBackground","name":"Future Eco City","price":1500,"included":false,"reward_level":null,"runtime":{"scenery":"assets/art/gear/arena-future.jpg"}},
+    {"id":"arena-midnight","category":"catcherBackground","name":"Midnight Expedition","price":2000,"included":false,"reward_level":null,"runtime":{"scenery":"assets/art/gear/arena-midnight.jpg"}},
+    {"id":"arena-ocean","category":"catcherBackground","name":"Ocean Research Station","price":2500,"included":false,"reward_level":null,"runtime":{"scenery":"assets/art/gear/arena-ocean.jpg"}},
+    {"id":"maze-classic","category":"mazeTheme","name":"Classic Garden Maze","price":null,"included":true,"reward_level":null,"runtime":{},"color":"0xff28471f"},
+    {"id":"maze-ancient","category":"mazeTheme","name":"Ancient Forest Maze","price":1000,"included":false,"reward_level":null,"runtime":{},"color":"0xff546829"},
+    {"id":"maze-lab","category":"mazeTheme","name":"Eco Laboratory Maze","price":1800,"included":false,"reward_level":null,"runtime":{},"color":"0xff295761"},
+    {"id":"maze-ocean","category":"mazeTheme","name":"Ocean Sanctuary Maze","price":2500,"included":false,"reward_level":null,"runtime":{},"color":"0xff336e82"},
+    {"id":"maze-emerald","category":"mazeTheme","name":"Emerald Nature Reserve","price":3000,"included":false,"reward_level":null,"runtime":{},"color":"0xff277b46"},
+    {"id":"mascot-classic","category":"mascotOutfit","name":"Classic Explorer","price":null,"included":true,"reward_level":null,"runtime":{"sprite":"assets/mascot/explorer.png"}},
+    {"id":"mascot-ocean","category":"mascotOutfit","name":"Ocean Explorer","price":1500,"included":false,"reward_level":null,"runtime":{"sprite":"assets/art/gear/mascot-ocean.png"}},
+    {"id":"mascot-rainforest","category":"mascotOutfit","name":"Rainforest Guardian","price":2000,"included":false,"reward_level":null,"runtime":{"sprite":"assets/art/gear/mascot-rainforest.png"}},
+    {"id":"mascot-coastal","category":"mascotOutfit","name":"Coastal Researcher","price":2500,"included":false,"reward_level":null,"runtime":{"sprite":"assets/art/gear/mascot-coastal.png"}},
+    {"id":"mika","category":"playerAvatar","name":"Mika","price":null,"included":true,"reward_level":null,"runtime":{"portrait":"assets/art/mika.webp"}},
+    {"id":"kai","category":"playerAvatar","name":"Kai","price":null,"included":true,"reward_level":null,"runtime":{"portrait":"assets/art/profile/avatar_kai.jpg"}},
+    {"id":"amara","category":"playerAvatar","name":"Amara","price":null,"included":true,"reward_level":null,"runtime":{"portrait":"assets/art/profile/avatar_amara.jpg"}},
+    {"id":"mateo","category":"playerAvatar","name":"Mateo","price":null,"included":true,"reward_level":null,"runtime":{"portrait":"assets/art/profile/avatar_mateo.jpg"}},
+    {"id":"lin","category":"playerAvatar","name":"Lin","price":null,"included":true,"reward_level":null,"runtime":{"portrait":"assets/art/profile/avatar_lin.jpg"}},
+    {"id":"avatar-ranger","category":"playerAvatar","name":"Botanical Ranger Portrait","price":900,"included":false,"reward_level":null,"runtime":{"portrait":"assets/art/gear/avatar-ranger.jpg"}},
+    {"id":"avatar-ecologist","category":"playerAvatar","name":"Master Ecologist Portrait","price":null,"included":false,"reward_level":null,"runtime":{"portrait":"assets/art/gear/avatar-ecologist.jpg"},"unlock":"Master Recycler honor"},
+    {"id":"border-classic","category":"avatarBorder","name":"Classic Explorer","price":null,"included":true,"reward_level":null,"runtime":{},"color":"0xfff3b750"},
+    {"id":"border-emerald","category":"avatarBorder","name":"Emerald","price":300,"included":false,"reward_level":null,"runtime":{},"color":"0xff62e6a3"},
+    {"id":"border-sapphire","category":"avatarBorder","name":"Sapphire","price":500,"included":false,"reward_level":null,"runtime":{},"color":"0xff71c5ff"},
+    {"id":"border-amethyst","category":"avatarBorder","name":"Amethyst","price":800,"included":false,"reward_level":null,"runtime":{},"color":"0xffd29cff"},
+    {"id":"border-golden","category":"avatarBorder","name":"Golden","price":1500,"included":false,"reward_level":null,"runtime":{},"color":"0xffffd565"},
+    {"id":"border-legendary","category":"avatarBorder","name":"Legendary","price":3000,"included":false,"reward_level":null,"runtime":{},"color":"0xfff5e1a5"},
+    {"id":"banner-tropical","category":"profileBanner","name":"Tropical Expedition","price":null,"included":true,"reward_level":null,"runtime":{"banner":"assets/art/profile/hq_hero.jpg"}},
+    {"id":"banner-rainforest","category":"profileBanner","name":"Rainforest Sanctuary","price":550,"included":false,"reward_level":null,"runtime":{"banner":"assets/art/maze/living-maze.jpg"}},
+    {"id":"banner-ocean","category":"profileBanner","name":"Ocean Guardian","price":750,"included":false,"reward_level":null,"runtime":{"banner":"assets/art/home/lagoon.jpg"}},
+    {"id":"banner-lab","category":"profileBanner","name":"Environmental Laboratory","price":1100,"included":false,"reward_level":null,"runtime":{"banner":"assets/art/arena/inspection_lab.jpg"}},
+    {"id":"title-none","category":"playerTitle","name":"No cosmetic title","price":null,"included":true,"reward_level":null,"runtime":{}},
+    {"id":"title-forest","category":"playerTitle","name":"Forest Defender","price":300,"included":false,"reward_level":null,"runtime":{}},
+    {"id":"title-ocean","category":"playerTitle","name":"Ocean Protector","price":650,"included":false,"reward_level":null,"runtime":{}},
+    {"id":"title-sorter","category":"playerTitle","name":"Sorting Specialist","price":null,"included":false,"reward_level":null,"runtime":{},"unlock":"Sorting Depot achievement reward"},
+    {"id":"title-pathfinder","category":"playerTitle","name":"Maze Pathfinder","price":null,"included":false,"reward_level":null,"runtime":{},"unlock":"Living Maze achievement reward"},
+    {"id":"title-scholar","category":"playerTitle","name":"Eco Scholar","price":null,"included":false,"reward_level":null,"runtime":{},"unlock":"Field Laboratory achievement reward"},
+    {"id":"title-master","category":"playerTitle","name":"Master Recycler","price":null,"included":false,"reward_level":null,"runtime":{},"unlock":"Master Recycler honor"},
+    {"id":"border-explorer","category":"avatarBorder","name":"Explorer Profile Border","price":null,"included":false,"reward_level":2,"runtime":{},"color":"0xffbdd892","unlock":"Reach Level 2"},
+    {"id":"avatar-diver","category":"playerAvatar","name":"Coastal Diver Portrait","price":null,"included":false,"reward_level":3,"runtime":{"portrait":"assets/art/gear/avatar-diver.jpg"},"color":"0xffadf3ce","unlock":"Reach Level 3"},
+    {"id":"mascot-forest","category":"mascotOutfit","name":"Forest Ranger","price":null,"included":false,"reward_level":5,"runtime":{"sprite":"assets/art/gear/mascot-forest.png"},"color":"0xffadf3ce","unlock":"Reach Level 5"},
+    {"id":"mascot-ocean-guardian","category":"mascotOutfit","name":"Ocean Guardian","price":null,"included":false,"reward_level":7,"runtime":{"sprite":"assets/art/gear/mascot-ocean-guardian.png"},"color":"0xffadf3ce","unlock":"Reach Level 7"},
+    {"id":"mascot-scientist","category":"mascotOutfit","name":"Eco Scientist","price":null,"included":false,"reward_level":9,"runtime":{"sprite":"assets/art/gear/mascot-scientist.png"},"color":"0xffadf3ce","unlock":"Reach Level 9"},
+    {"id":"banner-expedition","category":"profileBanner","name":"Golden Expedition Banner","price":null,"included":false,"reward_level":12,"runtime":{"banner":"assets/art/leaderboard/records_hall_hero.jpg"},"color":"0xffadf3ce","unlock":"Reach Level 12"},
+    {"id":"mascot-golden-protector","category":"mascotOutfit","name":"Golden Protector","price":null,"included":false,"reward_level":15,"runtime":{"sprite":"assets/art/gear/mascot-golden-protector.png"},"color":"0xffadf3ce","unlock":"Reach Level 15"},
+    {"id":"border-aurora","category":"avatarBorder","name":"Aurora Profile Border","price":null,"included":false,"reward_level":18,"runtime":{},"color":"0xffadf3ce","unlock":"Reach Level 18"},
+    {"id":"mascot-legend","category":"mascotOutfit","name":"Legendary Guardian","price":null,"included":false,"reward_level":21,"runtime":{"sprite":"assets/art/gear/mascot-legend.png"},"color":"0xffadf3ce","unlock":"Reach Level 21"}
+  ]
+}

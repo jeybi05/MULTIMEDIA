@@ -1,18 +1,20 @@
 name: ecosort
 description: An original coastal restoration game lobby for Android.
 publish_to: 'none'
-version: 0.1.0+1
+version: 0.1.1+2
 
 environment:
   sdk: ^3.13.7
 
 dependencies:
+  ecosort_cosmetics:
+    path: ../packages/ecosort_cosmetics
   flutter:
     sdk: flutter
+  http: ^1.6.0
   supabase: ^2.16.5
 
 dev_dependencies:
-  http: ^1.6.0
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0

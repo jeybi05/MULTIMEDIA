@@ -49,3 +49,4 @@ app.*.map.json
 /supabase.local.json
 /web/supabase.local.json
 /web/downloads/ecosort.apk
+/web/waste-model/

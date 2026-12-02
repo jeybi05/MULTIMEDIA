@@ -3,7 +3,7 @@ import 'dart:js_interop';
 
 import 'package:web/web.dart' as web;
 
-Future<String?> pickWasteImage() async {
+Future<String?> pickWasteImage({int maxBytes = 3 * 1024 * 1024}) async {
   final result = Completer<String?>();
   final input = web.HTMLInputElement()
     ..type = 'file'
@@ -27,10 +27,10 @@ Future<String?> pickWasteImage() async {
             'image/jpeg',
             'image/webp',
           }.contains(file.type) ||
-          file.size > 3 * 1024 * 1024) {
+          file.size > maxBytes) {
         result.completeError(
-          const FormatException(
-            'Choose a PNG, JPEG, or WebP image up to 3 MB.',
+          FormatException(
+            'Choose a PNG, JPEG, or WebP image up to ${maxBytes ~/ (1024 * 1024)} MiB.',
           ),
         );
         return;

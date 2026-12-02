@@ -320,18 +320,40 @@ bool _isWasteUpload(String path) => const [
   'data:image/webp;base64,',
 ].any(path.startsWith);
 
-Future<bool> _verifyWasteImage(String path) async {
+bool _matchesImageFormat(String image) {
+  final separator = image.indexOf(',');
+  if (separator < 0 || image.length < separator + 17) return false;
+  final header = base64Decode(image.substring(separator + 1, separator + 17));
+  return switch (image.substring(0, separator)) {
+    'data:image/png;base64' =>
+      String.fromCharCodes(header.take(8)) == '\x89PNG\r\n\x1a\n',
+    'data:image/jpeg;base64' =>
+      header[0] == 0xff && header[1] == 0xd8 && header[2] == 0xff,
+    'data:image/webp;base64' =>
+      String.fromCharCodes(header.take(4)) == 'RIFF' &&
+          String.fromCharCodes(header.skip(8)) == 'WEBP',
+    _ => false,
+  };
+}
+
+Future<bool> _verifyWasteImage(String path, {int? maxDimension}) async {
   if (!_isWasteUpload(path)) return _campaignArtworkAvailable(path);
   try {
     final bytes = base64Decode(path.substring(path.indexOf(',') + 1));
     if (bytes.length > 3 * 1024 * 1024) return false;
-    final buffer = await ImmutableBuffer.fromUint8List(bytes);
+    final source = inspectCosmeticSource(bytes);
+    if (maxDimension != null &&
+        (source.size.width > maxDimension ||
+            source.size.height > maxDimension)) {
+      return false;
+    }
+    final codec = await instantiateImageCodec(bytes, targetWidth: 64);
     try {
-      final descriptor = await ImageDescriptor.encoded(buffer);
-      descriptor.dispose();
+      if (codec.frameCount != 1) return false;
+      (await codec.getNextFrame()).image.dispose();
       return true;
     } finally {
-      buffer.dispose();
+      codec.dispose();
     }
   } on Exception {
     return false;

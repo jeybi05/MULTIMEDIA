@@ -1,5 +1,38 @@
 # EcoSort authentication integration
 
+## Player email confirmation
+
+Android can confirm a signup by entering the emailed one-time code in **Verify
+Email**. The screen also opens after an unconfirmed login and can resend a code
+for a pending signup. A verified code returns a Supabase player session and
+opens the same account flow as password login.
+
+The existing Supabase confirmation email can also be used. Copy its original
+confirmation link without opening it and paste it in the app. Android verifies
+it with the configured Supabase project and ignores its browser redirect.
+
+For hosted rollout, install an Android build with the code entry screen and
+keep email confirmation enabled. Where Supabase allows custom templates, the
+[code-only template](../supabase/templates/confirmation.html) is available.
+The hosted Free project rejected that template using default SMTP. Use
+**Resend confirmation** for an expired email and check signed-in Eco Shop access.
+
+### Public signup rollout
+
+Enable custom SMTP in the hosted project's
+[SMTP settings](https://supabase.com/dashboard/project/movpqzfzwdayqoseshxj/auth/smtp)
+using a transactional mail provider and a verified sender. Enter the SMTP
+credentials in Supabase. Apply the code-only **Confirm sign up** template after
+SMTP is active. Supabase's default sender is limited to pre-authorized
+addresses and does not support template changes on this Free project.
+[Supabase SMTP documentation](https://supabase.com/docs/guides/auth/auth-smtp)
+
+Test a signup with an address outside the Supabase team. Verify receipt,
+expired-code resend, and Android sign-in. With code-based signup, verification
+completes in Android. Any Auth emails that still use browser redirects need a
+working HTTPS callback in the hosted project's URL configuration before those
+flows are released.
+
 EcoSort opens with a cinematic Flutter splash, then routes into the local expedition flow. Welcome offers offline guest play, login, registration, and development privacy and terms information. Login includes email and password, password visibility, Remember me, and recovery. Create Account and the offline guest action sit directly below the submit area. Registration includes five validated inputs, a live strength meter, matching confirmation, and acknowledgement. Recovery validates the address and reports the service state.
 
 | Area | Implementation |

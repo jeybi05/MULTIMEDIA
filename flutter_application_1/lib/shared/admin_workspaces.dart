@@ -227,14 +227,48 @@ extension _AdminWorkspaces on _AdminDashboardState {
             ),
           ),
         ),
-        if (scene case final branding?)
+        if (scene case final branding?
+            when location.workspace != _AdminWorkspace.content)
           _AdminExpeditionHero(
             title: location.workspace.label,
             description: branding.$3,
             icon: location.workspace.icon,
             color: branding.$2,
             scene: branding.$1,
-            mascotAsset: branding.$4,
+            mascotAsset: switch (location.workspace) {
+              _AdminWorkspace.waste => switch (location.tab.module) {
+                _AdminModule.archive => 'assets/expedition/players/records.webp',
+                _ when location.tab.section == 'Categories' =>
+                  'assets/expedition/shop/mascot-rainforest.png',
+                _ => branding.$4,
+              },
+              _AdminWorkspace.shop => switch (location.tab.label) {
+                'EcoCoins' => 'assets/expedition/shop/mascot-golden-protector.png',
+                'Transactions' => 'assets/expedition/players/records.webp',
+                'Collections' => 'assets/expedition/shop/mascot-ocean.png',
+                'XP & Ranks' => 'assets/expedition/shop/mascot-legend.png',
+                _ => branding.$4,
+              },
+              _AdminWorkspace.challenges => switch (location.tab.label) {
+                'Hall of Honors' => 'assets/expedition/shop/mascot-legend.png',
+                'Reward Claims' => 'assets/expedition/shop/mascot-golden-protector.png',
+                _ => branding.$4,
+              },
+              _AdminWorkspace.leaderboards => switch (location.tab.label) {
+                'Overall' => 'assets/expedition/shop/mascot-golden-protector.png',
+                'Maze Waste Sorting' => _GameThemeSpec.of(_ManagedGame.maze).mascotAsset,
+                'Eco Quiz' => _GameThemeSpec.of(_ManagedGame.quiz).mascotAsset,
+                _ => branding.$4,
+              },
+              _AdminWorkspace.settings => switch (location.tab.label) {
+                'General' => 'assets/expedition/players/profile.webp',
+                'Support' => 'assets/expedition/players/directory.webp',
+                'App Versions' => 'assets/expedition/games/mascot-ocean-guardian.png',
+                'Audit Logs' => 'assets/expedition/players/records.webp',
+                _ => branding.$4,
+              },
+              _ => branding.$4,
+            },
             height: 133,
           ),
         if (location.tab.sections.isNotEmpty)

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import '../economy/cosmetic_catalog.dart';
 
 import '../../models/lobby_data.dart';
 import '../../theme/game_theme.dart';
@@ -37,7 +38,7 @@ class HallOfHonorsFlow extends StatefulWidget {
   final VoidCallback onOpenGuide;
   final VoidCallback onChanged;
   final VoidCallback? onOpenCollection;
-  final String? mascotOutfit;
+  final CosmeticItem? mascotOutfit;
 
   @override
   State<HallOfHonorsFlow> createState() => _HallOfHonorsFlowState();

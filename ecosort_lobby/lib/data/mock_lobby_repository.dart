@@ -108,16 +108,16 @@ class MockLobbyRepository
     final avatar = equippedCosmetic(economy, EquipmentSlot.playerAvatar);
     final banner = equippedCosmetic(economy, EquipmentSlot.profileBanner);
     final title = equippedCosmetic(economy, EquipmentSlot.playerTitle);
+    final frame = equippedCosmetic(economy, EquipmentSlot.avatarBorder);
     return LobbyData(
       economy: economy,
       player: PlayerSummary(
         displayName: savedProfile?.displayName ?? 'Mika Reyes',
         username: await sortingProgress?.readPlayerUsername(),
         avatarId: avatar?.id ?? savedProfile?.avatarId ?? 'mika',
-        avatarBorder: equippedCosmetic(
-          economy,
-          EquipmentSlot.avatarBorder,
-        )?.color,
+        avatarBorder: frame?.color,
+        avatarFrame: frame?.art,
+        equippedAvatarArt: avatar?.art,
         profileBanner: banner?.art,
         cosmeticTitle: title?.included == false ? title?.name : null,
         level: level,

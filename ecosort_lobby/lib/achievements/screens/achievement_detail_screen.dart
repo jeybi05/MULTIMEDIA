@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../economy/cosmetic_catalog.dart';
 import '../../economy/honor_entitlements.dart';
 import '../../expedition/expedition_ui.dart' show ExplorerMascot;
 import '../../profile/widgets/profile_widgets.dart';
@@ -27,7 +28,7 @@ class AchievementDetailScreen extends StatefulWidget {
   final Future<void> Function(String? achievementId) onToggleFeatured;
   final VoidCallback onContinueAction;
   final VoidCallback? onOpenCollection;
-  final String? mascotOutfit;
+  final CosmeticItem? mascotOutfit;
 
   @override
   State<AchievementDetailScreen> createState() =>
@@ -328,7 +329,7 @@ class _AchievementDetailScreenState extends State<AchievementDetailScreen> {
                         Center(
                           child: ExplorerMascot(
                             height: 92,
-                            outfit: widget.mascotOutfit,
+                            cosmetic: widget.mascotOutfit,
                           ),
                         ),
                         TextButton(

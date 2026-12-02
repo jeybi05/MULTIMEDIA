@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:ui' show SemanticsAction;
 
 import 'package:ecosort/data/local_sorting_progress.dart';
+import 'package:ecosort/data/player_identity_gateway.dart';
 import 'package:ecosort/expedition/auth_repository.dart';
 import 'package:ecosort/expedition/auth_screen.dart';
 import 'package:ecosort/expedition/expedition_app.dart';
@@ -17,6 +18,9 @@ import 'package:ecosort/settings/models/settings_enums.dart';
 import 'package:ecosort/settings/services/settings_controller.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:supabase/supabase.dart';
 
 class _Campaign implements SortingProgressStorage {
   _Campaign(this.fixture, this.id);
@@ -61,6 +65,9 @@ class _Storage implements ExpeditionStorage {
 }
 
 class _DeferredAuth extends Fake implements AuthRepository {
+  @override
+  Set<AuthCapability> get capabilities => {AuthCapability.signIn};
+
   final pending = Completer<AuthResult<RemoteSession>>();
   int submissions = 0;
 
@@ -70,6 +77,29 @@ class _DeferredAuth extends Fake implements AuthRepository {
     expect(request.email, 'explorer@example.test');
     expect(request.password, 'fixture password');
     return pending.future;
+  }
+}
+
+class _RecoveryAuth extends UnavailableAuthRepository {
+  int requests = 0;
+
+  @override
+  Future<AuthResult<void>> requestPasswordReset(String email) async {
+    expect(email, 'explorer@example.test');
+    requests++;
+    return const AuthSuccess(null);
+  }
+
+  @override
+  Future<AuthResult<void>> completePasswordReset(
+    String email,
+    String code,
+    String password,
+  ) async {
+    expect(email, 'explorer@example.test');
+    expect(code, '12345678');
+    expect(password, 'FixturePassword1!');
+    return const AuthSuccess(null);
   }
 }
 
@@ -137,6 +167,54 @@ Future<ExpeditionController> _newExplorer(_Storage fixture) async {
 }
 
 void main() {
+  test(
+    'returning player can retry a failed first lookup and skip setup',
+    () async {
+      final local = _Storage();
+      var offline = true;
+      final client = SupabaseClient(
+        'https://profiles.test',
+        'sb_publishable_test',
+        authOptions: const AuthClientOptions(autoRefreshToken: false),
+        httpClient: MockClient((request) async {
+          expect(jsonDecode(request.body), {'expected_player': 'returning'});
+          return offline
+              ? http.Response('{"message":"offline"}', 503, request: request)
+              : http.Response(
+                  '{"displayName":"Returning Diver","avatarId":"lin",'
+                  '"username":"returning","revision":1,"guideFinished":true}',
+                  200,
+                  request: request,
+                  headers: {'content-type': 'application/json'},
+                );
+        }),
+      );
+      addTearDown(client.dispose);
+      final controller = ExpeditionController(
+        storage: local,
+        campaignStorage: (id) => _Campaign(local, id),
+        accountStorage: (_) => _Storage(),
+        identityGateway: PlayerIdentityGateway(client),
+        authenticatedAccount: () => 'returning',
+        legacyId: 'demo-player',
+        guestPrefix: 'guest-d-',
+        loadSettings: () async {},
+        flushSettings: () async {},
+      );
+      addTearDown(controller.dispose);
+      await controller.bootstrap();
+      await expectLater(controller.openAccount('returning'), throwsStateError);
+      expect(controller.page, ExpeditionPage.welcome);
+      expect(controller.signedIn, false);
+      expect(local.campaigns['account-returning'], isNull);
+
+      offline = false;
+      await controller.openAccount('returning');
+      expect(controller.page, ExpeditionPage.lobby);
+      expect(controller.draftIdentity?.displayName, 'Returning Diver');
+    },
+  );
+
   test(
     'ending an auth session clears the account and keeps local saves separate',
     () async {
@@ -629,12 +707,33 @@ void main() {
       }
       await _press(tester, 'Forgot Password?');
       await _type(tester, 0, 'e@x.test');
-      await _press(tester, 'Send Reset Link');
+      await _press(tester, 'Send Recovery Code');
       expect(find.textContaining('No reset email was sent'), findsOneWidget);
       await _press(tester, 'Return to Log In');
       expect(find.text('Log In'), findsOneWidget);
     },
   );
+
+  testWidgets('Recovery code can be resent and reset returns to login', (
+    tester,
+  ) async {
+    final repo = _RecoveryAuth();
+    await tester.pumpWidget(_auth(AuthScreenMode.login, repo));
+    await tester.pumpAndSettle();
+    await _press(tester, 'Forgot Password?');
+    await _type(tester, 0, 'explorer@example.test');
+    await _press(tester, 'Send Recovery Code');
+    await _press(tester, 'Resend recovery code');
+    expect(repo.requests, 2);
+    await _type(tester, 1, '12345678');
+    await _type(tester, 2, 'FixturePassword1!');
+    await _type(tester, 3, 'FixturePassword1!');
+    await _press(tester, 'Update Password');
+    expect(find.textContaining('Password updated.'), findsOneWidget);
+    expect(find.byType(TextFormField), findsNothing);
+    await _press(tester, 'Return to Log In');
+    expect(find.text('Log In'), findsOneWidget);
+  });
 
   testWidgets(
     'Root session gate removes covered routes on sign-out and keeps five lobby tabs',

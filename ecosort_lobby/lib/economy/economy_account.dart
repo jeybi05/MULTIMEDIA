@@ -1,3 +1,5 @@
+import 'cosmetic_catalog.dart';
+
 enum EcoTransactionType {
   firstClear,
   star,
@@ -74,6 +76,8 @@ class CosmeticOwnership {
 }
 
 class EcoAccount {
+  final sharedCosmetics = <String, CosmeticItem>{};
+
   EcoAccount(this.playerId, [Map<String, dynamic>? saved]) {
     if (saved == null) return;
     if (saved['version'] != 1 || saved['playerId'] != playerId) {

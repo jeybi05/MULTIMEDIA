@@ -1,5 +1,14 @@
 part of '../../main.dart';
 
+Future<bool> _canAccessAdmin(SupabaseClient client) async {
+  final bank = _gameObject(
+    await client
+        .rpc('ecosort_quiz_admin_bank')
+        .timeout(const Duration(seconds: 15)),
+  );
+  return bank['canEdit'] == true;
+}
+
 class _LoginPage extends StatefulWidget {
   const _LoginPage({
     this.supabase,
@@ -60,12 +69,7 @@ class _LoginPageState extends State<_LoginPage> {
           password: _passwordController.text,
         );
         signedIn = response.session != null;
-        final bank = _gameObject(
-          await supabase
-              .rpc('ecosort_quiz_admin_bank')
-              .timeout(const Duration(seconds: 15)),
-        );
-        if (!signedIn || bank['canEdit'] != true) {
+        if (!signedIn || !await _canAccessAdmin(supabase)) {
           throw const PostgrestException(
             message: 'Admin access required',
             code: '42501',

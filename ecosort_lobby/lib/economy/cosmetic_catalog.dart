@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:ecosort_cosmetics/ecosort_cosmetics.dart';
 
 import 'economy_account.dart';
 import 'player_progression.dart';
@@ -72,6 +73,8 @@ class CosmeticItem {
     this.unlock,
     this.description = '',
     this.offerArt,
+    this.binArtwork = const {},
+    this.mascotOverlay = false,
   });
   final String id, name;
   final EquipmentSlot slot;
@@ -81,6 +84,8 @@ class CosmeticItem {
   final String? art, unlock;
   final String description;
   final String? offerArt;
+  final Map<String, String> binArtwork;
+  final bool mascotOverlay;
   final Color? color;
 
   String get requirement => included
@@ -425,8 +430,103 @@ final cosmeticCatalog = <CosmeticItem>[
 
 final itemsById = {for (final item in cosmeticCatalog) item.id: item};
 
+CosmeticItem? sharedCosmetic(
+  Map<dynamic, dynamic> row,
+  int level,
+  String Function(String) imageUrl, {
+  bool owned = false,
+}) {
+  final id = row['id'];
+  final name = row['name'];
+  final description = row['description'];
+  final minLevel = row['min_level'];
+  final price = row['price'];
+  if (id is! String ||
+      name is! String ||
+      description is! String ||
+      minLevel is! int ||
+      (price != null && price is! int)) {
+    return null;
+  }
+
+  final category = CosmeticCategory.parse(row['category']);
+  if (category == null) return null;
+  final builtIn = itemsById[id];
+  final slot = EquipmentSlot.values.firstWhere(
+    (slot) => slot.name == category.name,
+  );
+  if (builtIn != null && builtIn.slot != slot) return null;
+  if (builtIn == null && !id.startsWith('custom-')) return null;
+  final versioned = builtIn == null && row['asset_manifest'] != null;
+  final manifest = versioned ? CosmeticManifest.fromCatalogRow(row) : null;
+  final compatible =
+      manifest != null && androidCosmeticSourceCapabilities.supports(manifest);
+  final legacy = versioned
+      ? null
+      : LegacyCosmeticAssets.read(
+          category: category,
+          bundled: builtIn != null,
+          art: row['art'],
+          equipment: row['equipment_art'],
+        );
+  if (!owned &&
+      legacy == null &&
+      (!compatible ||
+          row['status'] != 'published' ||
+          row['available'] != true)) {
+    return null;
+  }
+  final fallback =
+      builtIn ?? (legacy == null && !compatible ? defaultCosmetic(slot) : null);
+  final mode = compatible ? manifest.mode : legacy?.mode;
+  final accent = compatible ? manifest.accent : legacy?.accent;
+  final runtime = compatible
+      ? manifest.runtime[mode?.imageSlot]?.path
+      : legacy?.runtimeImage;
+  final thumbnail = compatible ? manifest.thumbnail?.path : legacy?.thumbnail;
+  final binArtwork = <String, String>{
+    if (compatible)
+      for (final entry in manifest.runtime.entries)
+        if (binSlots.contains(entry.key))
+          entry.key.name: imageUrl(entry.value.path),
+    if (legacy != null)
+      for (final entry in legacy.slots.entries)
+        entry.key.name: imageUrl(entry.value),
+  };
+
+  return CosmeticItem(
+    id,
+    name,
+    slot,
+    builtIn?.rarity ?? CosmeticRarity.common,
+    art: runtime == null ? fallback?.art : imageUrl(runtime),
+    color: accent == null
+        ? fallback?.color
+        : Color(0xff000000 | int.parse(accent.substring(1), radix: 16)),
+    binArtwork: Map.unmodifiable(binArtwork),
+    mascotOverlay: mode == CosmeticMode.mascotOverlay,
+    offerArt: thumbnail == null ? null : imageUrl(thumbnail),
+    description: description,
+    included: row['included'] == true,
+    price:
+        (legacy != null || compatible) &&
+            row['status'] == 'published' &&
+            row['available'] == true &&
+            minLevel <= level
+        ? price as int?
+        : null,
+    unlock: minLevel > level ? 'Reach Level $minLevel' : builtIn?.unlock,
+  );
+}
+
+ImageProvider<Object> cosmeticImage(String source) =>
+    source.startsWith('https://') || source.startsWith('http://')
+    ? ResizeImage.resizeIfNeeded(1600, null, NetworkImage(source))
+    : AssetImage(source);
+
 CosmeticItem? equippedCosmetic(EcoAccount? account, EquipmentSlot slot) {
-  final item = itemsById[account?.equipped[slot.name]];
+  final id = account?.equipped[slot.name];
+  final item = account?.sharedCosmetics[id] ?? itemsById[id];
   if (item == null || item.slot != slot) return null;
   return item.included ||
           account!.owned.containsKey(item.id) ||

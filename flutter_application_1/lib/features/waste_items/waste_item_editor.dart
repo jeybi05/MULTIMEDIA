@@ -20,8 +20,10 @@ extension _WasteEditorActions on _AdminDashboardState {
   }) => showDialog<void>(
     context: context,
     builder: (context) => _WasteItemEditor(
+      database: _wasteDatabase,
       item: item,
       campaign: campaign,
+      levelRules: _wasteLevelRules,
       assigned: _wasteUsage(
         campaign,
         item?.id ?? '',
@@ -179,14 +181,18 @@ extension _WasteEditorActions on _AdminDashboardState {
 
 class _WasteItemEditor extends StatefulWidget {
   const _WasteItemEditor({
+    this.database,
     required this.item,
     required this.campaign,
+    required this.levelRules,
     required this.assigned,
     required this.publish,
     required this.onSave,
   });
   final _WasteItem? item;
+  final SupabaseClient? database;
   final _CampaignStore? campaign;
+  final _GameJson Function(_CampaignLevelRecord) levelRules;
   final Set<String>? assigned;
   final bool publish;
   final Future<String?> Function(_WasteItem, Set<String>?) onSave;
@@ -282,17 +288,40 @@ class _WasteItemEditorState extends State<_WasteItemEditor> {
   }
 
   Future<void> _upload() async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
     try {
-      final path = await pickWasteImage();
-      if (mounted && path != null) {
+      final source = await pickWasteImage(maxBytes: cosmeticSourceLimit);
+      if (source == null || !mounted) return;
+      final bytes = base64Decode(source.substring(source.indexOf(',') + 1));
+      final info = inspectCosmeticSource(bytes);
+      final sprite = await showDialog<Uint8List>(
+        context: context,
+        builder: (_) => WasteSpriteWorkbench(
+          photo: bytes,
+          info: info,
+          database: widget.database,
+        ),
+      );
+      if (mounted && sprite != null) {
+        final mime = inspectCosmeticSource(sprite).mimeType;
         setState(() {
-          _draft['image'] = path;
+          _draft['image'] = 'data:$mime;base64,${base64Encode(sprite)}';
           _image.clear();
-          _error = null;
         });
       }
     } on FormatException catch (error) {
       if (mounted) setState(() => _error = error.message);
+    } on Exception {
+      if (mounted) {
+        setState(
+          () => _error = 'The image could not be prepared. Try another photo.',
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
   }
 
@@ -303,7 +332,9 @@ class _WasteItemEditorState extends State<_WasteItemEditor> {
     });
     final result = await widget.onSave(
       _WasteItem({
-        ..._draft,
+        // The last hosted visibility describes the list row. The editor's
+        // status describes the requested change, including draft → published.
+        ...Map.of(_draft)..remove('live'),
         'id':
             widget.item?.id ??
             (_id.text.trim().isEmpty ? _suggestedId : _id.text.trim()),
@@ -490,10 +521,14 @@ class _WasteItemEditorState extends State<_WasteItemEditor> {
                     OutlinedButton.icon(
                       onPressed: _busy ? null : _upload,
                       icon: const Icon(Icons.upload_outlined),
-                      label: const Text('Upload image'),
+                      label: const Text('Prepare game sprite'),
                     ),
                 ],
               ),
+              if (kIsWeb)
+                const Text(
+                  'Preview and approve an automatic or traced cutout before saving.',
+                ),
               TextField(
                 controller: _image,
                 onChanged: (value) => setState(() => _draft['image'] = value),
@@ -517,6 +552,66 @@ class _WasteItemEditorState extends State<_WasteItemEditor> {
       _text('reference', 'Educational reference'),
     ],
   );
+
+  Widget _assignmentTile(_ManagedGame game, _WasteItem item) {
+    final isMaze = game == _ManagedGame.maze;
+    bool canAssign(_CampaignLevelRecord level) =>
+        item.eligible(game) &&
+        (!isMaze ||
+            _campaignIds(widget.levelRules(level)['materials'])
+                .contains(item.text('mazeBin')));
+
+    final levels = widget.campaign!.levels
+        .where(
+          (level) =>
+              level.game == game &&
+              (canAssign(level) || _assigned.contains(level.id)),
+        )
+        .toList();
+    final String emptyMessage;
+    if (item.values[isMaze ? 'maze' : 'catcher'] != true) {
+      emptyMessage =
+          'Turn on Available in ${game.nameOnMenu} above to assign levels.';
+    } else if (isMaze && !item.maze) {
+      emptyMessage =
+          'In Specimen, select Biodegradable + Organic, or '
+          'Recyclable + Paper, Plastic, Glass, or Metal. Then choose the same '
+          'material under Maze bin.';
+    } else {
+      emptyMessage = isMaze
+          ? 'No Maze levels have a ${item.material} destination.'
+          : 'No Waste Catcher levels are available.';
+    }
+    return ExpansionTile(
+      tilePadding: EdgeInsets.zero,
+      title: Text('Assign levels · ${game.nameOnMenu}'),
+      children: [
+        if (levels.isEmpty)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: Text(emptyMessage),
+          ),
+        for (final level in levels)
+          CheckboxListTile(
+            dense: true,
+            value: _assigned.contains(level.id),
+            title: Text('${level.number}. ${level.title}'),
+            subtitle: !canAssign(level)
+                ? const Text('Incompatible assignment. Uncheck to remove.')
+                : level.status == 'Published'
+                ? null
+                : Text(level.status),
+            onChanged: (value) => setState(() {
+              if (value == true) {
+                _assigned.add(level.id);
+              } else {
+                _assigned.remove(level.id);
+              }
+            }),
+          ),
+      ],
+    );
+  }
 
   Widget _gameOptions() {
     final category = _wasteCategories[_draft['category']];
@@ -555,33 +650,7 @@ class _WasteItemEditorState extends State<_WasteItemEditor> {
           const Text('Campaign level assignments are unavailable.')
         else
           for (final game in [_ManagedGame.catcher, _ManagedGame.maze])
-            ExpansionTile(
-              tilePadding: EdgeInsets.zero,
-              title: Text('Assign levels · ${game.nameOnMenu}'),
-              children: [
-                for (final level in widget.campaign!.levels.where(
-                  (level) =>
-                      level.game == game &&
-                      (item.eligible(game) || _assigned.contains(level.id)),
-                ))
-                  CheckboxListTile(
-                    dense: true,
-                    value: _assigned.contains(level.id),
-                    title: Text('${level.number}. ${level.title}'),
-                    subtitle: level.status == 'Published'
-                        ? null
-                        : Text(level.status),
-                    onChanged:
-                        item.eligible(game) || _assigned.contains(level.id)
-                        ? (value) => setState(
-                            () => value == true
-                                ? _assigned.add(level.id)
-                                : _assigned.remove(level.id),
-                          )
-                        : null,
-                  ),
-              ],
-            ),
+            _assignmentTile(game, item),
       ],
     );
   }

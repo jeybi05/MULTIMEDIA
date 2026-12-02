@@ -1,6 +1,8 @@
 import 'dart:math' as math;
 import 'dart:ui';
 
+import 'package:ecosort_cosmetics/ecosort_cosmetics.dart';
+
 import '../../models/level_definition.dart';
 import '../../models/sorting_result.dart';
 import '../../models/waste_item.dart';
@@ -12,8 +14,12 @@ abstract final class SortingGeometry {
   static const spawnY = .105;
   static const bottom = .97;
 
-  static Rect opening(WasteClassification bin) =>
-      Rect.fromLTWH(bin.index * .25 + .012, .805, .226, .165);
+  static Rect opening(WasteClassification bin) => Rect.fromLTWH(
+    CatcherBinPlacement.openingLeft(bin.index),
+    CatcherBinPlacement.openingTop,
+    CatcherBinPlacement.openingWidth,
+    CatcherBinPlacement.openingHeight,
+  );
 
   static WasteClassification? binAt(Offset point) {
     for (final bin in WasteClassification.values) {
@@ -65,16 +71,23 @@ final class SortingBoard {
   WasteClassification? get hover =>
       _held == null ? null : SortingGeometry.binAt(_held!.position);
 
-  void spawn(WasteItemDefinition item, double lane, double speed, Duration now,
-      {double spin = .6}) {
-    _items.add(FallingWaste(
-      runtimeId: ++_nextItem,
-      definition: item,
-      position: Offset(lane, SortingGeometry.spawnY),
-      velocity: speed,
-      spawnedAt: now,
-      spin: spin,
-    ));
+  void spawn(
+    WasteItemDefinition item,
+    double lane,
+    double speed,
+    Duration now, {
+    double spin = .6,
+  }) {
+    _items.add(
+      FallingWaste(
+        runtimeId: ++_nextItem,
+        definition: item,
+        position: Offset(lane, SortingGeometry.spawnY),
+        velocity: speed,
+        spawnedAt: now,
+        spin: spin,
+      ),
+    );
   }
 
   List<WasteResolution> advance(Duration delta) {
@@ -94,7 +107,11 @@ final class SortingBoard {
     return missed.reversed.toList(growable: false);
   }
 
-  bool grab(Offset point, {required double hitRadiusX, required double hitRadiusY}) {
+  bool grab(
+    Offset point, {
+    required double hitRadiusX,
+    required double hitRadiusY,
+  }) {
     if (_held != null) return false;
     FallingWaste? nearest;
     var distance = double.infinity;
@@ -120,7 +137,10 @@ final class SortingBoard {
     final item = _held;
     if (item == null) return;
     final destination = point + _fingerOffset;
-    item.position = Offset(destination.dx.clamp(.06, .94), destination.dy.clamp(.04, 1));
+    item.position = Offset(
+      destination.dx.clamp(.06, .94),
+      destination.dy.clamp(.04, 1),
+    );
     if ((item.position - _grabPosition!).distance >= .012) {
       item.motion = WasteMotion.dragging;
     }
@@ -135,10 +155,17 @@ final class SortingBoard {
         ? SortingGeometry.binAt(item.position)
         : null;
     final outcome = bin != null
-        ? (bin == item.definition.category ? SortOutcome.correct : SortOutcome.incorrect)
-        : (item.position.dy >= SortingGeometry.bottom ? SortOutcome.missed : null);
+        ? (bin == item.definition.category
+              ? SortOutcome.correct
+              : SortOutcome.incorrect)
+        : (item.position.dy >= SortingGeometry.bottom
+              ? SortOutcome.missed
+              : null);
     if (outcome == null) {
-      item.position = Offset(item.position.dx, math.max(previous.dy, item.position.dy));
+      item.position = Offset(
+        item.position.dx,
+        math.max(previous.dy, item.position.dy),
+      );
       item.motion = WasteMotion.falling;
       return null;
     }

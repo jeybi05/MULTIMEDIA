@@ -1,0 +1,6 @@
+name: ecosort_cosmetics
+version: 1.0.0
+publish_to: none
+description: Shared EcoSort cosmetic asset compatibility contract.
+environment:
+  sdk: ^3.13.7

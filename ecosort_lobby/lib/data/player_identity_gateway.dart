@@ -5,6 +5,7 @@ typedef PlayerIdentity = ({
   String? avatarId,
   String? username,
   int revision,
+  bool guideFinished,
 });
 
 final class PlayerIdentityGateway {
@@ -49,6 +50,7 @@ final class PlayerIdentityGateway {
         avatarId: avatar,
         username: username,
         revision: revision,
+        guideFinished: response['guideFinished'] == true,
       );
     }
     throw const FormatException('Invalid shared profile.');

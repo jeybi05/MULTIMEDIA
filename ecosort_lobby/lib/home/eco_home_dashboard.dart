@@ -2,6 +2,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../profile/widgets/profile_widgets.dart';
+
 import '../economy/cosmetic_catalog.dart';
 import '../expedition/expedition_ui.dart' show ExplorerMascot;
 import '../models/lobby_data.dart';
@@ -71,7 +73,7 @@ class EcoHomeDashboard extends StatelessWidget {
                   outfit: equippedCosmetic(
                     data.economy,
                     EquipmentSlot.mascotOutfit,
-                  )?.art,
+                  ),
                   onWardrobe: onWardrobe,
                 ),
                 ?notices,
@@ -383,12 +385,9 @@ class _PlayerHud extends StatelessWidget {
                       ),
                     ),
                     child: ClipOval(
-                      child: Image.asset(
-                        player.avatarAsset,
-                        fit: BoxFit.cover,
-                        excludeFromSemantics: true,
-                        errorBuilder: (_, _, _) =>
-                            Image.asset(GameAssets.avatar, fit: BoxFit.cover),
+                      child: PlayerPortraitArtwork(
+                        asset: player.avatarAsset,
+                        frame: player.avatarFrame,
                       ),
                     ),
                   ),
@@ -530,7 +529,7 @@ class _WelcomeStage extends StatelessWidget {
   final String name;
   final bool returning;
   final VoidCallback onWardrobe;
-  final String? outfit;
+  final CosmeticItem? outfit;
   @override
   Widget build(BuildContext context) => SizedBox(
     height: height,
@@ -547,7 +546,7 @@ class _WelcomeStage extends StatelessWidget {
               label: 'Open Mascot Wardrobe',
               semanticContainer: true,
               onPressed: onWardrobe,
-              child: ExplorerMascot(height: height - 7, outfit: outfit),
+              child: ExplorerMascot(height: height - 7, cosmetic: outfit),
             ),
           ),
           Positioned(

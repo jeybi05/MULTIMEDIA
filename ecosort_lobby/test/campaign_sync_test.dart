@@ -204,9 +204,10 @@ void main() {
     sorting.begin();
     while (sorting.state == SessionState.playing) {
       if (sorting.board.items.isEmpty) {
-        const step = Duration(seconds: 3);
+        final step = catcher.settings!.spawn!.interval;
         now = now.add(step);
         sorting.advance(step);
+        continue;
       }
       final item = sorting.board.items.first;
       expect(sorting.grab(item.position, .2, .2), isTrue);

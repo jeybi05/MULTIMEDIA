@@ -107,6 +107,7 @@ class _Player {
     required this.status,
     this.registered,
     this.lastActive,
+    this.online,
     this.avatarUrl,
     this.avatarId,
     this.level,
@@ -164,6 +165,12 @@ class _Player {
   }
 
   final DateTime? lastActive;
+  final bool? online;
+  String get presenceLabel => switch (online) {
+    true => 'Online',
+    false => 'Offline',
+    null => 'Unavailable',
+  };
   final String? avatarUrl;
   final String? avatarId;
   final int? level;
@@ -202,6 +209,7 @@ class _Player {
       ),
       registered: row['registeredAt'] as String?,
       lastActive: DateTime.tryParse(row['lastActiveAt'] as String? ?? ''),
+      online: row['online'] is bool ? row['online'] as bool : null,
       avatarUrl: row['avatarUrl'] as String?,
       avatarId: row['avatarId'] as String?,
       level: row['level'] as int?,
@@ -236,6 +244,7 @@ class _Player {
     status: status ?? this.status,
     registered: registered,
     lastActive: lastActive,
+    online: online,
     avatarUrl: avatarUrl,
     avatarId: avatarId,
     level: level,
@@ -269,6 +278,7 @@ enum _PlayerColumn {
   quizAttempts('QUIZ ATTEMPTS', 132),
   lastActive('LAST ACTIVE', 188),
   status('ACCOUNT STATUS', 122),
+  presence('PRESENCE', 90),
   actions('ACTIONS', 116);
 
   const _PlayerColumn(this.label, this.width);
@@ -289,6 +299,7 @@ enum _PlayerColumn {
     quizAttempts => player.quizAttempts,
     lastActive => player.lastActive,
     status => player.status.label,
+    presence => player.presenceLabel,
     avatar || actions => null,
   };
 

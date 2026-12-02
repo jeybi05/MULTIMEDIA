@@ -33,6 +33,7 @@ class MazeGameScreen extends StatefulWidget {
     this.catalog = defaultWasteItemRepository,
     this.loadCatalog,
     this.boardTheme,
+    this.boardArtwork,
     super.key,
   });
   final PlayRecommendation launch;
@@ -40,6 +41,7 @@ class MazeGameScreen extends StatefulWidget {
   final WasteItemRepository catalog;
   final Future<PublishedWasteCatalog?> Function()? loadCatalog;
   final Color? boardTheme;
+  final String? boardArtwork;
 
   @override
   State<MazeGameScreen> createState() => _MazeGameScreenState();
@@ -403,6 +405,7 @@ class _MazeGameScreenState extends State<MazeGameScreen>
                       _MazePlayfield(
                         session: session,
                         theme: widget.boardTheme,
+                        artwork: widget.boardArtwork,
                         levelNumber: _launch.level.number,
                         onPause: _pause,
                         onGrab: () => _audio.cue('grab', tactile: true),
@@ -433,20 +436,31 @@ class _MazePlayfield extends StatelessWidget {
     required this.onPause,
     required this.onGrab,
     this.theme,
+    this.artwork,
   });
   final MazeSession session;
   final int levelNumber;
   final VoidCallback onPause, onGrab;
   final Color? theme;
+  final String? artwork;
 
   @override
   Widget build(BuildContext context) => Stack(
     fit: StackFit.expand,
     children: [
       Positioned.fill(
-        child: MazeScenery(session.level.definition.stage?.art ?? mazePanorama),
+        child: MazeScenery(
+          artwork ?? session.level.definition.stage?.art ?? mazePanorama,
+          fallback: session.level.definition.stage?.art ?? mazePanorama,
+        ),
       ),
-      const Positioned.fill(child: ColoredBox(color: Color(0xD9071D17))),
+      Positioned.fill(
+        child: ColoredBox(
+          color: artwork == null
+              ? const Color(0xD9071D17)
+              : const Color(0x99071D17),
+        ),
+      ),
       Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 520),

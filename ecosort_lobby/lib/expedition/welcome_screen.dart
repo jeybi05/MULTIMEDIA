@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../profile/widgets/profile_widgets.dart';
+
 import '../models/lobby_data.dart';
 import 'auth_repository.dart';
 import 'auth_screen.dart';
@@ -275,12 +277,12 @@ class ExpeditionPlayerCard extends StatelessWidget {
                   padding: const EdgeInsets.all(2),
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(11),
-                    child: Image.asset(
-                      player.avatarAsset,
-                      width: 58,
-                      height: 58,
-                      fit: BoxFit.cover,
-                      excludeFromSemantics: true,
+                    child: SizedBox.square(
+                      dimension: 58,
+                      child: PlayerPortraitArtwork(
+                        asset: player.avatarAsset,
+                        frame: player.avatarFrame,
+                      ),
                     ),
                   ),
                 ),

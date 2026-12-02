@@ -107,3 +107,33 @@ class _FeatureFilterDropdown extends StatelessWidget {
     ),
   );
 }
+
+Widget _adminChoiceField(
+  String label,
+  String? value,
+  Map<String, String> options,
+  ValueChanged<String?> onChange, {
+  String empty = 'All',
+  bool enabled = true,
+}) => SizedBox(
+  width: 220,
+  child: InputDecorator(
+    decoration: InputDecoration(labelText: label, isDense: true),
+    child: DropdownButtonHideUnderline(
+      child: DropdownButton<String>(
+        value: options.containsKey(value) ? value : '',
+        isExpanded: true,
+        isDense: true,
+        items: [
+          DropdownMenuItem(value: '', child: Text(empty)),
+          for (final entry in options.entries)
+            DropdownMenuItem(
+              value: entry.key,
+              child: Text(entry.value, overflow: TextOverflow.ellipsis),
+            ),
+        ],
+        onChanged: enabled ? (next) => onChange(next == '' ? null : next) : null,
+      ),
+    ),
+  ),
+);

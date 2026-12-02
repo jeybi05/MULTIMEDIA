@@ -174,6 +174,7 @@ final class ExpeditionController extends ChangeNotifier {
     this.identityGateway,
     this.accountStorage,
     this.signOutAccount,
+    this.recordOnboarding,
     this.authenticatedAccount,
     Stream<String?>? authChanges,
   }) {
@@ -195,6 +196,7 @@ final class ExpeditionController extends ChangeNotifier {
   final PlayerIdentityGateway? identityGateway;
   final ExpeditionStorage Function(String)? accountStorage;
   final Future<void> Function()? signOutAccount;
+  final Future<void> Function(String accountId, bool skipped)? recordOnboarding;
   final String? Function()? authenticatedAccount;
   StreamSubscription<String?>? _authSubscription;
   String? _accountId;
@@ -353,7 +355,7 @@ final class ExpeditionController extends ChangeNotifier {
   Future<void> _openCampaign(
     String id, {
     bool account = false,
-    Future<void> Function(bool hasIdentity)? beforeOpen,
+    Future<void> Function(bool hasIdentity, bool guideFinished)? beforeOpen,
   }) async {
     final progress = LocalSortingProgress(
       campaignStorage(id),
@@ -365,14 +367,19 @@ final class ExpeditionController extends ChangeNotifier {
       progressRewardsGateway: account ? progressRewardsGateway : null,
       identityGateway: account ? identityGateway : null,
     );
+    var guideFinished = false;
     if (account) {
       await progress
           .prepareAccountSync(campaignStorage('recovery-$id'))
           .timeout(_readTimeout);
       try {
-        await progress.refreshPlayerIdentity();
+        guideFinished = await progress.refreshPlayerIdentity();
       } on Exception {
-        // Opening a saved expedition is supported when Supabase is offline.
+        // Only a verified, account-scoped cache can distinguish an existing
+        // profile from an unavailable first lookup.
+        if (await progress.readPlayerProfile().timeout(_readTimeout) == null) {
+          throw StateError('Could not load this account’s profile.');
+        }
       }
     }
     final repo = MockLobbyRepository(
@@ -382,7 +389,7 @@ final class ExpeditionController extends ChangeNotifier {
     );
     final data = await repo.loadLobby().timeout(_readTimeout);
     final profile = await progress.readPlayerProfile().timeout(_readTimeout);
-    await beforeOpen?.call(profile != null);
+    await beforeOpen?.call(profile != null, guideFinished);
     _progress = progress;
     repository = repo;
     snapshot = data;
@@ -447,11 +454,17 @@ final class ExpeditionController extends ChangeNotifier {
       await _openCampaign(
         id,
         account: true,
-        beforeOpen: (hasIdentity) async {
+        beforeOpen: (hasIdentity, guideFinished) async {
           if (saved.identityReady && !hasIdentity) {
             throw const FormatException();
           }
-          next = saved.update(active: true, identityReady: hasIdentity);
+          next = saved.update(
+            active: true,
+            identityReady: hasIdentity,
+            completed:
+                saved.completed ||
+                (hasIdentity && guideFinished && !saved.skipped),
+          );
           await account.write(next.encode());
           if (authenticatedAccount != null &&
               authenticatedAccount!() != playerId) {
@@ -604,10 +617,12 @@ final class ExpeditionController extends ChangeNotifier {
         final current = session;
         if (_page != ExpeditionPage.onboarding || current == null) return;
         if (back && current.chapter == 0) return;
-        if (skip) {
-          await _store(current.update(skipped: true));
-        } else if (!back && current.chapter == onboardingChapters - 1) {
-          await _store(current.update(completed: true));
+        if (skip || (!back && current.chapter == onboardingChapters - 1)) {
+          final account = _accountId;
+          await _store(current.update(skipped: skip, completed: !skip));
+          if (account != null && account == _accountId) {
+            await recordOnboarding?.call(account, skip);
+          }
         } else {
           await _store(
             current.update(chapter: current.chapter + (back ? -1 : 1)),

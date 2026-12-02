@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import '../../models/level_definition.dart';
 import '../../models/sorting_result.dart';
 import '../../models/waste_item.dart';
+import '../../ui/waste_artwork.dart';
 import 'sorting_board.dart';
 
 final class SortingSession extends ChangeNotifier {
@@ -43,6 +44,9 @@ final class SortingSession extends ChangeNotifier {
   final DateTime Function() _now;
   final board = SortingBoard();
   final _deck = <WasteItemDefinition>[];
+  bool _openingDeck = true;
+  static const _dropSpeeds = [1.0, 1.0, 1.65, .65];
+  final _speedDeck = [..._dropSpeeds];
   final _events = <SortingEvent>[];
   static const _lanes = [.17, .34, .50, .66, .83];
 
@@ -97,7 +101,16 @@ final class SortingSession extends ChangeNotifier {
     state = SessionState.playing;
     _started ??= _now();
     if (!_resuming) {
-      _spawn();
+      final spawn = settings.spawn;
+      if (spawn != null && spawn.maxActive >= 3) {
+        // Use the first three spawn slots together, then resume normal cadence.
+        for (final lane in [.17, .50, .83]..shuffle(_random)) {
+          _drop(lane);
+        }
+        _nextSpawn = elapsed + spawn.interval * 3;
+      } else {
+        _spawn();
+      }
     }
     _resuming = false;
   }
@@ -141,15 +154,34 @@ final class SortingSession extends ChangeNotifier {
           lane,
     ];
     if (lanes.isEmpty) return;
-    if (_deck.isEmpty) _deck.addAll(_pool.toList()..shuffle(_random));
+    _drop(lanes[_random.nextInt(lanes.length)]);
+    _nextSpawn = elapsed + spawn.interval;
+  }
+
+  void _drop(double lane) {
+    if (_deck.isEmpty) {
+      _deck.addAll(_pool.toList()..shuffle(_random));
+      if (_openingDeck && catalogVersion != null) {
+        // Give an assigned upload an early turn even in a short run.
+        final uploaded = _deck.lastIndexWhere(
+          (item) => isRemoteWasteArtwork(item.asset),
+        );
+        if (uploaded >= 0) {
+          final item = _deck.removeAt(uploaded);
+          _deck.insert(math.max(0, _deck.length - 1), item);
+        }
+      }
+      _openingDeck = false;
+    }
+    // Every four successful drops include a slow and a fast item.
+    if (_speedDeck.isEmpty) _speedDeck.addAll([..._dropSpeeds]..shuffle(_random));
     board.spawn(
       _deck.removeLast(),
-      lanes[_random.nextInt(lanes.length)],
-      settings.fallingSpeed ?? .17,
+      lane,
+      (settings.fallingSpeed ?? .17) * _speedDeck.removeLast(),
       elapsed,
       spin: _random.nextBool() ? .8 : -.8,
     );
-    _nextSpawn = elapsed + spawn.interval;
   }
 
   bool grab(Offset point, double radiusX, double radiusY) {

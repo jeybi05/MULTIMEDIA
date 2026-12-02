@@ -408,6 +408,7 @@ final class LocalSortingProgress {
     await _pending;
     final envelope = await _readEnvelope();
     final confirmed = EcoAccount(player, _confirmedEco);
+    confirmed.sharedCosmetics.addAll(confirmedCosmetics);
     final original = envelope['economy'];
     for (final source in [
       if (original is Map) original['seenItems'],
@@ -430,6 +431,8 @@ final class LocalSortingProgress {
   }
 
   Map<String, dynamic>? get confirmedEco => _confirmedEco;
+  Map<String, CosmeticItem> _confirmedCosmetics = const {};
+  Map<String, CosmeticItem> get confirmedCosmetics => _confirmedCosmetics;
 
   Future<bool> refreshEco() async {
     final player = ecoPlayer;
@@ -457,6 +460,21 @@ final class LocalSortingProgress {
       throw const FormatException('Invalid confirmed wallet.');
     }
     final changed = jsonEncode(state) != jsonEncode(_confirmedEco);
+    if (changed) {
+      final level = state['level'] as int? ?? 1;
+      final cosmetics = <String, CosmeticItem>{};
+      final owned = state['owned'] as Map?;
+      for (final row in (state['catalog'] as List).whereType<Map>()) {
+        final item = sharedCosmetic(
+          row,
+          level,
+          gateway.artworkUrl,
+          owned: owned?.containsKey(row['id']) ?? false,
+        );
+        if (item != null) cosmetics[item.id] = item;
+      }
+      _confirmedCosmetics = Map.unmodifiable(cosmetics);
+    }
     _confirmedEco = state;
     return changed;
   }
@@ -564,11 +582,13 @@ final class LocalSortingProgress {
     return (await _readEnvelope())['profileUsername'] as String?;
   }
 
-  Future<void> refreshPlayerIdentity() async {
+  Future<bool> refreshPlayerIdentity() async {
     final player = ecoPlayer;
     final gateway = identityGateway;
-    if (player == null || gateway == null) return;
-    await _applyPlayerIdentity(await gateway.read(player));
+    if (player == null || gateway == null) return false;
+    final identity = await gateway.read(player);
+    await _applyPlayerIdentity(identity);
+    return identity.guideFinished;
   }
 
   Future<void> _applyPlayerIdentity(PlayerIdentity identity) async {

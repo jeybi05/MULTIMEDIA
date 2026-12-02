@@ -29,6 +29,7 @@ class SortingGameScreen extends StatefulWidget {
     this.loadCatalog,
     this.arenaBackground,
     this.binSkin,
+    this.binArtwork = const {},
     super.key,
   });
 
@@ -37,6 +38,7 @@ class SortingGameScreen extends StatefulWidget {
   final WasteItemRepository catalog;
   final Future<PublishedWasteCatalog?> Function()? loadCatalog;
   final String? arenaBackground, binSkin;
+  final Map<String, String> binArtwork;
 
   @override
   State<SortingGameScreen> createState() => _SortingGameScreenState();
@@ -438,6 +440,7 @@ class _SortingGameScreenState extends State<SortingGameScreen>
                                           SortingArena(
                                             background: widget.arenaBackground,
                                             binSkin: widget.binSkin,
+                                            binArtwork: widget.binArtwork,
                                             key: ObjectKey(session),
                                             board: session.board,
                                             repaint: session,

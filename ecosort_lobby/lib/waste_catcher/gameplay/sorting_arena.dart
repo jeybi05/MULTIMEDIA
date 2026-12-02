@@ -1,7 +1,9 @@
 import 'dart:math' as math;
 
+import 'package:ecosort_cosmetics/ecosort_cosmetics.dart';
 import 'package:flutter/material.dart';
 
+import '../../economy/cosmetic_catalog.dart';
 import '../../ui/waste_artwork.dart';
 
 import '../../models/level_definition.dart';
@@ -14,6 +16,11 @@ import 'sorting_board.dart';
 
 const arenaArt = 'assets/art/arena/shaft.webp';
 const fixedBinArt = binArtworkAssets;
+
+String bundledBinArtwork(String? skin, WasteClassification category) =>
+    skin == 'bins-classic' || itemsById[skin]?.slot != EquipmentSlot.catcherBinSkin
+    ? fixedBinArt[category.index]
+    : 'assets/art/gear/$skin-${binSlots[category.index].name}.png';
 
 class SortingArena extends StatefulWidget {
   const SortingArena({
@@ -31,6 +38,7 @@ class SortingArena extends StatefulWidget {
     this.elapsed,
     this.background,
     this.binSkin,
+    this.binArtwork = const {},
     super.key,
   });
 
@@ -47,6 +55,7 @@ class SortingArena extends StatefulWidget {
   final SortingEvent? Function()? latest;
   final Duration Function()? elapsed;
   final String? background, binSkin;
+  final Map<String, String> binArtwork;
 
   @override
   State<SortingArena> createState() => _SortingArenaState();
@@ -72,7 +81,7 @@ class _SortingArenaState extends State<SortingArena> {
       Offset normalized(Offset point) =>
           Offset(point.dx / size.width, point.dy / size.height);
       return ClipRRect(
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(CatcherBinPlacement.arenaRadius),
         child: Listener(
           key: const ValueKey('sorting-arena'),
           behavior: HitTestBehavior.opaque,
@@ -129,7 +138,8 @@ class _SortingArenaState extends State<SortingArena> {
                       for (final category in WasteClassification.values)
                         _Bin(
                           category: category,
-                          skin: widget.binSkin,
+                          skin: widget.binArtwork.isEmpty ? widget.binSkin : null,
+                          artwork: widget.binArtwork[binSlots[category.index].name],
                           size: size,
                           hovered: category == hovered,
                           reaction: active && last.selectedBin == category
@@ -207,8 +217,8 @@ class _ArenaScenery extends StatelessWidget {
   Widget build(BuildContext context) => Stack(
     fit: StackFit.expand,
     children: [
-      Image.asset(
-        art ?? arenaArt,
+      Image(
+        image: cosmeticImage(art ?? arenaArt),
         fit: BoxFit.cover,
         alignment: Alignment.topCenter,
         excludeFromSemantics: true,
@@ -234,7 +244,7 @@ class _ArenaScenery extends StatelessWidget {
       DecoratedBox(
         decoration: BoxDecoration(
           border: Border.all(color: const Color(0xFF81623D)),
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(CatcherBinPlacement.arenaRadius),
         ),
       ),
       if (!training)
@@ -268,6 +278,7 @@ class _Bin extends StatelessWidget {
     this.reactionAge = 0,
     this.reducedMotion = false,
     this.skin,
+    this.artwork,
   });
 
   final WasteClassification category;
@@ -277,6 +288,7 @@ class _Bin extends StatelessWidget {
   final double reactionAge;
   final bool reducedMotion;
   final String? skin;
+  final String? artwork;
 
   @override
   Widget build(BuildContext context) {
@@ -308,7 +320,7 @@ class _Bin extends StatelessWidget {
       left: opening.left * size.width,
       width: opening.width * size.width,
       top: opening.top * size.height,
-      bottom: size.height * .013,
+      bottom: size.height * CatcherBinPlacement.containerBottom,
       child: Semantics(
         label: '${category.label} bin',
         child: Transform.translate(
@@ -324,14 +336,14 @@ class _Bin extends StatelessWidget {
               fit: StackFit.expand,
               children: [
                 Positioned(
-                  left: -size.width * .004,
-                  right: -size.width * .004,
-                  top: -size.height * .008,
-                  bottom: size.height * .018,
-                  child: Image.asset(
-                    skin == null || skin == 'bins-classic'
-                        ? fixedBinArt[category.index]
-                        : 'assets/art/gear/$skin-${const ['green', 'blue', 'amber', 'red'][category.index]}.png',
+                  left: -size.width * CatcherBinPlacement.artworkSideBleed,
+                  right: -size.width * CatcherBinPlacement.artworkSideBleed,
+                  top: -size.height * CatcherBinPlacement.artworkTopBleed,
+                  bottom: size.height * CatcherBinPlacement.artworkBottomInset,
+                  child: Image(
+                    image: cosmeticImage(
+                      artwork ?? bundledBinArtwork(skin, category),
+                    ),
                     fit: BoxFit.contain,
                     alignment: Alignment.bottomCenter,
                     filterQuality: FilterQuality.medium,

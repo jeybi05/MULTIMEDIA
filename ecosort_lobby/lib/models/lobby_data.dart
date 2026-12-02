@@ -137,6 +137,8 @@ final class PlayerSummary {
     this.avatarId = 'mika',
     this.username,
     this.avatarBorder,
+    this.avatarFrame,
+    this.equippedAvatarArt,
     this.profileBanner,
     this.cosmeticTitle,
   });
@@ -151,9 +153,9 @@ final class PlayerSummary {
   final String avatarId;
   final String? username;
   final Color? avatarBorder;
-  final String? profileBanner, cosmeticTitle;
+  final String? profileBanner, cosmeticTitle, avatarFrame, equippedAvatarArt;
 
-  String get avatarAsset => avatarAssetForId(avatarId);
+  String get avatarAsset => equippedAvatarArt ?? avatarAssetForId(avatarId);
   String get rank => rankForLevel(level);
 
   int get xpTarget => math.max(0, nextLevelXp - levelStartXp);

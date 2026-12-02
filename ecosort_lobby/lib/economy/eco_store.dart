@@ -28,45 +28,11 @@ class EcoStore {
 
   Iterable<CosmeticItem> get catalog {
     if (!shared) return cosmeticCatalog;
-    final level = progress.confirmedEco?['level'] as int? ?? 1;
-    return [
-      for (final row
-          in (progress.confirmedEco?['catalog'] as List? ?? const [])
-              .whereType<Map>())
-        if (itemsById[row['id']] case final item?)
-          if (row['category'] == item.slot.name &&
-              row['name'] is String &&
-              row['description'] is String &&
-              row['min_level'] is int &&
-              (row['price'] == null || row['price'] is int))
-            CosmeticItem(
-              item.id,
-              row['name'] as String,
-              item.slot,
-              item.rarity,
-              art: item.art,
-              color: item.color,
-              description: row['description'] as String,
-              offerArt: switch (row['art']) {
-                final String object => progress.ecoGateway?.artworkUrl(object),
-                _ => null,
-              },
-              included: row['included'] == true,
-              price:
-                  row['status'] == 'published' &&
-                      row['available'] == true &&
-                      (row['min_level'] as int) <= level
-                  ? row['price'] as int?
-                  : null,
-              unlock: (row['min_level'] as int) > level
-                  ? 'Reach Level ${row['min_level']}'
-                  : item.unlock,
-            ),
-    ];
+    return progress.confirmedCosmetics.values;
   }
 
   CosmeticItem? offer(String id) =>
-      catalog.where((item) => item.id == id).firstOrNull;
+      shared ? progress.confirmedCosmetics[id] : itemsById[id];
 
   bool owns(EcoAccount account, CosmeticItem item) =>
       item.included || account.owned.containsKey(item.id);
@@ -87,7 +53,9 @@ class EcoStore {
 
   Future<EcoChange> buy(String id, {int? expectedPrice}) async {
     if (progress.ecoPlayer case final player?) {
-      if (expectedPrice == null) return EcoChange.unavailable;
+      if (expectedPrice == null || offer(id)?.price == null) {
+        return EcoChange.unavailable;
+      }
       return EcoChange.values.byName(
         await progress.ecoGateway!.buy(player, id, expectedPrice),
       );

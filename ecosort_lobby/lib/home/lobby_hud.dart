@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../profile/widgets/profile_widgets.dart';
+
 import '../models/lobby_data.dart';
 import '../theme/game_theme.dart';
 import '../ui/game_controls.dart';
@@ -272,15 +274,9 @@ class _PlayerPlate extends StatelessWidget {
                       border: Border.all(color: GameColors.gold, width: 1.4),
                     ),
                     clipBehavior: Clip.antiAlias,
-                    child: Image.asset(
-                      player.avatarAsset,
-                      fit: BoxFit.cover,
-                      excludeFromSemantics: true,
-                      errorBuilder: (_, _, _) => Image.asset(
-                        GameAssets.avatar,
-                        fit: BoxFit.cover,
-                        excludeFromSemantics: true,
-                      ),
+                    child: PlayerPortraitArtwork(
+                      asset: player.avatarAsset,
+                      frame: player.avatarFrame,
                     ),
                   ),
                   Align(

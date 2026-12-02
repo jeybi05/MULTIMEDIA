@@ -430,6 +430,10 @@ class LobbyNavigation {
                       data.economy,
                       EquipmentSlot.mazeTheme,
                     )?.color,
+                    boardArtwork: equippedCosmetic(
+                      data.economy,
+                      EquipmentSlot.mazeTheme,
+                    )?.art,
                   ),
                 ),
               ),
@@ -544,6 +548,10 @@ class LobbyNavigation {
             data.economy,
             EquipmentSlot.catcherBinSkin,
           )?.id,
+          binArtwork: equippedCosmetic(
+            data.economy,
+            EquipmentSlot.catcherBinSkin,
+          )?.binArtwork ?? const {},
         ),
       ),
     );

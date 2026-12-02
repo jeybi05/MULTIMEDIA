@@ -18,12 +18,38 @@ extension _PlayerManagementPage on _AdminDashboardState {
     return FutureBuilder<_PlayerRoster?>(
       future: _playersRequest ??= service.roster(),
       builder: (context, result) => _playersWorkspace(
-        result.connectionState == ConnectionState.done ? result.data : null,
+        result.data,
         service,
         loading: result.connectionState == ConnectionState.waiting,
       ),
     );
   }
+
+  Future<void> _pollPlayers() async {
+    final lifecycle = WidgetsBinding.instance.lifecycleState;
+    if (_location.workspace != _AdminWorkspace.players ||
+        (lifecycle != null && lifecycle != AppLifecycleState.resumed) ||
+        _pollingPlayers) {
+      return;
+    }
+    final service = _playersService;
+    if (service == null) return;
+    final previous = _playersRequest;
+    _pollingPlayers = true;
+    try {
+      final roster = await service.roster();
+      if (mounted && roster != null && identical(previous, _playersRequest)) {
+        _update(() => _playersRequest = Future.value(roster));
+      }
+    } finally {
+      _pollingPlayers = false;
+    }
+  }
+
+  Widget _playerPresenceLabel(_Player player) => _AdminStatus(
+    player.presenceLabel,
+    player.online == true ? _AdminTone.positive : _AdminTone.neutral,
+  );
 
   Widget _playersWorkspace(
     _PlayerRoster? roster,
@@ -545,6 +571,7 @@ extension _PlayerManagementPage on _AdminDashboardState {
                       _PlayerColumn.fullName,
                       _PlayerColumn.registered,
                       _PlayerColumn.status,
+                      _PlayerColumn.presence,
                       _PlayerColumn.lastActive,
                       _PlayerColumn.email,
                       _PlayerColumn.quizAttempts,
@@ -595,7 +622,14 @@ extension _PlayerManagementPage on _AdminDashboardState {
                   children: [
                     _playerNameLink(player, service, accounts: accounts),
                     _PlayerCellText(player.email),
-                    _PlayerStatusLabel(status: player.status),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 4,
+                      children: [
+                        _PlayerStatusLabel(status: player.status),
+                        _playerPresenceLabel(player),
+                      ],
+                    ),
                     if (accounts)
                       Text(
                         'Email verification: ${player.verificationLabel(supabase: service?.supabase != null) ?? 'Unavailable'}',
@@ -650,6 +684,7 @@ extension _PlayerManagementPage on _AdminDashboardState {
       (_PlayerColumn.fullName, 6, 'Player'),
       (_PlayerColumn.email, 6, 'Email address'),
       (_PlayerColumn.status, 5, 'Account status'),
+      (_PlayerColumn.presence, 3, 'Presence'),
       (_PlayerColumn.registered, 4, 'Registered'),
       (_PlayerColumn.lastActive, 5, 'Last activity'),
       if (!accounts) (_PlayerColumn.quizAttempts, 3, 'Quiz attempts'),
@@ -773,6 +808,10 @@ extension _PlayerManagementPage on _AdminDashboardState {
                                   ),
                               ],
                             ),
+                          ),
+                          _PlayerColumn.presence => Align(
+                            alignment: Alignment.centerLeft,
+                            child: _playerPresenceLabel(player),
                           ),
                           _PlayerColumn.quizAttempts => Align(
                             alignment: Alignment.centerRight,
@@ -1067,26 +1106,30 @@ class _PlayerCinematicHero extends StatelessWidget {
                   painter: _PlayerHeroShade(wide: wide, profile: profile),
                 ),
               ),
-              if (wide)
-                Positioned(
-                  right: 0,
-                  top: 2,
-                  bottom: 0,
-                  width: figureWidth,
-                  child: Image.asset(
-                    mascotAsset ??
-                        'assets/expedition/players/${scene.name}.webp',
-                    fit: BoxFit.contain,
-                    alignment: Alignment.bottomCenter,
-                    excludeFromSemantics: true,
-                    errorBuilder: (_, _, _) => Image.asset(
-                      'assets/expedition/shelly.png',
+              Positioned(
+                right: 0,
+                top: 2,
+                bottom: 0,
+                width: wide ? figureWidth : 112,
+                child: IgnorePointer(
+                  child: Opacity(
+                    opacity: wide ? 1 : .23,
+                    child: Image.asset(
+                      mascotAsset ??
+                          'assets/expedition/players/${scene.name}.webp',
                       fit: BoxFit.contain,
                       alignment: Alignment.bottomCenter,
                       excludeFromSemantics: true,
+                      errorBuilder: (_, _, _) => Image.asset(
+                        'assets/expedition/shelly.png',
+                        fit: BoxFit.contain,
+                        alignment: Alignment.bottomCenter,
+                        excludeFromSemantics: true,
+                      ),
                     ),
                   ),
                 ),
+              ),
               ConstrainedBox(
                 constraints: BoxConstraints(minHeight: wide ? height : 130),
                 child: Padding(
@@ -1184,7 +1227,9 @@ class _PlayerAvatar extends StatelessWidget {
     final portrait = switch (player.avatarId) {
       'mika' => 'mika.webp',
       'kai' || 'amara' || 'mateo' || 'lin' => 'avatar_${player.avatarId}.jpg',
-      'avatar-diver' || 'avatar-ranger' || 'avatar-ecologist' => '${player.avatarId}.jpg',
+      'avatar-diver' ||
+      'avatar-ranger' ||
+      'avatar-ecologist' => '${player.avatarId}.jpg',
       _ => null,
     };
     final initials = player.name
@@ -1216,9 +1261,9 @@ class _PlayerAvatar extends StatelessWidget {
               ),
             )
           : uri != null &&
-              uri.scheme == 'https' &&
-              uri.host.isNotEmpty &&
-              uri.userInfo.isEmpty
+                uri.scheme == 'https' &&
+                uri.host.isNotEmpty &&
+                uri.userInfo.isEmpty
           ? ClipOval(
               child: Image.network(
                 uri.toString(),
@@ -1316,28 +1361,11 @@ class _PlayerMetricGrid extends StatelessWidget {
           : bounds.maxWidth >= 380
           ? 2
           : 1;
-      const gap = 12.0;
-      return Column(
-        spacing: gap,
-        children: [
-          for (var offset = 0; offset < metrics.length; offset += columns)
-            IntrinsicHeight(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                spacing: gap,
-                children: [
-                  for (final (index, metric)
-                      in metrics.skip(offset).take(columns).indexed)
-                    Expanded(child: _metricCard(metric, offset + index)),
-                  for (
-                    var index = metrics.length - offset;
-                    index < columns;
-                    index++
-                  )
-                    const Expanded(child: SizedBox.shrink()),
-                ],
-              ),
-            ),
+      return _AdminMetricRows(
+        columns: columns,
+        cards: [
+          for (final (index, metric) in metrics.indexed)
+            _metricCard(metric, index),
         ],
       );
     },
@@ -1349,82 +1377,137 @@ class _PlayerMetricGrid extends StatelessWidget {
         ? _playerRed
         : const [_playerTeal, _playerLime, _playerGold, _playerViolet][index %
               4];
-    return _PlayerPanelSurface(
+    return _AdminMetricCard(
+      label: label,
+      value: value,
+      detail: detail,
+      icon: icon,
       tint: tint,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [
-              Colors.white,
-              const Color(0xFFF6FCF8),
-              Color.alphaBlend(tint.withValues(alpha: .13), Colors.white),
+    );
+  }
+}
+
+class _AdminMetricRows extends StatelessWidget {
+  const _AdminMetricRows({required this.cards, required this.columns});
+
+  final List<Widget> cards;
+  final int columns;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    spacing: 12,
+    children: [
+      for (var offset = 0; offset < cards.length; offset += columns)
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 12,
+            children: [
+              for (var index = offset; index < offset + columns; index++)
+                Expanded(
+                  child: index < cards.length
+                      ? cards[index]
+                      : const SizedBox.shrink(),
+                ),
             ],
           ),
         ),
-        child: Stack(
-          children: [
-            Positioned(
-              right: -10,
-              bottom: -12,
-              child: ExcludeSemantics(
-                child: Icon(
-                  icon,
-                  size: 102,
-                  color: tint.withValues(alpha: .075),
-                ),
-              ),
+    ],
+  );
+}
+
+class _AdminMetricCard extends StatelessWidget {
+  const _AdminMetricCard({
+    required this.label,
+    required this.value,
+    required this.detail,
+    required this.icon,
+    required this.tint,
+    this.excludeValueSemantics = false,
+  });
+
+  final String label;
+  final String value;
+  final String detail;
+  final IconData icon;
+  final Color tint;
+  final bool excludeValueSemantics;
+
+  @override
+  Widget build(BuildContext context) => _PlayerPanelSurface(
+    tint: tint,
+    child: DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            Colors.white,
+            const Color(0xFFF6FCF8),
+            Color.alphaBlend(tint.withValues(alpha: .13), Colors.white),
+          ],
+        ),
+      ),
+      child: Stack(
+        children: [
+          Positioned(
+            right: -10,
+            bottom: -12,
+            child: ExcludeSemantics(
+              child: Icon(icon, size: 102, color: tint.withValues(alpha: .075)),
             ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                spacing: 11,
-                children: [
-                  _PlayerEmblem(
-                    icon,
-                    tint,
-                    size: 50,
-                    art: switch (icon) {
-                      Icons.emoji_events_rounded =>
-                        'assets/expedition/metrics/trophy.png',
-                      _ => null,
-                    },
-                  ),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      spacing: 3,
-                      children: [
-                        Text(
-                          label,
-                          style: const TextStyle(
-                            color: _ink,
-                            fontSize: 13,
-                            fontWeight: FontWeight.w800,
-                          ),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              spacing: 11,
+              children: [
+                _PlayerEmblem(
+                  icon,
+                  tint,
+                  size: 50,
+                  art: switch (icon) {
+                    Icons.emoji_events_rounded =>
+                      'assets/expedition/metrics/trophy.png',
+                    _ => null,
+                  },
+                ),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: 3,
+                    children: [
+                      Text(
+                        label,
+                        style: const TextStyle(
+                          color: _ink,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w800,
                         ),
-                        Text(
+                      ),
+                      ExcludeSemantics(
+                        excluding: excludeValueSemantics,
+                        child: Text(
                           value,
                           style: _adminNumber.copyWith(
                             fontSize: value == 'Unavailable' ? 16 : 29,
                             color: _ink,
                           ),
                         ),
-                        Text(
-                          detail,
-                          style: const TextStyle(color: _muted, fontSize: 12),
-                        ),
-                      ],
-                    ),
+                      ),
+                      Text(
+                        detail,
+                        style: const TextStyle(color: _muted, fontSize: 12),
+                      ),
+                    ],
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
-          ],
-        ),
+          ),
+        ],
       ),
-    );
-  }
+    ),
+  );
 }

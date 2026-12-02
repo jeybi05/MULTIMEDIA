@@ -1,3 +1,4 @@
+import 'package:ecosort_cosmetics/ecosort_cosmetics.dart';
 import 'package:supabase/supabase.dart';
 
 abstract interface class EcoGateway {
@@ -12,27 +13,42 @@ final class SupabaseEcoGateway implements EcoGateway {
   final SupabaseClient client;
 
   @override
-  Future<Map<String, dynamic>> read(String player) async =>
-      await client
-              .rpc('ecosort_eco_state', params: {'expected_player': player})
-              .timeout(const Duration(seconds: 10))
-          as Map<String, dynamic>;
+  Future<Map<String, dynamic>> read(String player) =>
+      _catalogRpc('ecosort_eco_state', {'expected_player': player});
 
   @override
   Future<String> buy(String player, String item, int price) async {
-    final result =
-        await client
-                .rpc(
-                  'ecosort_eco_buy',
-                  params: {
-                    'expected_player': player,
-                    'cosmetic_id': item,
-                    'expected_price': price,
-                  },
-                )
-                .timeout(const Duration(seconds: 10))
-            as Map<String, dynamic>;
+    final result = await _catalogRpc('ecosort_eco_buy', {
+      'expected_player': player,
+      'cosmetic_id': item,
+      'expected_price': price,
+    });
     return result['status'] as String;
+  }
+
+  Future<Map<String, dynamic>> _catalogRpc(
+    String legacy,
+    Map<String, Object> params,
+  ) async {
+    try {
+      return await client
+              .rpc(
+                '${legacy}_v2',
+                params: {
+                  ...params,
+                  'capabilities': androidCosmeticSourceCapabilities.renderers
+                      .toList(),
+                },
+              )
+              .timeout(const Duration(seconds: 10))
+          as Map<String, dynamic>;
+    } on PostgrestException catch (error) {
+      if (error.code != 'PGRST202') rethrow;
+      return await client
+              .rpc(legacy, params: params)
+              .timeout(const Duration(seconds: 10))
+          as Map<String, dynamic>;
+    }
   }
 
   @override

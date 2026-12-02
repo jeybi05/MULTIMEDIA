@@ -99,8 +99,7 @@ extension _GameModeManagementPage on _AdminDashboardState {
         _GameCinematicHero(
           eyebrow: 'ECOSORT GAME CONTROL CENTER',
           title: 'Game settings overview',
-          description:
-              'Inspect and manage the three official EcoSort game stations, campaign definitions, waste classifications, and quiz bank configurations.',
+          description: 'Inspect and manage the three official EcoSort game stations, campaign definitions, waste classifications, and quiz bank configurations.',
           gradientColors: const [
             Color(0xFF0E2A23),
             Color(0xFF17493B),
@@ -487,78 +486,81 @@ extension _GameModeManagementPage on _AdminDashboardState {
       ),
     ];
 
-    return _PlayerPanels([
-      _PlayerAnalyticsPanel(
-        title: const _PlayerPanelTitle(
-          'Quick management actions',
-          Icons.bolt_rounded,
-          subtitle: 'Jump directly to any Game Management workspace',
-          color: _playerJade,
+    return _PlayerPanels(
+      [
+        _PlayerAnalyticsPanel(
+          title: const _PlayerPanelTitle(
+            'Quick management actions',
+            Icons.bolt_rounded,
+            subtitle: 'Jump directly to any Game Management workspace',
+            color: _playerJade,
+          ),
+          child: Wrap(
+            spacing: 10,
+            runSpacing: 10,
+            children: [
+              for (final (label, icon, color, onTap) in shortcuts)
+                OutlinedButton.icon(
+                  onPressed: onTap,
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: color,
+                    side: BorderSide(color: color.withValues(alpha: .35)),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 12,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(11),
+                    ),
+                  ),
+                  icon: Icon(icon, size: 18),
+                  label: Text(
+                    label,
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                ),
+            ],
+          ),
         ),
-        child: Wrap(
-          spacing: 10,
-          runSpacing: 10,
-          children: [
-            for (final (label, icon, color, onTap) in shortcuts)
-              OutlinedButton.icon(
-                onPressed: onTap,
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: color,
-                  side: BorderSide(color: color.withValues(alpha: .35)),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 12,
-                  ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(11),
-                  ),
-                ),
-                icon: Icon(icon, size: 18),
-                label: Text(
-                  label,
-                  style: const TextStyle(fontWeight: FontWeight.w700),
-                ),
+        _PlayerAnalyticsPanel(
+          title: const _PlayerPanelTitle(
+            'Configuration & synchronization status',
+            Icons.sync_alt_rounded,
+            subtitle: 'Honest separation between bundled definitions, session edits, and Supabase',
+            color: _playerTeal,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 10,
+            children: [
+              _syncStatusRow(
+                'Bundled mobile catalog',
+                '60 levels, 12 stages, 40 specimens, and 126 Eco Quiz questions loaded from verified mobile definitions.',
+                Icons.inventory_2_outlined,
+                _playerJade,
               ),
-          ],
+              _syncStatusRow(
+                'Session-local administrative edits',
+                _gameService == null
+                    ? 'Edits to game availability, level rules, and drafts remain in this browser session.'
+                    : 'Connected to configured game HTTP endpoint for remote reads and patches.',
+                Icons.laptop_mac_rounded,
+                _playerGold,
+              ),
+              _syncStatusRow(
+                'Supabase online integration',
+                widget.supabase == null
+                    ? 'Not connected in local demo mode. Online Eco Quiz pilot and Auth roster remain read-only.'
+                    : 'Connected for read-only Auth roster, Eco Archive, and online Eco Quiz pilot submissions.',
+                Icons.cloud_outlined,
+                _playerTeal,
+              ),
+            ],
+          ),
         ),
-      ),
-      _PlayerAnalyticsPanel(
-        title: const _PlayerPanelTitle(
-          'Configuration & synchronization status',
-          Icons.sync_alt_rounded,
-          subtitle: 'Honest separation between bundled definitions, session edits, and Supabase',
-          color: _playerTeal,
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: 10,
-          children: [
-            _syncStatusRow(
-              'Bundled mobile catalog',
-              '60 levels, 12 stages, 40 specimens, and 126 Eco Quiz questions loaded from verified mobile definitions.',
-              Icons.inventory_2_outlined,
-              _playerJade,
-            ),
-            _syncStatusRow(
-              'Session-local administrative edits',
-              _gameService == null
-                  ? 'Edits to game availability, level rules, and drafts remain in this browser session.'
-                  : 'Connected to configured game HTTP endpoint for remote reads and patches.',
-              Icons.laptop_mac_rounded,
-              _playerGold,
-            ),
-            _syncStatusRow(
-              'Supabase online integration',
-              widget.supabase == null
-                  ? 'Not connected in local demo mode. Online Eco Quiz pilot and Auth roster remain read-only.'
-                  : 'Connected for read-only Auth roster, Eco Archive, and online Eco Quiz pilot submissions.',
-              Icons.cloud_outlined,
-              _playerTeal,
-            ),
-          ],
-        ),
-      ),
-    ], flex: const [3, 2]);
+      ],
+      flex: const [3, 2],
+    );
   }
 
   Widget _syncStatusRow(
@@ -693,8 +695,7 @@ extension _GameModeManagementPage on _AdminDashboardState {
             'Level configuration',
             icon: Icons.tune_rounded,
             accent: spec.accent,
-            subtitle:
-                'Inspect bundled mobile parameters and adjust session-local rules per campaign level',
+            subtitle: 'Inspect bundled mobile parameters and adjust session-local rules per campaign level',
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: 18,
@@ -764,7 +765,25 @@ extension _GameModeManagementPage on _AdminDashboardState {
               ],
             ),
           ),
-          statistics: _gameStatistics(game, _gameObject(remote?['statistics'])),
+          statistics: switch (service?.database) {
+            final client? => _GameStatisticsFeed(
+              key: ValueKey(game),
+              client: client,
+              game: game,
+              builder: (data, loading, error, refresh) => _gameStatistics(
+                game,
+                data,
+                loading: loading,
+                error: error,
+                refresh: refresh,
+              ),
+            ),
+            null => _gameStatistics(
+              game,
+              _gameObject(remote?['statistics']),
+              loading: result.connectionState == ConnectionState.waiting,
+            ),
+          },
         );
       },
     );
@@ -972,8 +991,7 @@ extension _GameModeManagementPage on _AdminDashboardState {
       'Waste classification showcase',
       icon: Icons.delete_sweep_rounded,
       accent: _GameThemeSpec.of(_ManagedGame.catcher).accent,
-      subtitle:
-          'Official four-bin Waste Catcher classification mapping from the mobile catalog',
+      subtitle: 'Official four-bin Waste Catcher classification mapping from the mobile catalog',
       child: _GameEqualGrid(
         desktopColumns: 4,
         tabletColumns: 2,
@@ -1076,8 +1094,7 @@ extension _GameModeManagementPage on _AdminDashboardState {
                         ),
                       const _GameCardSpacer(),
                       OutlinedButton.icon(
-                        onPressed: () =>
-                            _openAdminSection(_AdminModule.waste),
+                        onPressed: () => _openAdminSection(_AdminModule.waste),
                         style: OutlinedButton.styleFrom(
                           foregroundColor: color,
                           side: BorderSide(color: color.withValues(alpha: .35)),
@@ -1139,8 +1156,7 @@ extension _GameModeManagementPage on _AdminDashboardState {
       'Material destination showcase',
       icon: Icons.place_rounded,
       accent: _GameThemeSpec.of(_ManagedGame.maze).accent,
-      subtitle:
-          'Five Maze Waste Sorting material destinations using the shared mobile waste catalog',
+      subtitle: 'Five Maze Waste Sorting material destinations using the shared mobile waste catalog',
       child: _GameEqualGrid(
         desktopColumns: 5,
         tabletColumns: 2,
@@ -1595,7 +1611,9 @@ extension _GameModeManagementPage on _AdminDashboardState {
                     spacing: 8,
                     runSpacing: 8,
                     children: [
-                      for (final (index, slot) in _gameList(rules['slots']).indexed)
+                      for (final (index, slot) in _gameList(
+                        rules['slots'],
+                      ).indexed)
                         Builder(
                           builder: (context) {
                             final slotMap = _gameObject(slot);
@@ -1682,11 +1700,16 @@ extension _GameModeManagementPage on _AdminDashboardState {
           _AdminMazePreviewWidget(
             templateId: rules['templateId']?.toString() ?? level.id,
             themeKey: rules['theme']?.toString() ?? 'maze-garden',
-            materials: _gameList(rules['materials']).whereType<String>().toList(),
+            materials: _gameList(rules['materials'])
+                .whereType<String>()
+                .toList(),
           ),
         ],
         if (game == _ManagedGame.catcher) ...[
-          const Text('Interactive gameplay preview', style: _gameSectionHeading),
+          const Text(
+            'Interactive gameplay preview',
+            style: _gameSectionHeading,
+          ),
           _CatcherSandboxPreview(
             items: wasteItems,
             correctPoints: (rules['correctPoints'] as num?)?.toInt() ?? 100,
@@ -1725,7 +1748,8 @@ extension _GameModeManagementPage on _AdminDashboardState {
         color: _GameThemeSpec.of(_ManagedGame.quiz).surfaceTint,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(
-          color: _GameThemeSpec.of(_ManagedGame.quiz).accent.withValues(alpha: .25),
+          color: _GameThemeSpec.of(_ManagedGame.quiz).accent
+              .withValues(alpha: .25),
         ),
       ),
       child: Column(
@@ -1801,10 +1825,8 @@ extension _GameModeManagementPage on _AdminDashboardState {
             Align(
               alignment: Alignment.centerLeft,
               child: TextButton.icon(
-                onPressed: () => _openAdminSection(
-                  _AdminModule.quiz,
-                  'Level Assignments',
-                ),
+                onPressed: () =>
+                    _openAdminSection(_AdminModule.quiz, 'Level Assignments'),
                 icon: const Icon(Icons.open_in_new_rounded, size: 16),
                 label: Text(
                   'Inspect all ${eligible.length} eligible questions in Level Assignments',
@@ -1825,7 +1847,13 @@ extension _GameModeManagementPage on _AdminDashboardState {
     ],
   );
 
-  Widget _gameStatistics(_ManagedGame game, _GameJson statistics) {
+  Widget _gameStatistics(
+    _ManagedGame game,
+    _GameJson statistics, {
+    bool loading = false,
+    String? error,
+    VoidCallback? refresh,
+  }) {
     final spec = _GameThemeSpec.of(game);
     const metrics = {
       'totalAttempts': 'Total attempts',
@@ -1845,41 +1873,62 @@ extension _GameModeManagementPage on _AdminDashboardState {
       'Game statistics',
       icon: Icons.bar_chart_rounded,
       accent: spec.accent,
-      subtitle: game == _ManagedGame.quiz
-          ? 'Session telemetry vs bundled campaign definitions (online pilot tracked separately)'
-          : 'Live gameplay session metrics when synchronized from the game service',
+      subtitle: refresh == null
+          ? 'Synchronized campaign sessions'
+          : 'Synced campaign sessions · Last 30 days',
+      action: refresh == null
+          ? null
+          : IconButton(
+              tooltip: 'Refresh game statistics',
+              onPressed: loading ? null : refresh,
+              icon: const Icon(Icons.refresh_rounded),
+            ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 16,
         children: [
-          if (statistics.isEmpty)
+          if (loading && statistics.isEmpty)
+            const LinearProgressIndicator(
+              semanticsLabel: 'Loading game statistics',
+            )
+          else if (error != null ||
+              statistics.isEmpty ||
+              statistics['totalAttempts'] == 0)
             _gameNotice(
               icon: Icons.bar_chart_rounded,
-              child: const Text('Session statistics are unavailable.'),
-            ),
-          _gameFactGrid([
-            for (final metric in metrics.entries)
-              (
-                metric.value,
-                switch (statistics[metric.key]) {
-                  final num value when metric.key == 'averageAccuracy' =>
-                    '$value%',
-                  final num value when metric.key == 'averageDurationSeconds' =>
-                    '$value s',
-                  final num value => value,
-                  _ => null,
-                },
+              child: Text(
+                error ??
+                    (statistics.isEmpty
+                        ? 'Session statistics are unavailable.'
+                        : 'No synced sessions in this period.'),
               ),
-          ], emphasize: true),
-          const Divider(height: 1, color: _border),
-          _GameEqualGrid(
-            desktopColumns: 3,
-            tabletColumns: 1,
-            desktopBreakpoint: 720,
-            tabletBreakpoint: 720,
-            gap: 12,
-            children: summaries,
-          ),
+            ),
+          if (statistics.isNotEmpty) ...[
+            _gameFactGrid([
+              for (final metric in metrics.entries)
+                (
+                  metric.value,
+                  switch (statistics[metric.key]) {
+                    final num value when metric.key == 'averageAccuracy' =>
+                      '$value%',
+                    final num value
+                        when metric.key == 'averageDurationSeconds' =>
+                      '$value s',
+                    final num value => value,
+                    _ => null,
+                  },
+                ),
+            ], emphasize: true),
+            const Divider(height: 1, color: _border),
+            _GameEqualGrid(
+              desktopColumns: 3,
+              tabletColumns: 1,
+              desktopBreakpoint: 720,
+              tabletBreakpoint: 720,
+              gap: 12,
+              children: summaries,
+            ),
+          ],
         ],
       ),
     );
@@ -1911,7 +1960,8 @@ extension _GameModeManagementPage on _AdminDashboardState {
                   entry['title'] ?? entry['label'],
                   entry['count'],
                   entry['detail'],
-                  entry['occurredAt'],
+                  if (entry['occurredAt'] case final String time)
+                    _contentTime(time),
                 ].whereType<Object>().join(' · '),
               ),
         ],
@@ -1994,6 +2044,7 @@ extension _GameModeManagementPage on _AdminDashboardState {
     required Color accent,
     required Widget child,
     String? subtitle,
+    Widget? action,
   }) => _PlayerPanelSurface(
     tint: accent,
     child: Padding(
@@ -2030,6 +2081,7 @@ extension _GameModeManagementPage on _AdminDashboardState {
                   ],
                 ),
               ),
+              ?action,
             ],
           ),
           child,
@@ -2109,6 +2161,78 @@ extension _GameModeManagementPage on _AdminDashboardState {
   }
 }
 
+class _GameStatisticsFeed extends StatefulWidget {
+  const _GameStatisticsFeed({
+    super.key,
+    required this.client,
+    required this.game,
+    required this.builder,
+  });
+
+  final SupabaseClient client;
+  final _ManagedGame game;
+  final Widget Function(_GameJson, bool, String?, VoidCallback) builder;
+
+  @override
+  State<_GameStatisticsFeed> createState() => _GameStatisticsFeedState();
+}
+
+class _GameStatisticsFeedState extends State<_GameStatisticsFeed> {
+  _GameJson _statistics = const {};
+  bool _loading = false;
+  String? _error;
+  late final Timer _poll;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_refresh());
+    _poll = Timer.periodic(const Duration(seconds: 30), (_) {
+      final lifecycle = WidgetsBinding.instance.lifecycleState;
+      if (lifecycle == null || lifecycle == AppLifecycleState.resumed) {
+        unawaited(_refresh());
+      }
+    });
+  }
+
+  Future<void> _refresh() async {
+    if (_loading) return;
+    setState(() => _loading = true);
+    try {
+      final Object? result = await widget.client
+          .rpc('ecosort_game_statistics', params: {'mode_id': widget.game.name})
+          .timeout(const Duration(seconds: 12));
+      if (result is! _GameJson || result['totalAttempts'] is! num) {
+        throw const FormatException('Invalid game statistics response');
+      }
+      if (!mounted) return;
+      setState(() {
+        _statistics = result;
+        _error = null;
+      });
+    } on Exception catch (error) {
+      if (!mounted) return;
+      setState(
+        () => _error = error is PostgrestException && error.code == 'PGRST202'
+            ? 'Game statistics need the latest backend update.'
+            : 'Could not refresh game statistics. Try again.',
+      );
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  @override
+  void dispose() {
+    _poll.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      widget.builder(_statistics, _loading, _error, _refresh);
+}
+
 class _AssignedSpecimenPool extends StatefulWidget {
   const _AssignedSpecimenPool({
     required this.items,
@@ -2134,10 +2258,12 @@ class _AssignedSpecimenPoolState extends State<_AssignedSpecimenPool> {
         ? ['All', ..._wasteMaterials.values.where((v) => v != 'Other')]
         : ['All', ..._wasteCategories.values];
     final filtered = widget.items.where((item) {
-      final matchesFilter = _filter == 'All' ||
+      final matchesFilter =
+          _filter == 'All' ||
           (widget.isMaze ? item.material == _filter : item.category == _filter);
       final q = _search.trim().toLowerCase();
-      final matchesQuery = q.isEmpty ||
+      final matchesQuery =
+          q.isEmpty ||
           item.name.toLowerCase().contains(q) ||
           item.id.toLowerCase().contains(q);
       return matchesFilter && matchesQuery;
@@ -2428,13 +2554,14 @@ class _ManagedGameBadge extends StatelessWidget {
 }
 
 class _ManagedGameArt extends StatelessWidget {
-  const _ManagedGameArt({required this.value});
+  const _ManagedGameArt({required this.value, this.bundledFallback});
   final Object? value;
+  final String? bundledFallback;
 
   @override
   Widget build(BuildContext context) {
     final path = value;
-    const fallback = ColoredBox(
+    const placeholder = ColoredBox(
       color: _adminRail,
       child: Center(
         child: Icon(
@@ -2444,6 +2571,14 @@ class _ManagedGameArt extends StatelessWidget {
         ),
       ),
     );
+    final fallback = bundledFallback == null
+        ? placeholder
+        : Image.asset(
+            bundledFallback!,
+            fit: BoxFit.cover,
+            excludeFromSemantics: true,
+            errorBuilder: (_, _, _) => placeholder,
+          );
     if (path is! String || !_gameArtworkAllowed(path)) return fallback;
 
     if (path.startsWith('assets/')) {

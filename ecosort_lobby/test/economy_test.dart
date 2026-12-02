@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:ecosort/data/local_sorting_progress.dart';
+import 'package:ecosort/data/mock_lobby_repository.dart';
 import 'package:ecosort/economy/economy_account.dart';
 import 'package:ecosort/economy/cosmetic_catalog.dart';
 import 'package:ecosort/economy/eco_store.dart';
@@ -8,7 +9,15 @@ import 'package:ecosort/economy/eco_gateway.dart';
 import 'package:ecosort/economy/daily_challenges.dart';
 import 'package:ecosort/economy/player_progression.dart';
 import 'package:ecosort/economy/reward_policy.dart';
+import 'package:ecosort/expedition/expedition_ui.dart';
+import 'package:ecosort/maze/maze_style.dart';
 import 'package:ecosort/models/sorting_result.dart';
+import 'package:ecosort/models/level_definition.dart';
+import 'package:ecosort/profile/widgets/profile_widgets.dart';
+import 'package:ecosort/waste_catcher/gameplay/sorting_arena.dart';
+import 'package:ecosort/waste_catcher/gameplay/sorting_board.dart';
+import 'package:ecosort_cosmetics/ecosort_cosmetics.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 class EconomyTestStorage implements SortingProgressStorage {
@@ -28,6 +37,8 @@ final testTime = DateTime.utc(2026, 11, 28, 10);
 class _ConfirmedWallet implements EcoGateway {
   final account = EcoAccount('shared-player');
   bool offline = false;
+  String? uploadedArtwork;
+  final extraCatalog = <Map<String, Object?>>[];
 
   @override
   Future<Map<String, dynamic>> read(String player) async {
@@ -48,7 +59,9 @@ class _ConfirmedWallet implements EcoGateway {
           'status': 'published',
           'available': true,
           'included': false,
+          'art': uploadedArtwork,
         },
+        for (final row in extraCatalog) {...row},
       ],
     };
   }
@@ -114,6 +127,447 @@ SortingResult campaignResult(
 );
 
 void main() {
+  test('all versioned categories accept published compatible catalog rows', () {
+    for (final mode in CosmeticMode.values) {
+      const id = 'custom-aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
+      const thumbnail = CosmeticAssetReference(
+        'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa/bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb.png',
+      );
+      final runtime = CosmeticAssetReference(
+        'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa/cccccccc-cccc-cccc-cccc-cccccccccccc.png',
+        processed: mode == CosmeticMode.mascotOverlay
+            ? const CosmeticDimensions(980, 1220)
+            : null,
+      );
+      final manifest = CosmeticManifest(
+        cosmeticId: id,
+        category: mode.category,
+        assetRevision: 1,
+        mode: mode,
+        runtime: {
+          ?mode.imageSlot: runtime,
+          if (mode == CosmeticMode.binsFull)
+            for (final slot in binSlots) slot: runtime,
+          if (mode == CosmeticMode.binsSingle) CosmeticAssetSlot.blue: runtime,
+        },
+        thumbnail: thumbnail,
+        accent: mode == CosmeticMode.mazeScenery ? '#507659' : null,
+        fallbackId: mode == CosmeticMode.binsSingle ? 'bins-classic' : null,
+      );
+      final row = <String, dynamic>{
+        'id': id,
+        'name': 'Tester cosmetic',
+        'description': 'Fixture',
+        'category': mode.category.name,
+        'asset_manifest': manifest.toJson(),
+        'status': 'published',
+        'available': true,
+        'price': 50,
+        'min_level': 2,
+      };
+      final compatible = sharedCosmetic(
+        row,
+        2,
+        (key) => 'https://example.test/$key',
+      );
+      expect(compatible, isNotNull, reason: mode.name);
+      final item = compatible!;
+      expect(item.price, 50, reason: mode.name);
+      expect(item.offerArt, 'https://example.test/${thumbnail.path}');
+      if (mode.imageSlot != null) {
+        expect(item.art, 'https://example.test/${runtime.path}');
+      }
+      expect(sharedCosmetic(row, 1, (key) => key)!.price, isNull);
+      expect(
+        sharedCosmetic({...row, 'status': 'draft'}, 2, (key) => key),
+        isNull,
+      );
+      expect(
+        sharedCosmetic(
+          {...row, 'status': 'retired'},
+          2,
+          (key) => key,
+          owned: true,
+        ),
+        isNotNull,
+      );
+    }
+  });
+
+  testWidgets(
+    'versioned bin manifests render in their fixed lanes with Classic fallbacks',
+    (tester) async {
+      const id = 'custom-aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
+      const cover =
+          'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb/dddddddd-dddd-dddd-dddd-dddddddddddd.png';
+      String path(int index) =>
+          'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb/cccccccc-cccc-cccc-cccc-00000000000$index.png';
+      String url(String path) => 'https://example.test/$path';
+      const size = Size(360, 520);
+      for (final selection in [
+        for (final slot in binSlots) [slot],
+        binSlots,
+      ]) {
+        final mode = selection.length == 1
+            ? CosmeticMode.binsSingle
+            : CosmeticMode.binsFull;
+        final item = sharedCosmetic(
+          {
+            'id': id,
+            'category': 'catcherBinSkin',
+            'name': 'Bin set',
+            'description': '',
+            'min_level': 1,
+            'status': 'retired',
+            'price': 10,
+            'available': false,
+            'asset_manifest': CosmeticManifest(
+              cosmeticId: id,
+              category: CosmeticCategory.catcherBinSkin,
+              assetRevision: 2,
+              mode: mode,
+              thumbnail: const CosmeticAssetReference(cover),
+              runtime: {
+                for (final slot in selection)
+                  slot: CosmeticAssetReference(
+                    path(binSlots.indexOf(slot)),
+                    processed: const CosmeticDimensions(320, 320),
+                    mimeType: 'image/png',
+                  ),
+              },
+              fallbackId: selection.length == 1 ? 'bins-classic' : null,
+            ).toJson(),
+          },
+          1,
+          url,
+          owned: true,
+        )!;
+        expect(item.offerArt, url(cover));
+        expect(item.binArtwork.keys, selection.map((slot) => slot.name));
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Center(
+              child: SizedBox(
+                width: size.width,
+                height: size.height,
+                child: SortingArena(
+                  key: ValueKey(selection.map((slot) => slot.name).join(',')),
+                  board: SortingBoard(),
+                  repaint: const AlwaysStoppedAnimation(0),
+                  onGrab: (_, _, _) => false,
+                  onDrag: (_) {},
+                  onRelease: () {},
+                  onCancel: () {},
+                  enabled: false,
+                  training: true,
+                  binSkin: item.id,
+                  binArtwork: item.binArtwork,
+                ),
+              ),
+            ),
+          ),
+        );
+        final arena = tester.getRect(
+          find.byKey(const ValueKey('sorting-arena')),
+        );
+        for (final (index, category) in WasteClassification.values.indexed) {
+          final target = tester.getRect(
+            find.byKey(ValueKey('drop-${category.name}')),
+          );
+          expect(
+            target.left - arena.left,
+            closeTo(size.width * (.012 + .25 * index), .001),
+          );
+          expect(target.top - arena.top, closeTo(size.height * .805, .001));
+          expect(target.width, closeTo(size.width * .226, .001));
+          expect(target.height, closeTo(size.height * .165, .001));
+          expect(
+            SortingGeometry.binAt(SortingGeometry.opening(category).center),
+            category,
+          );
+          final slot = binSlots[index];
+          if (selection.contains(slot)) {
+            final image = find.byWidgetPredicate(
+              (widget) =>
+                  widget is Image &&
+                  widget.image is ResizeImage &&
+                  ((widget.image as ResizeImage).imageProvider as NetworkImage)
+                          .url ==
+                      url(path(index)),
+            );
+            expect(image, findsOneWidget);
+            final remote = tester.widget<Image>(image);
+            final fallback = remote.errorBuilder!(
+              tester.element(image),
+              const FormatException('Corrupt image'),
+              null,
+            ) as Image;
+            expect(
+              (fallback.image as AssetImage).assetName,
+              fixedBinArt[index],
+            );
+            expect(fallback.fit, remote.fit);
+            expect(fallback.alignment, remote.alignment);
+          } else {
+            expect(
+              find.byWidgetPredicate(
+                (widget) =>
+                    widget is Image &&
+                    widget.excludeFromSemantics &&
+                    widget.image is AssetImage &&
+                    (widget.image as AssetImage).assetName ==
+                        fixedBinArt[index],
+              ),
+              findsOneWidget,
+            );
+          }
+        }
+      }
+    },
+  );
+
+  test('versioned drafts cannot debit the wallet and owned invalid assets fall back', () async {
+    const id = 'custom-aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
+    const art =
+        'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb/cccccccc-cccc-cccc-cccc-cccccccccccc.png';
+    const cover =
+        'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb/dddddddd-dddd-dddd-dddd-dddddddddddd.jpg';
+    final gateway = _ConfirmedWallet();
+    final row = <String, Object?>{
+      'id': id,
+      'name': 'Custom portrait',
+      'category': 'playerAvatar',
+      'description': '',
+      'min_level': 1,
+      'price': 100,
+      'status': 'draft',
+      'available': true,
+      'art': 'legacy/path.png',
+      'asset_manifest': const CosmeticManifest(
+        cosmeticId: id,
+        category: CosmeticCategory.playerAvatar,
+        assetRevision: 1,
+        mode: CosmeticMode.portrait,
+        runtime: {CosmeticAssetSlot.portrait: CosmeticAssetReference(art)},
+        thumbnail: CosmeticAssetReference(cover),
+      ).toJson(),
+    };
+    gateway.extraCatalog.add(row);
+    gateway.account.post(
+      'fixture-credit',
+      EcoTransactionType.firstClear,
+      140,
+      'test',
+      'Test credit',
+      testTime,
+    );
+    final store = EcoStore(
+      LocalSortingProgress(
+        EconomyTestStorage(),
+        ecoPlayer: gateway.account.playerId,
+        ecoGateway: gateway,
+      ),
+    );
+    expect((await store.load()).balance, 140);
+    expect(store.offer(id), isNull);
+    expect(await store.buy(id, expectedPrice: 100), EcoChange.unavailable);
+    expect(gateway.account.balance, 140);
+    gateway.account.owned[id] = CosmeticOwnership(
+      'Purchased earlier',
+      testTime,
+    );
+    gateway.account.equipped[EquipmentSlot.playerAvatar.name] = id;
+    row['status'] = 'retired';
+    var account = await store.load();
+    expect(
+      store.selected(account, EquipmentSlot.playerAvatar)?.art,
+      gateway.artworkUrl(art),
+    );
+    expect(store.offer(id)?.offerArt, gateway.artworkUrl(cover));
+    row['asset_manifest'] = {'schema_version': 99};
+    account = await store.load();
+    final equipped = equippedCosmetic(account, EquipmentSlot.playerAvatar);
+    expect(equipped?.id, id);
+    expect(equipped?.art, itemsById['mika']?.art);
+    expect(equipped?.offerArt, isNull);
+    expect(account.balance, 140);
+    expect(account.owned, contains(id));
+    expect(account.equipped[EquipmentSlot.playerAvatar.name], id);
+  });
+
+  testWidgets(
+    'equipped artwork reaches the live profile and gameplay widgets',
+    (tester) async {
+      const shop = 'https://example.test/shop';
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Column(
+              children: [
+                const ExplorerPortrait(
+                  asset: '$shop/avatar.png',
+                  frame: '$shop/frame.png',
+                ),
+                const SizedBox(
+                  height: 45,
+                  child: ProfileArtBackdrop('$shop/banner.png'),
+                ),
+                const ExplorerMascot(
+                  height: 50,
+                  cosmetic: CosmeticItem(
+                    'custom-layer',
+                    'Outfit layer',
+                    EquipmentSlot.mascotOutfit,
+                    CosmeticRarity.common,
+                    art: '$shop/mascot.png',
+                    mascotOverlay: true,
+                  ),
+                ),
+                const SizedBox(
+                  height: 50,
+                  child: MazeScenery('$shop/maze.png'),
+                ),
+                SizedBox(
+                  height: 300,
+                  child: SortingArena(
+                    board: SortingBoard(),
+                    repaint: const AlwaysStoppedAnimation(0),
+                    onGrab: (_, _, _) => false,
+                    onDrag: (_) {},
+                    onRelease: () {},
+                    onCancel: () {},
+                    enabled: false,
+                    background: '$shop/arena.png',
+                    binSkin: 'custom-bin',
+                    binArtwork: const {'blue': '$shop/blue.png'},
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+      final urls = tester
+          .widgetList<Image>(find.byType(Image))
+          .map((image) => image.image)
+          .whereType<ResizeImage>()
+          .map((image) => (image.imageProvider as NetworkImage).url);
+      expect(
+        urls,
+        containsAll([
+          for (final file in [
+            'avatar',
+            'frame',
+            'banner',
+            'mascot',
+            'maze',
+            'arena',
+            'blue',
+          ])
+            '$shop/$file.png',
+        ]),
+      );
+      final assets = tester
+          .widgetList<Image>(find.byType(Image))
+          .map((image) => image.image)
+          .whereType<AssetImage>()
+          .map((image) => image.assetName);
+      expect(assets, contains(mascotArt));
+      expect(
+        assets,
+        containsAll([fixedBinArt[0], fixedBinArt[2], fixedBinArt[3]]),
+      );
+      expect(find.byKey(const ValueKey('drop-biodegradable')), findsOneWidget);
+      expect(find.byKey(const ValueKey('drop-special')), findsOneWidget);
+    },
+  );
+
+  test(
+    'server-created items become equipped cosmetics and player artwork',
+    () async {
+      final gateway = _ConfirmedWallet();
+      const slots = [
+        EquipmentSlot.playerAvatar,
+        EquipmentSlot.avatarBorder,
+        EquipmentSlot.profileBanner,
+        EquipmentSlot.playerTitle,
+        EquipmentSlot.catcherBinSkin,
+        EquipmentSlot.catcherBackground,
+        EquipmentSlot.mazeTheme,
+        EquipmentSlot.mascotOutfit,
+      ];
+      for (final slot in slots) {
+        final id = 'custom-${slot.name}';
+        gateway.extraCatalog.add({
+          'id': id,
+          'category': slot.name,
+          'name': 'Custom ${slot.name}',
+          'description': 'Published by an admin',
+          'art': '${slot.name}.png',
+          'equipment_art': switch (slot) {
+            EquipmentSlot.catcherBinSkin => {
+              for (final color in ['green', 'blue', 'amber', 'red'])
+                color: '$color.png',
+            },
+            EquipmentSlot.mazeTheme => {'accent': '#507659'},
+            _ => <String, String>{},
+          },
+          'price': 100,
+          'min_level': 1,
+          'status': 'published',
+          'available': true,
+          'included': false,
+        });
+        gateway.account.owned[id] = CosmeticOwnership('Eco Shop', testTime);
+      }
+      final progress = LocalSortingProgress(
+        EconomyTestStorage(),
+        ecoPlayer: 'shared-player',
+        ecoGateway: gateway,
+      );
+      final store = EcoStore(progress);
+      await store.load();
+      for (final slot in slots) {
+        final id = 'custom-${slot.name}';
+        expect(store.offer(id)?.price, 100);
+        expect(await store.equip(slot, id), EcoChange.success);
+      }
+      final account = await store.load();
+      for (final slot in slots) {
+        final equipped = equippedCosmetic(account, slot);
+        final cover = 'https://example.test/${slot.name}.png';
+        expect(equipped?.offerArt, cover);
+        expect(
+          equipped?.art,
+          slot == EquipmentSlot.playerTitle ||
+                  slot == EquipmentSlot.catcherBinSkin
+              ? null
+              : cover,
+        );
+      }
+      expect(
+        equippedCosmetic(account, EquipmentSlot.catcherBinSkin)?.binArtwork,
+        {
+          for (final color in ['green', 'blue', 'amber', 'red'])
+            color: 'https://example.test/$color.png',
+        },
+      );
+      expect(
+        equippedCosmetic(account, EquipmentSlot.mazeTheme)?.color?.toARGB32(),
+        0xff507659,
+      );
+      final lobby = await MockLobbyRepository(sortingProgress: progress)
+          .loadLobby();
+      expect(lobby.player.avatarAsset, 'https://example.test/playerAvatar.png');
+      expect(lobby.player.avatarFrame, 'https://example.test/avatarBorder.png');
+      expect(
+        lobby.player.profileBanner,
+        'https://example.test/profileBanner.png',
+      );
+      expect(lobby.player.cosmeticTitle, 'Custom playerTitle');
+    },
+  );
+
   const first = 'wc-sorting-basics';
 
   test('shared shop uses confirmed wallet, current prices, and cross-device equipment', () async {
@@ -137,6 +591,13 @@ void main() {
     );
     final store = EcoStore(progress);
     expect((await store.load()).balance, 0);
+    expect(store.offer('bins-nature')?.offerArt, isNull);
+    gateway.uploadedArtwork = 'admin/upload.png';
+    await store.load();
+    expect(
+      store.offer('bins-nature')?.offerArt,
+      'https://example.test/admin/upload.png',
+    );
     gateway.account.post(
       'clear',
       EcoTransactionType.firstClear,

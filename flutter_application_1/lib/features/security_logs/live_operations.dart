@@ -303,21 +303,24 @@ class _LiveSecurity extends StatefulWidget {
 }
 
 class _LiveSecurityState extends State<_LiveSecurity> {
-  static const _groups = [
-    'All actions',
-    'admin',
-    'maintenance',
-    'settings',
-    'content',
-    'configuration',
-    'player',
-    'ranking',
-    'wallet',
-    'shop',
-  ];
+  static const _groups = {
+    'access': 'Player sign-in and sign-out',
+    'game': 'Gameplay and level progress',
+    'shop': 'Purchases and equipment',
+    'rewards': 'Achievements and challenges',
+    'support': 'Support activity',
+    'player': 'Player profiles and account actions',
+    'wallet': 'EcoCoins and adjustments',
+    'admin': 'Admin accounts and access',
+    'maintenance': 'Maintenance',
+    'settings': 'Settings',
+    'content': 'Content and notifications',
+    'configuration': 'Game configuration',
+    'ranking': 'Ranking moderation',
+  };
   final _search = TextEditingController();
   final _accountId = TextEditingController();
-  String _group = _groups.first;
+  String? _group;
   String _term = '';
   int _offset = 0;
   bool _busy = false;
@@ -325,7 +328,7 @@ class _LiveSecurityState extends State<_LiveSecurity> {
 
   Future<_GameJson> _read() => widget.audit
       ? _contentRpc(widget.client, 'ecosort_security_audit', {
-          'action_group': _group == _groups.first ? null : _group,
+          'action_group': _group,
           'search_term': _term,
           'page_offset': _offset,
         })
@@ -466,8 +469,8 @@ class _LiveSecurityState extends State<_LiveSecurity> {
             onTap: () => _details(event),
             child: _AuditTrailRow(
               date: '${_contentTime(event['recorded_at'])} UTC',
-              action: '${event['action']} · ${event['entity']}',
-              actor: _contentLabel(event['actor']),
+              action: '${_auditAction(_contentLabel(event['action']))} · ${event['entity']}',
+              actor: event['actor_name'] is String ? '${event['actor_name']} · ${event['actor']}' : _contentLabel(event['actor']),
               result: _contentLabel(event['outcome']),
             ),
           ),
@@ -492,6 +495,31 @@ class _LiveSecurityState extends State<_LiveSecurity> {
     );
   }
 
+  String _auditAction(String action) => switch (action) {
+    'access.sign_in' => 'Player signed in',
+    'access.sign_out' => 'Player requested sign-out',
+    'game.level_cleared' => 'Campaign level cleared',
+    'game.level_attempted' => 'Campaign attempt recorded',
+    'game.player_level_up' => 'Player level increased',
+    'game.quiz_submitted' => 'Quiz answer submitted',
+    'shop.purchase' => 'Cosmetic purchased',
+    'shop.equipment' => 'Equipment changed',
+    'player.account_created' => 'Player account created',
+    'player.profile_updated' => 'Player profile updated',
+    'wallet.coins_earned' => 'EcoCoins earned',
+    'rewards.achievement_unlocked' => 'Achievement unlocked',
+    'rewards.achievement_claimed' => 'Achievement reward claimed',
+    'rewards.daily_claimed' => 'Daily challenge reward claimed',
+    'rewards.bonus_claimed' => 'Daily bonus claimed',
+    'rewards.featured_honor' => 'Featured honor changed',
+    'support.report_submitted' => 'Support report submitted',
+    'support.player_replied' => 'Player replied to support',
+    'support.support_replied' => 'Support replied to player',
+    'support.status_changed' => 'Support report status changed',
+    'content.notification_sent' => 'Notification sent',
+    _ => action,
+  };
+
   @override
   Widget build(BuildContext context) => _workspaceCard(
     icon: widget.audit
@@ -499,7 +527,7 @@ class _LiveSecurityState extends State<_LiveSecurity> {
         : Icons.admin_panel_settings_outlined,
     title: widget.audit ? 'Audit Logs' : 'Administrator Accounts',
     description: widget.audit
-        ? 'Review recorded administrative changes.'
+        ? 'Review synced player activity and recorded administrative changes.'
         : 'Review administrator grants and owner permissions.',
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -510,16 +538,12 @@ class _LiveSecurityState extends State<_LiveSecurity> {
             spacing: 12,
             runSpacing: 8,
             children: [
-              SizedBox(
-                width: 180,
-                child: _FeatureFilterDropdown(
-                  value: _group,
-                  items: _groups,
-                  onChanged: (value) {
+              _adminChoiceField('Activity type', _group, _groups,
+                  (value) {
                     _group = value;
                     _refresh(offset: 0);
                   },
-                ),
+                empty: 'All actions',
               ),
               SizedBox(
                 width: 290,
@@ -527,7 +551,8 @@ class _LiveSecurityState extends State<_LiveSecurity> {
                   controller: _search,
                   maxLength: 100,
                   decoration: const InputDecoration(
-                    labelText: 'Search action, entity, actor, or reason',
+                    labelText: 'Search username, action, or ID',
+                    counterText: '',
                   ),
                   onSubmitted: (_) {
                     _term = _search.text.trim();
@@ -535,13 +560,15 @@ class _LiveSecurityState extends State<_LiveSecurity> {
                   },
                 ),
               ),
-              TextButton(
+              FilledButton.icon(
                 onPressed: () {
                   _term = _search.text.trim();
                   _refresh(offset: 0);
                 },
-                child: const Text('Search'),
+                icon: const Icon(Icons.search, size: 18),
+                label: const Text('Search'),
               ),
+              IconButton(tooltip: 'Refresh audit logs', onPressed: () => _refresh(offset: 0), icon: const Icon(Icons.refresh)),
             ],
           ),
         FutureBuilder<_GameJson>(

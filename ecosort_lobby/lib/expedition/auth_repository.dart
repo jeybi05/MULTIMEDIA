@@ -8,6 +8,7 @@ enum AuthFailure {
   requestTimeout,
   rateLimited,
   verificationRequired,
+  invalidVerificationCode,
   accountDisabled,
   sessionExpired,
   conflict,
@@ -56,10 +57,17 @@ abstract interface class AuthRepository {
   Future<AuthResult<RemoteSession>> signIn(SignInRequest request);
   Future<AuthResult<void>> register(RegistrationRequest request);
   Future<AuthResult<void>> requestPasswordReset(String email);
+  Future<AuthResult<void>> completePasswordReset(
+    String email,
+    String code,
+    String password,
+  );
   Future<AuthResult<RemoteSession?>> restore();
   Future<AuthResult<RemoteSession>> refresh();
   Future<AuthResult<void>> signOut();
   Future<AuthResult<void>> requestEmailVerification();
+  Future<AuthResult<void>> resendSignupCode(String email);
+  Future<AuthResult<RemoteSession>> verifySignupCode(String email, String code);
   Future<AuthResult<RemoteSession>> linkGuest(String localPlayerId);
 }
 
@@ -82,6 +90,12 @@ class UnavailableAuthRepository implements AuthRepository {
   @override
   Future<AuthResult<void>> requestPasswordReset(String email) => _unavailable();
   @override
+  Future<AuthResult<void>> completePasswordReset(
+    String email,
+    String code,
+    String password,
+  ) => _unavailable();
+  @override
   Future<AuthResult<RemoteSession?>> restore() => _unavailable();
   @override
   Future<AuthResult<RemoteSession>> refresh() => _unavailable();
@@ -90,11 +104,29 @@ class UnavailableAuthRepository implements AuthRepository {
   @override
   Future<AuthResult<void>> requestEmailVerification() => _unavailable();
   @override
+  Future<AuthResult<void>> resendSignupCode(String email) => _unavailable();
+  @override
+  Future<AuthResult<RemoteSession>> verifySignupCode(
+    String email,
+    String code,
+  ) => _unavailable();
+  @override
   Future<AuthResult<RemoteSession>> linkGuest(String localPlayerId) =>
       _unavailable();
 }
 
 abstract final class AuthValidation {
+  static String? recoveryCode(String? value) =>
+      RegExp(r'^\d{6,10}$').hasMatch(value?.trim() ?? '')
+      ? null
+      : 'Enter the numeric recovery code from your email.';
+
+  static String? signupCode(String? value) =>
+      RegExp(r'^\d{6,10}$').hasMatch(value?.trim() ?? '') ||
+          (Uri.tryParse(value?.trim() ?? '')?.scheme == 'https')
+      ? null
+      : 'Enter the code or paste the original confirmation link.';
+
   static String? email(String? value) {
     final clean = value?.trim() ?? '';
     if (clean.isEmpty) return 'Enter your email address.';

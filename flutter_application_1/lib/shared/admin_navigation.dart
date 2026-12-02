@@ -192,7 +192,7 @@ enum _AdminWorkspace {
     _AdminTab(
       'Support',
       _AdminModule.support,
-      sections: ['Inquiries', 'Bug Reports', 'Support Tickets'],
+      sections: ['Player Feedback', 'Bug Reports'],
     ),
     _AdminTab(
       'App Versions',
@@ -530,15 +530,6 @@ extension _AdminNavigation on _AdminDashboardState {
                   height: (constraints.maxHeight - 720).clamp(112.0, 245.0),
                   child: const _AdminSidebarScene(),
                 ),
-              DecoratedBox(
-                decoration: const BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [Color(0xFF064737), Color(0xFF062721)],
-                  ),
-                  border: Border(top: BorderSide(color: Color(0xCC3C9A71))),
-                ),
-                child: _adminAccount(collapsed: collapsed, drawer: drawer),
-              ),
             ],
           );
         },
@@ -546,105 +537,50 @@ extension _AdminNavigation on _AdminDashboardState {
     );
   }
 
-  Widget _adminAccount({required bool collapsed, required bool drawer}) {
-    final user = widget.supabase?.auth.currentUser;
-    final name = user?.userMetadata?['full_name'];
-    final display = name is String && name.trim().isNotEmpty
-        ? name.trim()
-        : user?.email ?? 'Preview';
-    final identity = user?.email;
-    final initials = display
-        .split(RegExp(r'\s+'))
-        .where((part) => part.isNotEmpty)
-        .take(2)
-        .map((part) => part.characters.first.toUpperCase())
-        .join();
-    return Padding(
-      key: const ValueKey('admin-account-area'),
-      padding: EdgeInsets.symmetric(
-        horizontal: collapsed ? 6 : 10,
-        vertical: 8,
-      ),
+  Widget _adminAccount({bool compact = false}) => PopupMenuButton<String>(
+    key: const ValueKey('admin-account-area'),
+    tooltip: 'Admin account',
+    position: PopupMenuPosition.under,
+    onSelected: (action) {
+      if (action == 'account') {
+        _openAdminSection(_AdminModule.security, 'Admin Accounts');
+      } else {
+        unawaited(_signOut());
+      }
+    },
+    itemBuilder: (_) => const [
+      PopupMenuItem(value: 'account', child: Text('Profile and password')),
+      PopupMenuItem(value: 'logout', child: Text('Logout')),
+    ],
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       child: Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: 9,
         children: [
-          if (!collapsed) ...[
-            CircleAvatar(
-              radius: 17,
-              foregroundColor: _adminEmerald,
-              backgroundColor: _adminRailSelected,
-              child: user == null
-                  ? const Icon(Icons.person_outline_rounded, size: 18)
-                  : Text(
-                      initials,
-                      style: const TextStyle(fontWeight: FontWeight.w700),
-                    ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Tooltip(
-                    message: identity == null || identity == display
-                        ? display
-                        : '$display · $identity',
-                    child: Text(
-                      display,
-                      overflow: TextOverflow.ellipsis,
-                      maxLines: 1,
-                      style: const TextStyle(
-                        color: _adminRailText,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                  const Text(
-                    'Admin',
-                    style: TextStyle(color: _adminRailMuted, fontSize: 12),
-                  ),
-                ],
-              ),
-            ),
-          ],
-          PopupMenuButton<String>(
-            tooltip: 'Admin account',
-            iconColor: _adminRailText,
-            icon: Icon(
-              collapsed ? Icons.account_circle_outlined : Icons.more_horiz,
-            ),
-            onSelected: (action) {
-              if (drawer) _scaffoldKey.currentState?.closeDrawer();
-              if (action == 'account') {
-                _openAdminSection(_AdminModule.security, 'Admin Accounts');
-              } else {
-                unawaited(_signOut());
-              }
-            },
-            itemBuilder: (_) => const [
-              PopupMenuItem(
-                value: 'account',
-                child: Text('Profile and password'),
-              ),
-              PopupMenuItem(value: 'logout', child: Text('Logout')),
-            ],
+          const CircleAvatar(
+            radius: 17,
+            foregroundColor: _accent,
+            backgroundColor: _expeditionMint,
+            child: Text('E', style: TextStyle(fontWeight: FontWeight.w700)),
           ),
-          if (!collapsed)
-            IconButton(
-              tooltip: 'Sign out',
-              onPressed: () {
-                if (drawer) _scaffoldKey.currentState?.closeDrawer();
-                unawaited(_signOut());
-              },
-              icon: const Icon(
-                Icons.logout_rounded,
-                color: _adminRailMuted,
-                size: 20,
-              ),
+          if (!compact)
+            const Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  'EcoAdmin',
+                  style: TextStyle(color: _ink, fontWeight: FontWeight.w700),
+                ),
+                Text('Admin', style: TextStyle(color: _muted, fontSize: 12)),
+              ],
             ),
+          if (!compact) const Icon(Icons.expand_more, size: 16, color: _muted),
         ],
       ),
-    );
-  }
+    ),
+  );
 
   Widget _adminPageTitle({required bool compact}) {
     final location = _location;
@@ -709,22 +645,19 @@ extension _AdminNavigation on _AdminDashboardState {
           if (widget.supabase == null)
             const _AdminStatus('Preview workspace', _AdminTone.neutral),
           const SizedBox(width: 8),
-          _notificationButton(),
+          _notificationButton(showLabel: true),
+          _adminAccount(),
         ],
       ),
     ),
   );
 
-  Widget _notificationButton() => IconButton(
-    tooltip: 'Notifications',
-    onPressed: () =>
-        _openAdminSection(_AdminModule.announcements, 'In-App Notices'),
-    icon: const Icon(
-      Icons.notifications_none_rounded,
-      color: _accent,
-      size: 21,
-    ),
-  );
+  Widget _notificationButton({bool showLabel = false}) =>
+      AdminNotificationButton(
+        client: widget.supabase,
+        openAudit: () => _openAdminSection(_AdminModule.security, 'Audit Logs'),
+        showLabel: showLabel,
+      );
 }
 
 class _BrandMark extends StatelessWidget {

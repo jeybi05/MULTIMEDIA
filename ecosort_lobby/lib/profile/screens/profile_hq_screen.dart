@@ -112,6 +112,7 @@ class ProfileHqScreen extends StatelessWidget {
                           children: [
                             ExplorerPortrait(
                               asset: player.avatarAsset,
+                              frame: player.avatarFrame,
                               size: 72,
                               borderColor:
                                   player.avatarBorder ?? GameColors.gold,

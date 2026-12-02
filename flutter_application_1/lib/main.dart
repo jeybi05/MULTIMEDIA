@@ -1,17 +1,31 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
-import 'dart:ui'
-    show FontFeature, ImageDescriptor, ImageFilter, ImmutableBuffer;
+import 'dart:typed_data' show BytesBuilder;
+import 'dart:ui' show FontFeature, ImageFilter, instantiateImageCodec;
 
 import 'package:flutter/foundation.dart'
     show SynchronousFuture, kDebugMode, kIsWeb;
+import 'package:ecosort_cosmetics/ecosort_cosmetics.dart';
+import 'package:crypto/crypto.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/gestures.dart' show EagerGestureRecognizer;
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'features/economy/shop_artwork_rules.dart';
+import 'features/auth/admin_session_storage_stub.dart'
+    if (dart.library.js_interop) 'features/auth/admin_session_storage_web.dart';
+import 'features/economy/cosmetic_draft_saver.dart';
+import 'features/economy/cosmetic_image_engine.dart';
+import 'features/waste_items/waste_sprite.dart';
+import 'features/waste_items/waste_segmentation_stub.dart'
+    if (dart.library.js_interop) 'features/waste_items/waste_segmentation_web.dart';
+import 'features/economy/catcher_bin_processing.dart';
+import 'features/economy/cosmetic_drop_stub.dart'
+    if (dart.library.js_interop) 'features/economy/cosmetic_drop_web.dart';
 import 'features/waste_items/waste_image_picker_stub.dart'
     if (dart.library.js_interop) 'features/waste_items/waste_image_picker_web.dart';
 import 'features/reports_analytics/report_print_stub.dart'
@@ -43,9 +57,11 @@ part 'features/waste_items/archive_guidance.dart';
 part 'features/waste_items/archive_content.dart';
 part 'features/waste_items/archive_submodules.dart';
 part 'features/economy/shop_economy.dart';
+part 'features/economy/cosmetic_draft_workbench.dart';
 part 'features/economy/challenge_admin.dart';
 part 'features/waste_items/waste_library_data.dart';
 part 'features/waste_items/waste_item_editor.dart';
+part 'features/waste_items/waste_sprite_workbench.dart';
 part 'features/waste_categories/waste_categories.dart';
 part 'features/quiz_management/quiz_management.dart';
 part 'features/quiz_management/quiz_bank_data.dart';
@@ -56,6 +72,10 @@ part 'features/leaderboard/official_rankings.dart';
 part 'features/reports_analytics/reports_analytics.dart';
 part 'features/reports_analytics/report_presentation.dart';
 part 'features/reports_analytics/live_reports.dart';
+part 'features/reports_analytics/learning_analytics.dart';
+part 'features/support/support_center.dart';
+part 'features/support/support_conversation.dart';
+part 'features/security_logs/admin_notifications.dart';
 part 'features/content_management/content_workspace.dart';
 part 'features/game_configuration/game_configuration.dart';
 part 'features/security_logs/security_logs.dart';
@@ -108,8 +128,8 @@ Future<void> main() async {
   final supabase = await Supabase.initialize(
     url: url,
     publishableKey: publishableKey,
-    authOptions: const FlutterAuthClientOptions(
-      localStorage: EmptyLocalStorage(),
+    authOptions: FlutterAuthClientOptions(
+      localStorage: adminSessionStorage(url),
     ),
   );
   runApp(MyApp(supabase: supabase.client));
@@ -253,6 +273,10 @@ class _AdminDashboardState extends State<AdminDashboard> {
   void initState() {
     super.initState();
     _loadDashboard();
+    _playersPoll = Timer.periodic(
+      const Duration(seconds: 20),
+      (_) => unawaited(_pollPlayers()),
+    );
   }
 
   @override
@@ -304,6 +328,8 @@ class _AdminDashboardState extends State<AdminDashboard> {
   int _playerPage = 0;
   int _playerRowsPerPage = 6;
   Future<_PlayerRoster?>? _playersRequest;
+  late final Timer _playersPoll;
+  bool _pollingPlayers = false;
   late final _demoPlayerHandles = {
     for (final player in _players) player.id: player.username,
   };
@@ -311,6 +337,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
 
   @override
   void dispose() {
+    _playersPoll.cancel();
     _playerSearch.dispose();
     _wasteSearch.dispose();
     _quizSearch.dispose();
@@ -522,7 +549,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
                   foregroundColor: _ink,
                   surfaceTintColor: Colors.transparent,
                   title: _adminPageTitle(compact: true),
-                  actions: [_notificationButton()],
+                  actions: [_notificationButton(), _adminAccount(compact: true)],
                 )
               : null,
           body: Row(
@@ -601,43 +628,74 @@ class _AdminDashboardState extends State<AdminDashboard> {
         'Rankings' || 'Waste Catcher' || 'Maze Waste Sorting' || 'Eco Quiz',
       ) =>
         _leaderboardModule(),
-      (_AdminModule.shop || _AdminModule.economy || _AdminModule.collection, _) when widget.supabase != null =>
+      (_AdminModule.shop || _AdminModule.economy || _AdminModule.collection, _)
+          when widget.supabase != null =>
         _ShopEconomyPanel(
           key: ValueKey(destination),
           client: widget.supabase!,
           section: _location.section ?? 'Cosmetic Catalog',
           catalog: _location.tab.module == _AdminModule.shop,
         ),
+      (_AdminModule.reports, 'Learning Reports') when widget.supabase != null =>
+        _LearningWorkspace(
+          key: ValueKey(destination),
+          client: widget.supabase!,
+          openSection: (value) =>
+              _openAdminSection(_AdminModule.reports, value),
+          openArchive: () =>
+              _openAdminSection(_AdminModule.archive, 'Discovery Analytics'),
+        ),
       (_AdminModule.reports, final section) when widget.supabase != null =>
         _LiveReports(
           key: ValueKey(destination),
           client: widget.supabase!,
           section: section,
-          openSection: (value) => _openAdminSection(_AdminModule.reports, value),
+          openSection: (value) =>
+              _openAdminSection(_AdminModule.reports, value),
           openArchive: () =>
               _openAdminSection(_AdminModule.archive, 'Discovery Analytics'),
         ),
-      (_AdminModule.dailyChallenges || _AdminModule.honors, _) when widget.supabase != null =>
+      (_AdminModule.dailyChallenges || _AdminModule.honors, _)
+          when widget.supabase != null =>
         _ChallengeAdmin(
           key: ValueKey(destination),
           client: widget.supabase!,
-          section: _location.section ??
-              (_location.tab.module == _AdminModule.dailyChallenges ? 'Templates' : 'Achievements'),
+          section:
+              _location.section ??
+              (_location.tab.module == _AdminModule.dailyChallenges
+                  ? 'Templates'
+                  : 'Achievements'),
         ),
       (_AdminModule.reports, _) => _reportsAnalyticsModule(),
-      (_AdminModule.configuration, null || 'Global Settings' || 'Maintenance' || 'App Versions')
-          when widget.supabase != null => _LiveOperations(
-            key: ValueKey(destination),
-            client: widget.supabase!,
-            versionsOnly: _location.section == 'App Versions',
-            openDownloads: () => _openAdminSection(_AdminModule.website, 'Downloads'),
-          ),
-      (_AdminModule.security, null || 'Admin Accounts' || 'Permissions' || 'Audit Logs')
-          when widget.supabase != null => _LiveSecurity(
-            key: ValueKey(destination),
-            client: widget.supabase!,
-            audit: _location.section == 'Audit Logs',
-          ),
+      (_AdminModule.support, final section) => _SupportQueue(
+        key: ValueKey(destination),
+        client: widget.supabase,
+        kind: section == 'Bug Reports'
+            ? _SupportKind.bug
+            : _SupportKind.feedback,
+      ),
+      (
+        _AdminModule.configuration,
+        null || 'Global Settings' || 'Maintenance' || 'App Versions',
+      )
+          when widget.supabase != null =>
+        _LiveOperations(
+          key: ValueKey(destination),
+          client: widget.supabase!,
+          versionsOnly: _location.section == 'App Versions',
+          openDownloads: () =>
+              _openAdminSection(_AdminModule.website, 'Downloads'),
+        ),
+      (
+        _AdminModule.security,
+        null || 'Admin Accounts' || 'Permissions' || 'Audit Logs',
+      )
+          when widget.supabase != null =>
+        _LiveSecurity(
+          key: ValueKey(destination),
+          client: widget.supabase!,
+          audit: _location.section == 'Audit Logs',
+        ),
       (_AdminModule.configuration, null || 'Global Settings') =>
         _gameConfigurationModule(),
       (_AdminModule.security, null || 'Admin Accounts') ||
@@ -647,19 +705,30 @@ class _AdminDashboardState extends State<AdminDashboard> {
       ) => _securityLogsModule(),
       (_AdminModule.security, 'Audit Logs') => _adminAuditWorkspace(),
       (
-        _AdminModule.announcements || _AdminModule.media || _AdminModule.website,
+        _AdminModule.announcements ||
+            _AdminModule.media ||
+            _AdminModule.website,
         final section,
-      ) when widget.supabase != null &&
-          !(_location.tab.module == _AdminModule.media &&
-              const ['Artwork', 'Icons', 'Game Assets'].contains(section)) &&
-          (_location.tab.module != _AdminModule.website ||
-              const ['Home', 'Downloads', 'Mobile Home'].contains(section)) =>
+      )
+          when widget.supabase != null &&
+              !(_location.tab.module == _AdminModule.media &&
+                  const [
+                    'Artwork',
+                    'Icons',
+                    'Game Assets',
+                  ].contains(section)) &&
+              (_location.tab.module != _AdminModule.website ||
+                  const [
+                    'Home',
+                    'Downloads',
+                    'Mobile Home',
+                  ].contains(section)) =>
         _ContentWorkspace(
-        key: ValueKey(destination),
-        client: widget.supabase!,
-        module: _location.tab.module,
-        section: section,
-      ),
+          key: ValueKey(destination),
+          client: widget.supabase!,
+          module: _location.tab.module,
+          section: section,
+        ),
       (_AdminModule.media, _) => _mediaWorkspace(),
       (_AdminModule.website, 'Home' || 'About') => _websitePreviewWorkspace(),
       _ => _plannedAdminWorkspace(),

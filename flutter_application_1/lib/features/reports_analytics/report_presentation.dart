@@ -18,9 +18,11 @@ class _ReportingHero extends StatelessWidget {
     required this.title,
     required this.description,
     required this.economy,
+    this.mascotAsset,
   });
   final String title, description;
   final bool economy;
+  final String? mascotAsset;
 
   @override
   Widget build(BuildContext context) => _AdminExpeditionHero(
@@ -29,70 +31,148 @@ class _ReportingHero extends StatelessWidget {
     icon: economy ? Icons.paid_rounded : Icons.bar_chart_rounded,
     color: economy ? _playerGold : _playerLime,
     scene: _PlayerScene.records,
-    mascotAsset: economy ? 'assets/expedition/reports/economy.webp' : null,
+    height: 132,
+    mascotAsset: economy ? 'assets/expedition/reports/economy.webp' : mascotAsset,
+  );
+}
+
+class _ReportNavigation extends StatelessWidget {
+  const _ReportNavigation({required this.section, required this.open});
+  final String? section;
+  final ValueChanged<String> open;
+
+  @override
+  Widget build(BuildContext context) => _ReportControlGroup(
+    children: [
+      for (final (route, label) in const [
+        ('Game Reports', 'Game Sessions'),
+        ('Economy Reports', 'Economy Analytics'),
+      ])
+        _AdminTabChip(
+          identifier: 'report-section-$route',
+          chipKey: ValueKey('report-section-$route'),
+          label: label,
+          selected: (section ?? 'Game Reports') == route,
+          onSelected: () {
+            if ((section ?? 'Game Reports') != route) open(route);
+          },
+        ),
+      PopupMenuButton<String>(
+        tooltip: 'Other reports',
+        icon: const Icon(Icons.more_horiz_rounded, color: _accent),
+        onSelected: (route) {
+          if (section != route) open(route);
+        },
+        itemBuilder: (_) => const [
+          PopupMenuItem(
+            value: 'Player Reports',
+            child: Text('Player Analytics'),
+          ),
+          PopupMenuItem(
+            value: 'Learning Reports',
+            child: Text('Learning Analytics'),
+          ),
+        ],
+      ),
+    ],
+  );
+}
+
+class _ReportControlGroup extends StatelessWidget {
+  const _ReportControlGroup({required this.children});
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => Align(
+    alignment: AlignmentDirectional.centerStart,
+    child: _AdminSurface(
+      raised: true,
+      padding: const EdgeInsets.all(5),
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 6,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: children,
+      ),
+    ),
+  );
+}
+
+class _ReportMetrics extends StatelessWidget {
+  const _ReportMetrics({required this.children});
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => _AdminSurface(
+    raised: true,
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      child: _AdminBalancedGrid(
+        desktopWidth: 860,
+        tabletWidth: 400,
+        children: children,
+      ),
+    ),
   );
 }
 
 class _AnalyticsMetric extends StatelessWidget {
   const _AnalyticsMetric(
     this.label,
-    this.value,
-    this.detail,
-    this.icon,
-    this.color, {
+    this.value, {
     this.percent = false,
+    this.detail,
+    this.icon = Icons.analytics_outlined,
+    this.color = _playerJade,
   });
-  final String label, detail;
+
+  final String label;
   final num? value;
+  final bool percent;
+  final String? detail;
   final IconData icon;
   final Color color;
-  final bool percent;
 
   @override
-  Widget build(BuildContext context) => _PlayerPanelSurface(
-    tint: color,
-    child: DecoratedBox(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            Colors.white,
-            Color.alphaBlend(color.withValues(alpha: .105), _adminPearl),
-          ],
-        ),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-        child: Row(
-          spacing: 11,
-          children: [
-            _PlayerEmblem(icon, color, size: 49),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: 3,
-                children: [
-                  Text(
-                    label,
-                    style: const TextStyle(fontWeight: FontWeight.w700),
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: BoxDecoration(
+      color: color.withValues(alpha: .055),
+      borderRadius: BorderRadius.circular(12),
+    ),
+    child: Padding(
+      padding: const EdgeInsets.all(10),
+      child: Row(
+        spacing: 10,
+        children: [
+          _PlayerEmblem(icon, color, size: 34),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 2,
+              children: [
+                Text(
+                  label,
+                  style: const TextStyle(
+                    color: _muted,
+                    fontWeight: FontWeight.w600,
                   ),
-                  Text(
-                    _reportValue(value, percent: percent),
-                    style: _adminNumber.copyWith(
-                      fontSize: value == null ? 19 : 30,
-                      color: _ink,
-                    ),
+                ),
+                Text(
+                  _reportValue(value, percent: percent),
+                  style: _adminNumber.copyWith(
+                    fontSize: value == null ? 16 : 23,
+                    color: _ink,
                   ),
+                ),
+                if (detail != null)
                   Text(
-                    detail,
+                    detail!,
                     style: const TextStyle(color: _muted, fontSize: 12),
                   ),
-                ],
-              ),
+              ],
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     ),
   );
@@ -232,6 +312,27 @@ class _ReportLegend extends StatelessWidget {
   );
 }
 
+class _ReportBadge extends StatelessWidget {
+  const _ReportBadge(this.label, this.color);
+  final String label;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: BoxDecoration(
+      color: color.withValues(alpha: .09),
+      borderRadius: BorderRadius.circular(8),
+    ),
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      child: Text(
+        label,
+        style: _adminNumber.copyWith(color: color, letterSpacing: 0),
+      ),
+    ),
+  );
+}
+
 class _ReportTable extends StatelessWidget {
   const _ReportTable({
     required this.labels,
@@ -239,30 +340,49 @@ class _ReportTable extends StatelessWidget {
     required this.minimum,
     required this.rows,
     this.emptyState,
+    this.trailingColumns = const {},
   });
   final List<String> labels;
   final List<int> flex;
   final double minimum;
   final List<List<Widget>> rows;
   final Widget? emptyState;
+  final Set<int> trailingColumns;
 
   @override
   Widget build(BuildContext context) => _featureTable(
     width: minimum,
-    header: _row([for (final label in labels) Text(label)], header: true),
+    header: _row([
+      for (final (i, label) in labels.indexed)
+        Text(
+          label,
+          textAlign: trailingColumns.contains(i)
+              ? TextAlign.end
+              : TextAlign.start,
+        ),
+    ], header: true),
     rows: [
-      for (final cells in rows) _row(cells),
+      for (final (index, cells) in rows.indexed)
+        _row(cells, striped: index.isOdd),
       if (emptyState case final state? when rows.isEmpty)
         Padding(padding: const EdgeInsets.all(12), child: state),
     ],
     isEmpty: rows.isEmpty && emptyState == null,
   );
 
-  Widget _row(List<Widget> cells, {bool header = false}) => Container(
-    constraints: BoxConstraints(minHeight: header ? 38 : 47),
-    padding: const EdgeInsets.symmetric(vertical: 5, horizontal: 11),
+  Widget _row(
+    List<Widget> cells, {
+    bool header = false,
+    bool striped = false,
+  }) => Container(
+    constraints: BoxConstraints(minHeight: header ? 42 : 49),
+    padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 14),
     decoration: BoxDecoration(
-      color: header ? _adminTableHeader : null,
+      color: header
+          ? _adminTableHeader
+          : striped
+          ? _background
+          : null,
       border: const Border(bottom: BorderSide(color: _border)),
     ),
     child: DefaultTextStyle.merge(

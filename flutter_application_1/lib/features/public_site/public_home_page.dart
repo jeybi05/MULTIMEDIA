@@ -649,6 +649,20 @@ class _PublicHomePageState extends State<PublicHomePage>
                     onPressed: _showDownloadDialog,
                     lime: true,
                   ),
+                  if (widget.supabase case final client?)
+                    for (final kind in _SupportKind.values)
+                      _PublicAction(
+                        label: kind.action,
+                        icon: kind.icon,
+                        onPressed: () => showDialog<void>(
+                          context: context,
+                          barrierDismissible: false,
+                          builder: (_) => Theme(
+                            data: _adminTheme,
+                            child: _PlayerSupportDialog(client: client, kind: kind),
+                          ),
+                        ),
+                      ),
                   TextButton.icon(
                     onPressed: () => _scrollTo(_heroKey),
                     style: TextButton.styleFrom(
@@ -668,7 +682,7 @@ class _PublicHomePageState extends State<PublicHomePage>
                     fontSize: 15,
                   ),
                 )
-              else
+              else if (widget.supabase == null)
                 const Text(
                   'A public feedback form is currently unavailable.',
                   style: TextStyle(color: Color(0xFFB8D6C6), fontSize: 15),

@@ -11,71 +11,79 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:flutter_application_1/main.dart';
 
 void main() {
-  testWidgets('Waste Catalog History restores a previous release with a reason', (
+  testWidgets(
+    'Waste Catalog History restores a previous release with a reason',
+    (tester) async {
+      tester.view.physicalSize = const Size(1440, 1000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      var version = 2;
+      Map<String, dynamic>? restore;
+      final client = (await tester.runAsync(
+        () async => SupabaseClient(
+          'https://waste.test',
+          'sb_publishable_test',
+          authOptions: const AuthClientOptions(autoRefreshToken: false),
+          httpClient: MockClient((request) async {
+            final Object data;
+            switch (request.url.pathSegments.last) {
+              case 'ecosort_waste_admin_library':
+                data = {'canEdit': true, 'catalogVersion': version};
+              case 'ecosort_waste_admin_history':
+                data = [
+                  for (final release in [2, 1])
+                    {
+                      'version': release,
+                      'publishedAt': '2026-11-30T01:00:00Z',
+                      'itemCount': 40,
+                    },
+                ];
+              case 'ecosort_waste_admin_restore':
+                restore = jsonDecode(request.body) as Map<String, dynamic>;
+                data = ++version;
+              default:
+                data = <String, Object?>{};
+            }
+            return http.Response(
+              jsonEncode(data),
+              200,
+              request: request,
+              headers: {'content-type': 'application/json'},
+            );
+          }),
+        ),
+      ))!;
+      addTearDown(client.dispose);
+      await tester.pumpWidget(
+        MaterialApp(home: AdminDashboard(supabase: client)),
+      );
+      await _openAdminModule(tester, 'waste');
+      expect(find.text('Published catalog v2'), findsOneWidget);
+      await tester.tap(find.text('Catalog History'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Restore'));
+      await tester.pumpAndSettle();
+      expect(find.text('Restore catalog version 1'), findsOneWidget);
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Reason'),
+        'Restore test',
+      );
+      await tester.tap(find.text('Confirm'));
+      await tester.pumpAndSettle();
+      expect(restore, {
+        'expected_version': 2,
+        'source_version': 1,
+        'change_reason': 'Restore test',
+      });
+      expect(find.text('Published catalog v3'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
+  testWidgets('player profile shows the synced avatar and filters purchases', (
     tester,
   ) async {
-    tester.view.physicalSize = const Size(1440, 1000);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-    var version = 2;
-    Map<String, dynamic>? restore;
-    final client = (await tester.runAsync(
-      () async => SupabaseClient(
-        'https://waste.test',
-        'sb_publishable_test',
-        authOptions: const AuthClientOptions(autoRefreshToken: false),
-        httpClient: MockClient((request) async {
-          final Object data;
-          switch (request.url.pathSegments.last) {
-            case 'ecosort_waste_admin_library':
-              data = {'canEdit': true, 'catalogVersion': version};
-            case 'ecosort_waste_admin_history':
-              data = [
-                for (final release in [2, 1])
-                  {
-                    'version': release,
-                    'publishedAt': '2026-11-30T01:00:00Z',
-                    'itemCount': 40,
-                  },
-              ];
-            case 'ecosort_waste_admin_restore':
-              restore = jsonDecode(request.body) as Map<String, dynamic>;
-              data = ++version;
-            default:
-              data = <String, Object?>{};
-          }
-          return http.Response(
-            jsonEncode(data),
-            200,
-            request: request,
-            headers: {'content-type': 'application/json'},
-          );
-        }),
-      ),
-    ))!;
-    addTearDown(client.dispose);
-    await tester.pumpWidget(MaterialApp(home: AdminDashboard(supabase: client)));
-    await _openAdminModule(tester, 'waste');
-    expect(find.text('Published catalog v2'), findsOneWidget);
-    await tester.tap(find.text('Catalog History'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Restore'));
-    await tester.pumpAndSettle();
-    expect(find.text('Restore catalog version 1'), findsOneWidget);
-    await tester.enterText(find.widgetWithText(TextField, 'Reason'), 'Restore test');
-    await tester.tap(find.text('Confirm'));
-    await tester.pumpAndSettle();
-    expect(restore, {
-      'expected_version': 2,
-      'source_version': 1,
-      'change_reason': 'Restore test',
-    });
-    expect(find.text('Published catalog v3'), findsOneWidget);
-    await tester.pumpWidget(const SizedBox.shrink());
-  });
-
-  testWidgets('player profile shows the synced avatar and filters purchases', (tester) async {
     tester.view.physicalSize = const Size(1440, 1000);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -91,31 +99,46 @@ void main() {
       'walletEarned': 110,
       'walletSpent': 70,
     };
-    final client = (await tester.runAsync(() async => SupabaseClient(
-      'https://profiles.test',
-      'sb_publishable_test',
-      authOptions: const AuthClientOptions(autoRefreshToken: false),
-      httpClient: MockClient((request) async {
-        final data = switch (request.url.pathSegments.last) {
-          'ecosort_players_admin_roster' => {'players': [player]},
-          'ecosort_players_admin_full_profile' => {
-            'player': {...player, 'avatarId': 'kai'},
-            'sections': {
-              'wallet': [
-                {'title': 'Emerald border', 'fields': {'EcoCoins': -70, 'Type': 'purchase'}},
-                {'title': 'Campaign clear', 'fields': {'EcoCoins': 50, 'Type': 'firstClear'}},
-              ],
+    final client = (await tester.runAsync(
+      () async => SupabaseClient(
+        'https://profiles.test',
+        'sb_publishable_test',
+        authOptions: const AuthClientOptions(autoRefreshToken: false),
+        httpClient: MockClient((request) async {
+          final data = switch (request.url.pathSegments.last) {
+            'ecosort_players_admin_roster' => {
+              'players': [player],
             },
-          },
-          _ => <String, Object?>{},
-        };
-        return http.Response(jsonEncode(data), 200,
-          request: request,
-          headers: {'content-type': 'application/json'});
-      }),
-    )))!;
+            'ecosort_players_admin_full_profile' => {
+              'player': {...player, 'avatarId': 'kai'},
+              'sections': {
+                'wallet': [
+                  {
+                    'title': 'Emerald border',
+                    'fields': {'EcoCoins': -70, 'Type': 'purchase'},
+                  },
+                  {
+                    'title': 'Campaign clear',
+                    'fields': {'EcoCoins': 50, 'Type': 'firstClear'},
+                  },
+                ],
+              },
+            },
+            _ => <String, Object?>{},
+          };
+          return http.Response(
+            jsonEncode(data),
+            200,
+            request: request,
+            headers: {'content-type': 'application/json'},
+          );
+        }),
+      ),
+    ))!;
     addTearDown(client.dispose);
-    await tester.pumpWidget(MaterialApp(home: AdminDashboard(supabase: client)));
+    await tester.pumpWidget(
+      MaterialApp(home: AdminDashboard(supabase: client)),
+    );
     await _openAdminModule(tester, 'players');
     final open = find.byTooltip('View Reef Explorer');
     await tester.ensureVisible(open);
@@ -124,7 +147,8 @@ void main() {
     const portrait = 'assets/expedition/players/avatars/avatar_kai.jpg';
     expect(
       find.byWidgetPredicate(
-        (widget) => widget is Image &&
+        (widget) =>
+            widget is Image &&
             widget.image is AssetImage &&
             (widget.image as AssetImage).assetName == portrait,
       ),
@@ -158,11 +182,85 @@ void main() {
       var bankRequests = 0;
       var signInRequests = 0;
       final reportRequests = <Map<String, Object?>>[];
+      final learningRequests = <Map<String, Object?>>[];
+      Map<String, dynamic>? workbenchRequest;
+      int saveWorkbench(http.Request request) {
+        workbenchRequest = jsonDecode(request.body) as Map<String, dynamic>;
+        return 1;
+      }
+
+      var policyRevision = 1;
+      Map<String, Object?>? publishedPolicy;
+      const initialPolicy = {
+        'minimumAttempts': 5,
+        'masteryThreshold': 80,
+        'rules': ['category'],
+        'articles': {},
+      };
+      int publishPolicy(http.Request request) {
+        final args = jsonDecode(request.body) as Map<String, Object?>;
+        expect(args['expected_revision'], policyRevision);
+        publishedPolicy = args['config'] as Map<String, Object?>;
+        return ++policyRevision;
+      }
+
+      const learningSummary = {
+        'players': 1,
+        'attempts': 4,
+        'correct': 3,
+        'incorrect': 1,
+        'accuracy': 75,
+        'status': 'insufficient',
+      };
+      const learningBreakdowns = {
+        'categories': [
+          {'id': 'recyclable', ...learningSummary},
+        ],
+        'mazeMaterials': [
+          {'id': 'paper', ...learningSummary},
+        ],
+      };
+      Map<String, Object?> learningData(http.Request request) {
+        final args = jsonDecode(request.body) as Map<String, Object?>;
+        learningRequests.add(args);
+        return {
+          'summary': learningSummary,
+          'breakdowns': learningBreakdowns,
+          'recommendations': [],
+          'preview': args.containsKey('preview'),
+          'revision': 1,
+        };
+      }
+
       Map<String, Object?> reportData(http.Request request) {
         expect(request.headers['authorization'], 'Bearer mock-access-token');
         final args = jsonDecode(request.body) as Map<String, Object?>;
         reportRequests.add(args);
         final filter = args['filters'] as Map<String, Object?>;
+        if (args['dataset']
+            case 'transactions' ||
+                'economyTrend' ||
+                'cosmetics' ||
+                'ownership') {
+          return {
+            'metrics': args['dataset'] == 'ownership' ? [] : [50, 12, 1, 5],
+            'rows': switch (args['dataset']) {
+              'transactions' => [
+                ['2026-11-30 12:00:00', 'purchase', 'Shop', -12],
+              ],
+              'economyTrend' => [
+                ['2026-11-30', 50, 12, 1, 5, 0],
+              ],
+              'cosmetics' => [
+                ['Explorer badge', 1, 12],
+              ],
+              _ => [
+                ['Explorer badge', 1],
+              ],
+            },
+            'hasMore': false,
+          };
+        }
         final rows = args['page_offset'] == 50
             ? [
                 ['Eco Quiz', null, null, 1, 1, 1, 0, 100, 0, 500, 100, 3, 80],
@@ -255,6 +353,24 @@ void main() {
             final data = switch (request.url.path) {
               '/rest/v1/rpc/ecosort_admin_report' => reportData(request),
               '/rest/v1/rpc/ecosort_admin_report_levels' => [],
+              '/rest/v1/rpc/ecosort_learning_admin_report' ||
+              '/rest/v1/rpc/ecosort_learning_admin_profile' => learningData(
+                request,
+              ),
+              '/rest/v1/rpc/ecosort_learning_admin_policy' => {
+                'history': [
+                  if (publishedPolicy != null)
+                    {
+                      'revision': policyRevision,
+                      'configuration': publishedPolicy,
+                    },
+                  {'revision': 1, 'configuration': initialPolicy},
+                ],
+                'articles': [],
+              },
+              '/rest/v1/rpc/ecosort_learning_admin_publish' => publishPolicy(
+                request,
+              ),
               '/auth/v1/token' => {
                 'access_token': 'mock-access-token',
                 'token_type': 'bearer',
@@ -325,13 +441,38 @@ void main() {
                 },
                 'articles': {},
               },
+              '/rest/v1/rpc/ecosort_eco_admin_save_asset_manifest' =>
+                saveWorkbench(request),
               '/rest/v1/rpc/ecosort_eco_admin_catalog' => [
                 {
                   'id': 'bins-nature',
                   'category': 'catcherBinSkin',
+                  'asset_manifest': null,
                   'name': 'Published test bins',
                   'description': '',
                   'price': 100,
+                  'available': true,
+                  'included': false,
+                  'status': 'published',
+                  'min_level': 1,
+                  'revision': 1,
+                },
+                {
+                  'id': 'avatar-ecologist',
+                  'category': 'playerAvatar',
+                  'name': 'Master Ecologist Portrait',
+                  'price': null,
+                  'available': true,
+                  'included': false,
+                  'status': 'retired',
+                  'min_level': 1,
+                  'revision': 1,
+                },
+                {
+                  'id': 'border-sapphire',
+                  'category': 'avatarBorder',
+                  'name': 'Sapphire Border',
+                  'price': 500,
                   'available': true,
                   'included': false,
                   'status': 'published',
@@ -374,6 +515,7 @@ void main() {
                     'description': 'Published test bins',
                     'amount': -100,
                     'kind': 'purchase',
+                    'related_id': 'bins-nature',
                   },
                 ],
               },
@@ -575,6 +717,16 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Online quiz pilot'), findsOneWidget);
       expect(find.text('Correct · 1'), findsOneWidget);
+      final progress = find.text('Learning Progress');
+      await tester.ensureVisible(progress);
+      await tester.tap(progress);
+      await tester.pumpAndSettle();
+      expect(find.text('Maze material performance'), findsOneWidget);
+      expect(
+        find.text('Too few recorded classifications to assess mastery.'),
+        findsOneWidget,
+      );
+      expect(learningRequests.last, {'player_id': player['id']});
       await tester.pageBack();
       await tester.pumpAndSettle();
       await _openAdminModule(tester, 'players', section: 'Player Records');
@@ -654,6 +806,12 @@ void main() {
       expect(find.textContaining('80.0% accuracy · 4 correct'), findsOneWidget);
       await _openAdminModule(tester, 'reports');
       expect(find.text('93.8%'), findsOneWidget);
+      expect(find.text('Completion Rate'), findsOneWidget);
+      expect(find.text('2 completed'), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('report-section-Economy Reports')),
+        findsOneWidget,
+      );
       final reportPlayer = find.widgetWithText(
         TextField,
         'Player username or ID',
@@ -706,10 +864,91 @@ void main() {
       await tester.tap(find.text('Level Performance'));
       await tester.pumpAndSettle();
       expect(reportRequests.last['dataset'], 'levels');
+      expect(find.text('Total Game Sessions'), findsNothing);
+      expect(find.text('Campaign results by level'), findsOneWidget);
+      expect(find.text('100%'), findsOneWidget);
+      expect(
+        tester.getTopLeft(find.text('Clear %')).dx,
+        lessThan(tester.getTopLeft(find.text('XP earned')).dx),
+      );
       expect(
         tester.getTopLeft(find.text('XP earned')).dx,
         lessThan(tester.getTopLeft(find.text('Attempts')).dx),
       );
+      final economy = find.byKey(
+        const ValueKey('report-section-Economy Reports'),
+      );
+      await tester.ensureVisible(economy);
+      await tester.tap(economy);
+      await tester.pumpAndSettle();
+      expect(find.text('EcoCoins Issued'), findsOneWidget);
+      expect(find.text('-12'), findsOneWidget);
+      for (final (view, content) in const [
+        ('economyTrend', 'EcoCoins activity by day'),
+        ('cosmetics', 'Explorer badge'),
+        ('ownership', 'Explorer badge'),
+      ]) {
+        final tab = find.byKey(ValueKey('report-view-$view'));
+        await tester.ensureVisible(tab);
+        await tester.tap(tab);
+        await tester.pumpAndSettle();
+        expect(reportRequests.last['dataset'], view);
+        expect(find.text(content), findsOneWidget);
+        expect(find.text('EcoCoins Issued'), findsNothing);
+      }
+      final otherReports = find.byTooltip('Other reports');
+      await tester.ensureVisible(otherReports);
+      await tester.tap(otherReports);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Learning Analytics').last);
+      await tester.pumpAndSettle();
+      expect(find.text('Classification accuracy'), findsOneWidget);
+      final subjectFilter = find.widgetWithText(
+        TextField,
+        'Player username or ID',
+      );
+      await tester.enterText(subjectFilter, 'pilot');
+      await tester.tap(find.text('Apply Filters'));
+      await tester.pumpAndSettle();
+      expect(learningRequests.last, {
+        'filters': {'player': 'pilot'},
+      });
+      final policyTab = find.byKey(
+        const ValueKey('learning-Recommendation policy'),
+      );
+      await tester.ensureVisible(policyTab);
+      await tester.tap(policyTab);
+      await tester.pumpAndSettle();
+      expect(find.text('Policy history'), findsOneWidget);
+      final subject = find.widgetWithText(TextField, 'Player account UUID');
+      await tester.ensureVisible(subject);
+      await tester.enterText(subject, player['id'] as String);
+      final preview = find.text('Preview Draft');
+      await tester.ensureVisible(preview);
+      await tester.tap(preview);
+      await tester.pumpAndSettle();
+      expect(
+        learningRequests.last['preview'],
+        containsPair('minimumAttempts', 5),
+      );
+      expect(find.text('Draft preview · unpublished'), findsOneWidget);
+      final minimum = find.widgetWithText(
+        TextFormField,
+        'Minimum recorded attempts',
+      );
+      final publish = find.text('Publish Policy');
+      await tester.ensureVisible(minimum);
+      await tester.enterText(minimum, '2');
+      await tester.ensureVisible(publish);
+      await tester.tap(publish);
+      await tester.pumpAndSettle();
+      expect(publishedPolicy, isNull);
+      expect(find.text('Enter a whole number from 3 to 100'), findsOneWidget);
+      await tester.enterText(minimum, '7');
+      await tester.tap(publish);
+      await tester.pumpAndSettle();
+      expect(publishedPolicy, containsPair('minimumAttempts', 7));
+      expect(find.textContaining('Published revision 2'), findsOneWidget);
       await _openAdminModule(tester, 'waste');
       expect(find.text('Published catalog v1'), findsOneWidget);
       final add = find.text('Add Waste Item');
@@ -728,7 +967,152 @@ void main() {
       await tester.pumpAndSettle();
       await _openAdminModule(tester, 'shop');
       expect(find.text('Published test bins'), findsOneWidget);
-      await tester.tap(find.byTooltip('Edit Published test bins'));
+      expect(
+        tester.getTopLeft(find.text('Published test bins')).dx,
+        lessThan(tester.getTopLeft(find.text('Sapphire Border')).dx),
+      );
+      tester.view.physicalSize = const Size(450, 900);
+      await tester.pumpAndSettle();
+      expect(
+        tester.getTopLeft(find.text('Published test bins')).dy,
+        lessThan(tester.getTopLeft(find.text('Sapphire Border')).dy),
+      );
+      tester.view.physicalSize = const Size(1280, 900);
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(ChoiceChip, 'Avatar borders'));
+      await tester.pumpAndSettle();
+      expect(find.text('Published test bins'), findsNothing);
+      expect(find.byTooltip('Edit Sapphire Border'), findsOneWidget);
+      expect(
+        find.byWidgetPredicate(
+          (widget) =>
+              widget is Image &&
+              widget.image is AssetImage &&
+              (widget.image as AssetImage).assetName.endsWith(
+                '/border-sapphire.png',
+              ),
+        ),
+        findsOneWidget,
+      );
+      await tester.tap(find.widgetWithText(ChoiceChip, 'All categories'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Create custom item'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text(
+          'Square output is required. Use the focal controls to position the crop.',
+        ),
+        findsOneWidget,
+      );
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Display name'),
+        'Coastal Explorer',
+      );
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'EcoCoins price'),
+        '150',
+      );
+      await tester.tap(find.text('Save draft'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Add artwork for every required runtime slot before saving.'),
+        findsOneWidget,
+      );
+      final type = find.byKey(const ValueKey('cosmetic-draft-type'));
+      await tester.ensureVisible(type);
+      await tester.tap(type);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Waste Catcher bin skins').last);
+      await tester.pumpAndSettle();
+      for (final label in [
+        'Biodegradable',
+        'Recyclable',
+        'Residual',
+        'Special waste',
+      ]) {
+        expect(find.widgetWithText(ChoiceChip, label), findsOneWidget);
+      }
+      final singleBin = find.text('Single bin skin');
+      await tester.ensureVisible(singleBin);
+      await tester.tap(singleBin);
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(ChoiceChip, 'Biodegradable'), findsOneWidget);
+      expect(find.widgetWithText(ChoiceChip, 'Recyclable'), findsNothing);
+      expect(find.text('0 of 1 required runtime slots ready.'), findsOneWidget);
+      expect(find.text('Inherited · Classic'), findsNWidgets(3));
+      expect(
+        find.textContaining('Representative Android layout'),
+        findsOneWidget,
+      );
+      final dropTarget = find.byType(CosmeticArtworkDropTarget);
+      await tester.runAsync(() async {
+        final source = await rootBundle.load(
+          'assets/expedition/games/bins/bin_green.png',
+        );
+        await tester
+            .widget<CosmeticArtworkDropTarget>(dropTarget)
+            .onDrop(
+              source.buffer.asUint8List(
+                source.offsetInBytes,
+                source.lengthInBytes,
+              ),
+            );
+      });
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text('1 of 1 required runtime slots ready.'), findsOneWidget);
+      expect(find.text('Original'), findsOneWidget);
+      expect(find.text('Processed'), findsOneWidget);
+      expect(find.text('Apply adjustment'), findsOneWidget);
+      expect(
+        find.textContaining('Representative Android layout'),
+        findsOneWidget,
+      );
+      final compact = find.text('Compact phone');
+      await tester.ensureVisible(compact);
+      await tester.tap(compact);
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<SegmentedButton<bool>>(
+              find.ancestor(
+                of: compact,
+                matching: find.byType(SegmentedButton<bool>),
+              ),
+            )
+            .selected,
+        {false},
+      );
+      await tester.ensureVisible(type);
+      await tester.tap(type);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Player titles').last);
+      await tester.pumpAndSettle();
+      expect(
+        find.text('The title uses text at runtime. Artwork is optional.'),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Save draft'));
+      await tester.pumpAndSettle();
+      expect(workbenchRequest?['expected_revision'], 0);
+      expect(workbenchRequest?['manifest']['mode'], 'titleText');
+      expect(workbenchRequest?['manifest']['runtime'], isEmpty);
+      expect(workbenchRequest?['manifest']['thumbnail'], isNull);
+      await tester.tap(find.text('Create offer'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.textContaining('Master Ecologist Portrait').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Save offer'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Upload a Shop image before saving this offer.'),
+        findsOneWidget,
+      );
+      await tester.tap(find.widgetWithText(TextButton, 'Cancel'));
+      await tester.pumpAndSettle();
+      final editOffer = find.byTooltip('Edit Published test bins');
+      await tester.ensureVisible(editOffer);
+      await tester.tap(editOffer);
       await tester.pumpAndSettle();
       expect(
         find.widgetWithText(
@@ -744,6 +1128,17 @@ void main() {
       await tester.tap(transactions);
       await tester.pumpAndSettle();
       expect(find.text('-100 EcoCoins · Published test bins'), findsOneWidget);
+      expect(
+        find.byWidgetPredicate(
+          (widget) =>
+              widget is Image &&
+              widget.image is AssetImage &&
+              (widget.image as AssetImage).assetName.endsWith(
+                '/bins-nature.png',
+              ),
+        ),
+        findsOneWidget,
+      );
       await _openAdminModule(tester, 'dailyChallenges');
       expect(find.text('Verified test shift'), findsOneWidget);
       await tester.tap(find.byTooltip('Edit Verified test shift'));
@@ -756,7 +1151,9 @@ void main() {
       await tester.tap(claims);
       await tester.pumpAndSettle();
       expect(find.text('77 EcoCoins · verified-test-shift'), findsOneWidget);
-      await tester.tap(find.byTooltip('Sign out'));
+      await tester.tap(find.byTooltip('Admin account'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Logout'));
       await tester.pumpAndSettle();
       expect(client.auth.currentSession, isNull);
       expect(find.text('Admin Email'), findsOneWidget);
@@ -831,7 +1228,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Keep the learning loop moving.'), findsOneWidget);
 
-    await tester.tap(find.byTooltip('Sign out'));
+    await tester.tap(find.byTooltip('Admin account'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Logout'));
     await tester.pumpAndSettle();
     expect(find.text('EcoSort Admin'), findsOneWidget);
     expect(
@@ -846,7 +1245,9 @@ void main() {
     );
     await tester.tap(find.byKey(const ValueKey('continue-to-dashboard')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Sign out'));
+    await tester.tap(find.byTooltip('Admin account'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Logout'));
     await tester.pumpAndSettle();
     expect(
       tester.widget<EditableText>(identifierField).controller.text,
@@ -1222,6 +1623,63 @@ void main() {
     expect(find.text('Published Maze'), findsOneWidget);
   });
 
+  testWidgets('Supabase campaign statistics load and refresh for all three games', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final attempts = {'catcher': 71, 'maze': 82, 'quiz': 93};
+    final requested = <String>[];
+    final client = (await tester.runAsync(
+      () async => SupabaseClient(
+        'https://statistics.test',
+        'sb_publishable_test',
+        authOptions: const AuthClientOptions(autoRefreshToken: false),
+        httpClient: MockClient((request) async {
+          final endpoint = request.url.path.split('/').last;
+          Object response = const <String, Object?>{};
+          if (endpoint == 'ecosort_game_statistics') {
+            final mode = (jsonDecode(request.body) as Map)['mode_id'] as String;
+            requested.add(mode);
+            response = {'totalAttempts': attempts[mode], 'averageDurationSeconds': 19};
+          } else if (endpoint == 'ecosort_notifications') {
+            response = const [];
+          }
+          return http.Response(
+            jsonEncode(response), 200, request: request,
+            headers: {'content-type': 'application/json'},
+          );
+        }),
+      ),
+    ))!;
+    addTearDown(client.dispose);
+    await tester.pumpWidget(MaterialApp(home: AdminDashboard(supabase: client)));
+    await tester.pumpAndSettle();
+    for (final (label, mode) in [
+      ('Waste Catcher', 'catcher'),
+      ('Maze Waste Sorting', 'maze'),
+      ('Eco Quiz', 'quiz'),
+    ]) {
+      await _openAdminModule(tester, 'games', section: label);
+      expect(requested.last, mode);
+      expect(find.text('${attempts[mode]}'), findsOneWidget);
+      expect(find.text('19 s'), findsOneWidget);
+    }
+    attempts['quiz'] = 94;
+    final refresh = find.byTooltip('Refresh game statistics');
+    await tester.ensureVisible(refresh);
+    await tester.tap(refresh);
+    await tester.pumpAndSettle();
+    expect(find.text('94'), findsOneWidget);
+    attempts['quiz'] = 95;
+    await tester.pump(const Duration(seconds: 30));
+    await tester.pumpAndSettle();
+    expect(find.text('95'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets(
     'campaign lists the 60 levels and publishes a validated draft on the same ID',
     (tester) async {
@@ -1381,7 +1839,7 @@ void main() {
       expect(find.byTooltip('Show $label sections'), findsNothing);
     }
     expect(find.byKey(const ValueKey('admin-account-area')), findsOneWidget);
-    expect(find.byTooltip('Sign out'), findsOneWidget);
+    expect(find.byTooltip('Admin account'), findsOneWidget);
 
     await _openAdminModule(tester, 'dailyChallenges', section: 'Scheduling');
     final scheduling = find.byKey(
@@ -1510,7 +1968,7 @@ void main() {
     await _pumpAdminDashboard(tester);
     await _openAdminModule(tester, 'reports');
     await tester.pumpAndSettle();
-    expect(find.text('Understand how players are learning.'), findsOneWidget);
+    expect(find.text('Total Game Sessions'), findsOneWidget);
     expect(find.text('Export'), findsOneWidget);
     await tester.ensureVisible(find.text('Export'));
     await tester.tap(find.text('Export'));
@@ -1646,6 +2104,14 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Available in Maze Waste Sorting'));
       await tester.pumpAndSettle();
+      final mazeAssignments = find.text('Assign levels · Maze Waste Sorting');
+      await tester.ensureVisible(mazeAssignments);
+      await tester.tap(mazeAssignments);
+      await tester.pumpAndSettle();
+      expect(
+        find.textContaining('Then choose the same material under Maze bin'),
+        findsOneWidget,
+      );
       await tester.tap(find.text('Save item'));
       await tester.pumpAndSettle();
 
@@ -1679,8 +2145,33 @@ void main() {
         find.widgetWithText(TextField, 'Item image URL or bundled asset path'),
         'assets/expedition/games/waste/banana.webp',
       );
+      final material = find.widgetWithText(
+        DropdownButtonFormField<String>,
+        'Material type',
+      );
+      await tester.ensureVisible(material);
+      await tester.tap(material);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Plastic').last);
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Games and visibility'));
       await tester.pumpAndSettle();
+      final mazeBin = find.widgetWithText(
+        DropdownButtonFormField<String>,
+        'Maze bin',
+      );
+      await tester.ensureVisible(mazeBin);
+      await tester.tap(mazeBin);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Plastic').last);
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(mazeAssignments);
+      await tester.tap(mazeAssignments);
+      await tester.pumpAndSettle();
+      expect(find.text('2. Material Discovery'), findsOneWidget);
+      expect(find.text('1. First Garden Path'), findsNothing);
+      final mazeToggle = find.text('Available in Maze Waste Sorting');
+      await tester.ensureVisible(mazeToggle);
       await tester.tap(find.text('Available in Maze Waste Sorting'));
       final assignments = find.text('Assign levels · Waste Catcher');
       await tester.ensureVisible(assignments);

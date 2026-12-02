@@ -4,6 +4,53 @@ import 'package:flutter_application_1/main.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  testWidgets(
+    'admin banners use bundled scenery and feature-specific Shelly artwork',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(1800, 1050);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.pumpWidget(
+        const MyApp(startAtAdmin: true, autoAnimate: false),
+      );
+      await signIntoPreview(tester);
+
+      Finder artwork(String asset) => find.byWidgetPredicate(
+        (widget) =>
+            widget is Image &&
+            widget.image is AssetImage &&
+            (widget.image as AssetImage).assetName ==
+                'assets/expedition/$asset',
+      );
+      await sendBrowserLocation(tester, '/admin/game-management/question-bank');
+      expect(artwork('games/quiz-lab.jpg'), findsNWidgets(2));
+      expect(artwork('games/mascot-scientist.png'), findsWidgets);
+      for (final (route, asset) in [
+        ('/admin/shop-economy/ecocoins', 'shop/mascot-golden-protector.png'),
+        ('/admin/shop-economy/collections', 'shop/mascot-ocean.png'),
+        ('/admin/system-settings/security', 'players/accounts.webp'),
+        ('/admin/system-settings/audit-logs', 'players/records.webp'),
+        ('/admin/waste-library/eco-archive', 'players/records.webp'),
+      ]) {
+        await sendBrowserLocation(tester, route);
+        expect(artwork(asset), findsWidgets, reason: route);
+        expect(tester.takeException(), isNull, reason: route);
+      }
+      await sendBrowserLocation(
+        tester,
+        '/admin/content-management/media-library',
+      );
+      expect(
+        find.text(
+          'Preview the public website and browse mobile content, announcements, and assets.',
+        ),
+        findsNothing,
+      );
+      expect(find.text('Media Library'), findsWidgets);
+    },
+  );
+
   testWidgets('admin workspaces fill the rail-to-edge desktop width', (
     tester,
   ) async {
@@ -123,10 +170,7 @@ void main() {
 
     final scene = find.byKey(const ValueKey('admin-sidebar-mascot'));
     final account = find.byKey(const ValueKey('admin-account-area'));
-    expect(
-      tester.getRect(scene).bottom,
-      lessThanOrEqualTo(tester.getRect(account).top),
-    );
+    expect(tester.getRect(account).top, lessThan(tester.getRect(scene).top));
     await tester.tap(find.byTooltip('Collapse sidebar'));
     await tester.pumpAndSettle();
     expect(scene, findsNothing);
@@ -136,7 +180,7 @@ void main() {
     tester.view.physicalSize = const Size(1366, 768);
     await tester.pumpAndSettle();
     expect(scene, findsNothing);
-    expect(find.byTooltip('Sign out').hitTestable(), findsOneWidget);
+    expect(account.hitTestable(), findsOneWidget);
 
     tester.view.physicalSize = const Size(390, 844);
     await tester.pumpAndSettle();
@@ -181,6 +225,28 @@ void main() {
         const ValueKey('dashboard-summary-totalRegisteredPlayers'),
       );
       expect(tester.getBottomLeft(registrations).dy, lessThan(768));
+      for (final (metric, label, icon) in [
+        (
+          'totalRegisteredPlayers',
+          'Total Registered Players',
+          Icons.groups_2_outlined,
+        ),
+        ('completedGames', 'Completed Games', Icons.task_alt_outlined),
+      ]) {
+        final card = find.byKey(ValueKey('dashboard-summary-$metric'));
+        final icons = find.descendant(of: card, matching: find.byIcon(icon));
+        expect(icons, findsNWidgets(2));
+        expect(
+          tester.getCenter(icons.last).dx,
+          lessThan(
+            tester
+                .getTopLeft(
+                  find.descendant(of: card, matching: find.text(label)),
+                )
+                .dx,
+          ),
+        );
+      }
       expect(find.text('4 stages · 20 levels'), findsNWidgets(3));
       expect(
         find.descendant(of: registrations, matching: find.text('Unavailable')),
@@ -255,7 +321,9 @@ void main() {
         findsOneWidget,
       );
 
-      await tester.tap(find.byTooltip('Sign out'));
+      await tester.tap(find.byTooltip('Admin account'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Logout'));
       await tester.pumpAndSettle();
       await sendBrowserLocation(
         tester,
@@ -269,7 +337,7 @@ void main() {
   );
 
   testWidgets(
-    'the desktop rail and mobile drawer keep account controls reachable',
+    'the header and mobile drawer keep account and navigation controls reachable',
     (tester) async {
       tester.view.devicePixelRatio = 1;
       tester.view.physicalSize = const Size(1920, 900);
@@ -298,16 +366,21 @@ void main() {
       ]) {
         tester.view.physicalSize = Size(width, 640);
         await tester.pumpAndSettle();
+        expect(account.hitTestable(), findsOneWidget);
+        expect(tester.getRect(account).bottom, lessThan(80));
+        expect(
+          tester.getRect(account).left,
+          greaterThanOrEqualTo(
+            tester.getRect(find.byTooltip('Notifications')).right,
+          ),
+        );
         if (width < 920) {
           await tester.tap(find.byTooltip('Open navigation menu'));
           await tester.pumpAndSettle();
         }
 
         expect(entries, findsNWidgets(10));
-        expect(account, findsOneWidget);
-        expect(tester.getRect(account).bottom, lessThanOrEqualTo(640));
-        expect(find.byTooltip('Admin account').hitTestable(), findsOneWidget);
-        expect(find.byTooltip('Sign out').hitTestable(), findsOneWidget);
+        expect(find.descendant(of: scroll, matching: account), findsNothing);
         expect(tester.takeException(), isNull);
 
         if (width < 920) {
@@ -434,7 +507,9 @@ void main() {
       }
       expect(tester.takeException(), isNull, reason: 'Game reports at $width');
 
-      final economy = find.widgetWithText(OutlinedButton, 'Economy Analytics');
+      final economy = find.byKey(
+        const ValueKey('report-section-Economy Reports'),
+      );
       await tester.ensureVisible(economy);
       await tester.tap(economy);
       await tester.pumpAndSettle();

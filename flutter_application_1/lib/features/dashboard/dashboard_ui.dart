@@ -570,28 +570,21 @@ extension _DashboardUi on _AdminDashboardState {
     final grid = LayoutBuilder(
       builder: (context, constraints) {
         final columns = switch (constraints.maxWidth) {
-          >= 1020 when primary && _usesSupabaseDashboard => 5,
-          >= 730 when !primary || !_usesSupabaseDashboard => 4,
-          >= 560 => 3,
-          >= 300 => 2,
+          >= 1260 when primary && _usesSupabaseDashboard => 5,
+          >= 880 => 4,
+          >= 380 => 2,
           _ => 1,
         };
-        const gap = 12.0;
-        final width = (constraints.maxWidth - gap * (columns - 1)) / columns;
-        return Wrap(
-          spacing: gap,
-          runSpacing: gap,
-          children: [
+        return _AdminMetricRows(
+          columns: columns,
+          cards: [
             for (final metric in metrics)
-              SizedBox(
-                width: width,
-                child: _DashboardSummaryCard(
-                  key: ValueKey('dashboard-summary-${metric.name}'),
-                  metric: metric,
-                  value: snapshot?.summary[metric],
-                  state: state,
-                  formatNumber: _formatReportNumber,
-                ),
+              _DashboardSummaryCard(
+                key: ValueKey('dashboard-summary-${metric.name}'),
+                metric: metric,
+                value: snapshot?.summary[metric],
+                state: state,
+                formatNumber: _formatReportNumber,
               ),
           ],
         );
@@ -958,13 +951,11 @@ class _DashboardBadge extends StatelessWidget {
     required this.icon,
     required this.color,
     this.size = 32,
-    this.art,
   });
 
   final IconData icon;
   final Color color;
   final double size;
-  final String? art;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -989,16 +980,7 @@ class _DashboardBadge extends StatelessWidget {
         ),
       ],
     ),
-    child: art == null
-        ? Icon(icon, color: color, size: size * .53)
-        : Padding(
-            padding: const EdgeInsets.all(4),
-            child: Image.asset(
-              art!,
-              fit: BoxFit.contain,
-              excludeFromSemantics: true,
-            ),
-          ),
+    child: Icon(icon, color: color, size: size * .53),
   );
 }
 
@@ -1141,20 +1123,19 @@ class _DashboardSummaryCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final total = value;
-    final highlight = switch (metric) {
+    final tint = switch (metric) {
+      _DashboardSummary.activePlayers => _playerLime,
+      _DashboardSummary.newPlayers => _playerGold,
       _DashboardSummary.onlineQuizAttempts ||
-      _DashboardSummary.onlineQuizAccuracy => _ManagedGame.quiz.color,
-      _ when metric.reward => const Color(0xFF86540B),
-      _ => _accent,
+      _DashboardSummary.onlineQuizAccuracy => _playerViolet,
+      _ when metric.reward => _playerGold,
+      _ => _playerTeal,
     };
-    final art = switch (metric) {
-      _DashboardSummary.activePlayers ||
-      _DashboardSummary.onlineQuizAccuracy => 'compass',
-      _DashboardSummary.completedGames ||
-      _DashboardSummary.totalXpAwarded => 'trophy',
-      _DashboardSummary.newPlayers ||
-      _DashboardSummary.activeDailyChallenges => 'daily',
-      _ => null,
+    final icon = switch (metric) {
+      _DashboardSummary.totalRegisteredPlayers => Icons.groups_2_outlined,
+      _DashboardSummary.activePlayers => Icons.schedule_rounded,
+      _DashboardSummary.newPlayers => Icons.person_add_alt_1_outlined,
+      _ => metric.icon,
     };
     final caption = total == null
         ? state.label
@@ -1170,69 +1151,13 @@ class _DashboardSummaryCard extends StatelessWidget {
             _DashboardSummary.onlineQuizAccuracy => 'Correct submitted answers',
             _ => 'Selected reporting period',
           };
-    return _AdminSurface(
-      raised: true,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topRight,
-            end: Alignment.bottomLeft,
-            colors: [highlight.withValues(alpha: .085), _surface],
-            stops: [0, .74],
-          ),
-          border: Border(
-            top: BorderSide(color: highlight.withValues(alpha: .50), width: 2),
-          ),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(13, 12, 12, 12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: 7,
-            children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: 8,
-                children: [
-                  Expanded(
-                    child: Text(
-                      metric.label,
-                      style: const TextStyle(
-                        color: _ink,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                  _DashboardBadge(
-                    icon: metric.icon,
-                    color: highlight,
-                    size: 34,
-                    art: art == null
-                        ? null
-                        : 'assets/expedition/metrics/$art.png',
-                  ),
-                ],
-              ),
-              ExcludeSemantics(
-                excluding: total == null,
-                child: Text(
-                  total == null ? '—' : metric.display(total, formatNumber),
-                  style: _adminNumber.copyWith(
-                    color: _ink,
-                    fontSize: 30,
-                    height: 1.06,
-                  ),
-                ),
-              ),
-              Text(
-                caption,
-                style: const TextStyle(color: _muted, fontSize: 12),
-              ),
-            ],
-          ),
-        ),
-      ),
+    return _AdminMetricCard(
+      label: metric.label,
+      value: total == null ? '—' : metric.display(total, formatNumber),
+      detail: caption,
+      icon: icon,
+      tint: tint,
+      excludeValueSemantics: total == null,
     );
   }
 }

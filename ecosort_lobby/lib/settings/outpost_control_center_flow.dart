@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 
 import '../data/local_sorting_progress.dart';
+import '../expedition/supabase_auth_repository.dart';
 import 'data/local_settings_repository.dart';
 import 'data/settings_repository.dart';
+import 'data/support_report_gateway.dart';
 import 'models/app_settings.dart';
 import 'models/settings_defaults.dart';
 import 'screens/about_ecosort_screen.dart';
@@ -105,7 +107,13 @@ class OutpostControlCenterFlowState extends State<OutpostControlCenterFlow> {
       '/accessibility' => const AccessibilitySettingsScreen(),
       '/notifications' => const NotificationSettingsScreen(),
       '/data-storage' => DataStorageScreen(progress: widget.progress),
-      '/help' => const HelpSupportScreen(),
+      '/help' => HelpSupportScreen(
+          playerId: widget.progress?.ecoPlayer,
+          supportGateway: switch (mobileSupabase) {
+            final client? => SupportReportGateway(client),
+            null => null,
+          },
+        ),
       '/about' => const AboutEcoSortScreen(),
       _ => ControlCenterScreen(
           onOpenCategory: _openCategory,

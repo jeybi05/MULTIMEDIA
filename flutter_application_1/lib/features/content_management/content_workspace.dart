@@ -219,6 +219,11 @@ class _ContentWorkspaceState extends State<_ContentWorkspace> {
             icon: _media ? Icons.perm_media_outlined : Icons.campaign_outlined,
             color: _playerJade,
             scene: _PlayerScene.records,
+            mascotAsset: _media
+                ? 'assets/expedition/shop/mascot-coastal.png'
+                : _announcements
+                ? 'assets/expedition/players/directory.webp'
+                : 'assets/expedition/shelly.png',
           ),
           if (snapshot.connectionState != ConnectionState.done)
             const LinearProgressIndicator()
@@ -833,22 +838,6 @@ class _ContentUploadState extends State<_ContentUpload> {
     } on Exception {
       if (mounted) setState(() => _error = 'The image could not be opened.');
     }
-  }
-
-  bool _matchesImageFormat(String image) {
-    final separator = image.indexOf(',');
-    if (separator < 0 || image.length < separator + 17) return false;
-    final header = base64Decode(image.substring(separator + 1, separator + 17));
-    return switch (image.substring(0, separator)) {
-      'data:image/png;base64' =>
-        String.fromCharCodes(header.take(8)) == '\x89PNG\r\n\x1a\n',
-      'data:image/jpeg;base64' =>
-        header[0] == 0xff && header[1] == 0xd8 && header[2] == 0xff,
-      'data:image/webp;base64' =>
-        String.fromCharCodes(header.take(4)) == 'RIFF' &&
-            String.fromCharCodes(header.skip(8)) == 'WEBP',
-      _ => false,
-    };
   }
 
   Future<void> _save() async {

@@ -257,6 +257,7 @@ class _GameCinematicHero extends StatelessWidget {
 
                 final visual = _HeroVisualCluster(
                   mascotAsset: mascotAsset,
+                  backdropAsset: backdropAsset,
                   bannerArt: bannerArt,
                   bannerKey: bannerKey,
                   accent: accent,
@@ -289,12 +290,14 @@ class _GameCinematicHero extends StatelessWidget {
 class _HeroVisualCluster extends StatelessWidget {
   const _HeroVisualCluster({
     required this.mascotAsset,
+    required this.backdropAsset,
     required this.accent,
     this.bannerArt,
     this.bannerKey,
   });
 
   final String mascotAsset;
+  final String backdropAsset;
   final Color accent;
   final Object? bannerArt;
   final Key? bannerKey;
@@ -302,55 +305,63 @@ class _HeroVisualCluster extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final art = bannerArt;
-    return Stack(
-      alignment: Alignment.bottomRight,
-      children: [
-        Container(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: Colors.white.withValues(alpha: .26)),
-            boxShadow: [
-              BoxShadow(
-                color: accent.withValues(alpha: .35),
-                blurRadius: 20,
-                offset: const Offset(0, 8),
-              ),
-            ],
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: AspectRatio(
-            key: bannerKey,
-            aspectRatio: 2,
-            child: _ManagedGameArt(value: art),
-          ),
-        ),
-        Positioned(
-          right: 8,
-          bottom: 4,
-          child: IgnorePointer(
-            child: Container(
-              width: 108,
-              height: 108,
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final mascotSize = (constraints.maxWidth * .35).clamp(88.0, 220.0);
+        return Stack(
+          alignment: Alignment.bottomRight,
+          children: [
+            Container(
               decoration: BoxDecoration(
-                shape: BoxShape.circle,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: Colors.white.withValues(alpha: .26)),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withValues(alpha: .35),
-                    blurRadius: 16,
-                    offset: const Offset(0, 4),
+                    color: accent.withValues(alpha: .35),
+                    blurRadius: 20,
+                    offset: const Offset(0, 8),
                   ),
                 ],
               ),
-              child: Image.asset(
-                mascotAsset,
-                fit: BoxFit.contain,
-                excludeFromSemantics: true,
-                errorBuilder: (_, _, _) => const SizedBox.shrink(),
+              clipBehavior: Clip.antiAlias,
+              child: AspectRatio(
+                key: bannerKey,
+                aspectRatio: 2,
+                child: _ManagedGameArt(
+                  value: art,
+                  bundledFallback: backdropAsset,
+                ),
               ),
             ),
-          ),
-        ),
-      ],
+            Positioned(
+              right: 8,
+              bottom: 4,
+              child: IgnorePointer(
+                child: Container(
+                  width: mascotSize,
+                  height: mascotSize,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: .35),
+                        blurRadius: 16,
+                        offset: const Offset(0, 4),
+                      ),
+                    ],
+                  ),
+                  child: Image.asset(
+                    mascotAsset,
+                    fit: BoxFit.contain,
+                    excludeFromSemantics: true,
+                    errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 }

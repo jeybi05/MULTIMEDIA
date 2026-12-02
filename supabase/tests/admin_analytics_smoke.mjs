@@ -1,4 +1,4 @@
-﻿import assert from 'node:assert/strict';
+import assert from 'node:assert/strict';
 import {readFile,readdir} from 'node:fs/promises';
 import {createRequire} from 'node:module';
 
@@ -8,7 +8,7 @@ const [p,q,a] = ['a','b','c'].map(x=>x.repeat(8)+'-'+x.repeat(4)+'-'+x.repeat(4)
 const sid='dd111111-dd11-dd11-dd11-dd1111111111';
 try {
 await db.exec(`
-  create role anon; create role authenticated;
+  create role anon; create role authenticated; create role service_role;
   create schema auth; create schema storage;
   create table auth.users(id uuid primary key,email text,raw_user_meta_data jsonb, banned_until timestamptz,email_confirmed_at timestamptz,created_at timestamptz default now(),last_sign_in_at timestamptz,is_anonymous boolean default false);
   create table auth.sessions(id uuid,user_id uuid);
@@ -40,6 +40,19 @@ const receipt={id:'18f-catcher-proof',levelId:'wc-sorting-basics',completed:true
  durationMs:20000,correct:8,incorrect:0,missed:0,remainingLives:5,
  events:Array.from({length:8},(_,i)=>({runtimeId:String(i+1),itemId:'banana',selected:'biodegradable',outcome:'correct',scoreChange:100,elapsedMs:i*2300}))
 }};
+
+const openingWave = count => ({
+  ...receipt, id: 'catcher-opening-wave', completed: false, score: count * 100, stars: 0,
+  result: {
+    ...receipt.result, durationMs: 1000, correct: count,
+    events: receipt.result.events.slice(0, count).map((event, i) => ({
+      ...event, elapsedMs: (i + 1) * 200,
+    })),
+  },
+});
+// Three early drops pass the count check, and still need a valid terminal result.
+await assert.rejects(rpc('ecosort_campaign_submit',p,openingWave(3)), /Session ended before a terminal result/);
+await assert.rejects(rpc('ecosort_campaign_submit',p,openingWave(4)), /Invalid session evidence count/);
 
 await rpc('ecosort_campaign_submit',p,receipt);
 await rpc('ecosort_campaign_submit',p,receipt);
@@ -108,7 +121,7 @@ await assert.rejects(rpc('ecosort_player_identity',q),error=>error.code==='42501
 await assert.rejects(rpc('ecosort_player_identity_save',p,0,'Reef Explorer','avatar-ecologist'),
   /Avatar is unavailable/);
 const identity = await rpc('ecosort_player_identity_save',p,0,'Reef Explorer','lin');
-assert.deepEqual(identity,{displayName:'Reef Explorer',avatarId:'lin',username:'reef_one',revision:1});
+assert.deepEqual(identity,{displayName:'Reef Explorer',avatarId:'lin',username:'reef_one',revision:1,guideFinished:true});
 assert.deepEqual(await rpc('ecosort_player_identity_save',p,0,'Reef Explorer','lin'),identity);
 await assert.rejects(rpc('ecosort_player_identity_save',p,0,'Stale edit','kai'),error=>error.code==='40001');
 await assert.rejects(rpc('ecosort_players_admin_full_profile',p),error=>error.code==='42501');
@@ -148,6 +161,7 @@ const outcomes=['visual','truth','visual','scenario','truth'].map((kind,i)=>{
  return {questionId:q.question_id,version:1,elapsedMs:i*2000,mark:'correct',response:q.rules.answer,points:100};
 });
 await role(p);
+await assert.rejects(rpc('ecosort_game_statistics','catcher'), error=>error.code==='42501');
 const fixed = {at: at.toISOString(), completed:false, score:0, stars:0};
 await rpc('ecosort_campaign_submit',p,{
  ...fixed,id:'analytics-maze-proof',levelId:'maze-l1',result:{
@@ -163,6 +177,25 @@ await rpc('ecosort_campaign_submit',p,{
  }
 });
 await role(a);
+const gameStatistics = mode => rpc('ecosort_game_statistics',mode);
+await assert.rejects(gameStatistics('unknown'), error=>error.code==='22023');
+for (const [mode, attempts, completed, latest] of [
+  ['catcher',3,3,'Sorting Basics'],
+  ['maze',1,0,'First Garden Path'],
+  ['quiz',1,1,'First Research Mission'],
+]) {
+  const stats=await gameStatistics(mode);
+  assert.equal(stats.totalAttempts,attempts);
+  assert.equal(stats.completedSessions,completed);
+  assert.equal(stats.failedSessions,attempts-completed);
+  assert.ok(stats.averageDurationSeconds>0);
+  assert.equal(stats.popularLevels[0].count,attempts);
+  assert.equal(stats.recentActivity.length,attempts);
+  assert.equal(stats.recentActivity[0].title,latest);
+  assert.ok(!JSON.stringify(stats).includes('@example.test'));
+}
+assert.equal((await gameStatistics('maze')).commonMistakes[0].count,1);
+assert.equal((await gameStatistics('quiz')).averageScore,500);
 const allGames = await report('games',{from:day,to:day});
 assert.equal(allGames.rows.length,3);
 assert.deepEqual(allGames.metrics,[5,2,4,77.5]);
@@ -171,6 +204,64 @@ assert.deepEqual((await report('selections',{game:'maze',category:'organic'})).r
 assert.equal((await report('quiz',{game:'quiz'})).rows.length,5);
 assert.ok((await report('quiz',{game:'quiz'})).rows.every(r=>r[0]==='Campaign'&&r[4]===1&&r[7]===100));
 assert.ok(!JSON.stringify(allGames).includes('@example.test'));
+const gameAudit = (await rpc('ecosort_security_audit','game','reef_one',0)).events;
+assert.equal(gameAudit.filter(e=>e.action==='game.level_cleared').length,3);
+assert.ok(gameAudit.some(e=>e.action==='game.level_attempted'&&e.after_state.mode==='maze'));
+const shopAudit = (await rpc('ecosort_security_audit','shop','reef_one',0)).events;
+assert.equal(shopAudit.filter(e=>e.action==='shop.purchase').length,1);
+assert.ok(shopAudit.some(e=>e.action==='shop.equipment'));
+assert.ok((await rpc('ecosort_security_audit','rewards','reef_one',0)).events.some(e=>e.action==='rewards.achievement_claimed'));
+const learning = filters => rpc('ecosort_learning_admin_report',filters);
+const historyBefore = await rpc('ecosort_learning_admin_profile',p,null);
+assert.deepEqual((await learning({game:'catcher',category:'biodegradable',player:'reef_one',from:day,to:day})).summary,
+  {attempts:15,correct:15,incorrect:0,accuracy:100,status:'mastered',players:1});
+assert.deepEqual((await learning({game:'maze',material:'organic',level:'maze-l1'})).summary,
+  {attempts:1,correct:0,incorrect:1,accuracy:0,status:'insufficient',players:1});
+assert.equal((await learning({game:'quiz'})).summary.attempts,2);
+assert.equal((await learning({from:'2000-01-01',to:'2000-01-01'})).summary.accuracy,null);
+await assert.rejects(learning({game:'quiz',level:'maze-l1'}),error=>error.code==='22023');
+assert.equal(historyBefore.recommendations.length,0);
+await role(q);
+const repeatedWrong={...receipt,id:'learning-repeated-misses',completed:false,score:0,stars:0,result:{
+ ...receipt.result,correct:0,incorrect:5,remainingLives:0,
+ events:receipt.result.events.slice(0,5).map(e=>({...e,selected:'recyclable',outcome:'incorrect',scoreChange:0}))
+}};
+await rpc('ecosort_campaign_submit',q,repeatedWrong);
+await rpc('ecosort_campaign_submit',q,repeatedWrong);
+const self = await rpc('ecosort_learning_me');
+assert.equal(self.summary.attempts,13);
+assert.equal(self.summary.incorrect,5);
+assert.deepEqual(self.recommendations.map(r=>r.kind),['category','level','specimen']);
+assert.ok(self.recommendations.every(r=>r.reason.includes('5 incorrect')&&r.revision===1));
+await assert.rejects(learning({}),error=>error.code==='42501');
+await assert.rejects(rpc('ecosort_learning_admin_profile',p,null),error=>error.code==='42501');
+await assert.rejects(rpc('ecosort_learning_admin_policy'),error=>error.code==='42501');
+await assert.rejects(rpc('ecosort_learning_admin_publish',1,{}),error=>error.code==='42501');
+await assert.rejects(run('select * from ecosort_private.learning_evidence'),error=>error.code==='42501');
+await role(a);
+assert.deepEqual((await learning({})).practicePlayers.map(r=>r.id),[q]);
+const config=(await rpc('ecosort_learning_admin_policy')).history[0].configuration;
+const preview = {...config,rules:['article'],articles:{biodegradable:'test-organics'}};
+await assert.rejects(rpc('ecosort_learning_admin_profile',q,preview),error=>error.code==='22023');
+await rpc('ecosort_archive_publish_content','article','test-organics',{title:'Composting guide',body:'Separate food scraps for composting.'},null);
+const draft=await rpc('ecosort_learning_admin_profile',q,preview);
+assert.equal(draft.preview,true);
+assert.equal(draft.recommendations[0].targetId,'test-organics');
+assert.equal(draft.recommendations[0].revision,null);
+assert.equal((await rpc('ecosort_learning_admin_policy')).history.length,1);
+await assert.rejects(rpc('ecosort_learning_admin_publish',1,{...config,minimumAttempts:2}),error=>error.code==='22023');
+assert.equal(await rpc('ecosort_learning_admin_publish',1,preview),2);
+await assert.rejects(rpc('ecosort_learning_admin_publish',1,config),error=>error.code==='40001');
+assert.deepEqual((await rpc('ecosort_learning_admin_policy')).history.map(r=>r.revision),[2,1]);
+assert.deepEqual((await rpc('ecosort_learning_admin_profile',p,null)).assessments,historyBefore.assessments);
+await role(q);
+assert.deepEqual((await rpc('ecosort_learning_me')).recommendations.map(r=>r.kind),['article']);
+await role(p);
+assert.equal((await rpc('ecosort_learning_me')).summary.incorrect,1);
+await db.exec('reset role; set role anon');
+await assert.rejects(rpc('ecosort_learning_me'),error=>error.code==='42501');
+await assert.rejects(learning({}),error=>error.code==='42501');
+console.log('Phase 18M checks passed: accepted evidence, classification filters, minimum evidence, explained recommendations, policy preview and history, and access isolation.');
 console.log('Analytics assertions passed: migration chain, grants, UTC date and cohort filters, deduplicated validated sessions in all three games, accuracy, item evidence, empty periods, confirmed purchases, ownership and achievement rewards.');
 } finally { await db.close(); }
 

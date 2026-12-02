@@ -3,10 +3,16 @@ import 'package:flutter/material.dart';
 import '../../expedition/expedition_scope.dart';
 import '../../theme/game_theme.dart';
 import '../../ui/outpost_style.dart';
+import '../data/support_report_gateway.dart';
 import '../widgets/settings_widgets.dart';
+import 'support_report_screen.dart';
+import 'support_conversations_screen.dart';
 
 class HelpSupportScreen extends StatelessWidget {
-  const HelpSupportScreen({super.key});
+  const HelpSupportScreen({this.playerId, this.supportGateway, super.key});
+
+  final String? playerId;
+  final SupportReportGateway? supportGateway;
 
   @override
   Widget build(BuildContext context) {
@@ -27,6 +33,45 @@ class HelpSupportScreen extends StatelessWidget {
                 onBack: () => Navigator.of(context).maybePop(),
               ),
               const SizedBox(height: 16),
+              const SettingsSectionHeader('Contact EcoSort', accent: GameColors.mint),
+              for (final kind in SupportReportKind.values) ...[
+                SettingsCategoryCard(
+                  icon: kind.icon,
+                  title: kind.title,
+                  subtitle: switch (kind) {
+                    SupportReportKind.feedback => 'Share a suggestion with the EcoSort team.',
+                    SupportReportKind.bug => 'Tell the team about a gameplay or app issue.',
+                  },
+                  summary: 'Online support',
+                  accent: kind.accent,
+                  onTap: () => Navigator.of(context).push<void>(
+                    MaterialPageRoute<void>(
+                      builder: (_) => SupportReportScreen(
+                        kind: kind,
+                        gateway: supportGateway,
+                        playerId: playerId,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 10),
+              ],
+              SettingsCategoryCard(
+                icon: Icons.chat_bubble_outline,
+                title: 'Support Conversations',
+                subtitle: 'Read replies and follow up on your reports.',
+                summary: 'Your reports',
+                accent: GameColors.mint,
+                onTap: () => Navigator.of(context).push<void>(
+                  MaterialPageRoute<void>(
+                    builder: (_) => SupportConversationsScreen(
+                      gateway: supportGateway,
+                      playerId: playerId,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 6),
               if (ExpeditionScope.maybeOf(context) != null) ...[
                 OutlinedButton.icon(
                   onPressed: () => replayExpeditionOnboarding(context),

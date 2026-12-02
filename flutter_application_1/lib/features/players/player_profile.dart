@@ -472,11 +472,33 @@ class _PlayerProfilePageState extends State<_PlayerProfilePage> {
   }
 
   Widget _tabContent(_Player player, _PlayerProfile? data) {
-    final connected = widget.service?.supabase != null;
+    final database = widget.service?.supabase;
+    final connected = database != null;
     final records = widget.service == null
         ? _demoRecords(_tab)
         : data?.sections[_tab];
     if (_tab == _PlayerTab.overview) return _expeditionOverview(player, data);
+    if (_tab == _PlayerTab.learningProgress && database != null) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 14,
+        children: [
+          _LearningPlayerProfile(
+            key: ValueKey(player.id),
+            client: database,
+            playerId: player.id,
+          ),
+          if (records?.isNotEmpty == true)
+            _AdminSurface(
+              child: ExpansionTile(
+                title: const Text('Campaign quiz performance by topic'),
+                childrenPadding: const EdgeInsets.all(12),
+                children: _sectionRows(data),
+              ),
+            ),
+        ],
+      );
+    }
     if (_tab == _PlayerTab.gameHistory && !_flaggedOnly) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

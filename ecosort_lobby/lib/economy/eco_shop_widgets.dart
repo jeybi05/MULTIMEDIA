@@ -253,11 +253,13 @@ class EcoTransactionCard extends StatelessWidget {
   const EcoTransactionCard({
     required this.row,
     required this.dateLabel,
+    this.artwork,
     super.key,
   });
 
   final EcoTransaction row;
   final String dateLabel;
+  final Widget? artwork;
 
   @override
   Widget build(BuildContext context) {
@@ -290,7 +292,9 @@ class EcoTransactionCard extends StatelessWidget {
               color: tint.withValues(alpha: .15),
               border: Border.all(color: tint.withValues(alpha: .55)),
             ),
-            child: Icon(icon, size: 19, color: tint),
+            child: artwork == null
+                ? Icon(icon, size: 19, color: tint)
+                : ClipOval(child: artwork),
           ),
           const SizedBox(width: 11),
           Expanded(

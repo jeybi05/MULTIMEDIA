@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../economy/cosmetic_catalog.dart';
 import 'supabase_auth_repository.dart';
 
 import '../settings/services/settings_controller.dart';
@@ -192,19 +193,54 @@ class EcoLogo extends StatelessWidget {
 }
 
 class ExplorerMascot extends StatelessWidget {
-  const ExplorerMascot({required this.height, this.outfit, super.key});
+  const ExplorerMascot({
+    required this.height,
+    this.outfit,
+    this.cosmetic,
+    super.key,
+  });
   final double height;
   final String? outfit;
+  final CosmeticItem? cosmetic;
 
   @override
-  Widget build(BuildContext context) => Image.asset(
-    outfit ?? mascotArt,
-    height: height,
-    fit: BoxFit.contain,
-    excludeFromSemantics: true,
-    errorBuilder: (_, _, _) =>
-        Image.asset(mascotArt, height: height, fit: BoxFit.contain),
-  );
+  Widget build(BuildContext context) {
+    final source = cosmetic?.art ?? outfit;
+    if (source != null && cosmetic?.mascotOverlay == true) {
+      return Center(
+        child: SizedBox(
+          height: height,
+          child: AspectRatio(
+            aspectRatio: 980 / 1220,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                Image.asset(
+                  mascotArt,
+                  fit: BoxFit.contain,
+                  excludeFromSemantics: true,
+                ),
+                Image(
+                  image: cosmeticImage(source),
+                  fit: BoxFit.contain,
+                  excludeFromSemantics: true,
+                  errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+    return Image(
+      image: cosmeticImage(source ?? mascotArt),
+      height: height,
+      fit: BoxFit.contain,
+      excludeFromSemantics: true,
+      errorBuilder: (_, _, _) =>
+          Image.asset(mascotArt, height: height, fit: BoxFit.contain),
+    );
+  }
 }
 
 class ExpeditionPanel extends StatelessWidget {
