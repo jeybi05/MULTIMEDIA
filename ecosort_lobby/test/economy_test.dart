@@ -39,6 +39,7 @@ class _ConfirmedWallet implements EcoGateway {
   bool offline = false;
   String? uploadedArtwork;
   final extraCatalog = <Map<String, Object?>>[];
+  Map<String, String>? rankNames;
 
   @override
   Future<Map<String, dynamic>> read(String player) async {
@@ -48,6 +49,7 @@ class _ConfirmedWallet implements EcoGateway {
       ...jsonDecode(jsonEncode(account.toJson())) as Map<String, dynamic>,
       'balance': account.balance,
       'level': 1,
+      'rankNames': rankNames,
       'catalog': [
         {
           'id': 'bins-nature',
@@ -127,6 +129,39 @@ SortingResult campaignResult(
 );
 
 void main() {
+  test('signed-in rank labels refresh and survive offline restart', () async {
+    final storage = EconomyTestStorage();
+    final gateway = _ConfirmedWallet()
+      ..rankNames = {
+        for (final entry in ranks.entries) '${entry.key}': entry.value,
+        '1': 'Eco Beginner',
+        '2': 'Unsupported tier',
+      };
+    LocalSortingProgress open() => LocalSortingProgress(
+      storage,
+      rewards: const RewardPolicy('shared-player'),
+      ecoPlayer: 'shared-player',
+      ecoGateway: gateway,
+    );
+    final progress = open();
+    MockLobbyRepository lobby(LocalSortingProgress progress) =>
+        MockLobbyRepository(newPlayer: true, sortingProgress: progress);
+    expect((await lobby(progress).loadLobby()).player.rank, 'Eco Rookie');
+    expect(await progress.refreshEco(), isTrue);
+    final renamed = (await lobby(progress).loadLobby()).player;
+    expect(renamed.rank, 'Eco Beginner');
+    expect(renamed.level, 1);
+    expect(rankForLevel(2, names: renamed.rankNames), 'Eco Beginner');
+    expect(rankForLevel(3, names: renamed.rankNames), 'Eco Explorer');
+
+    gateway.offline = true;
+    expect((await lobby(open()).loadLobby()).player.rank, 'Eco Beginner');
+    expect(
+      (await MockLobbyRepository(newPlayer: true).loadLobby()).player.rank,
+      'Eco Rookie',
+    );
+  });
+
   test('all versioned categories accept published compatible catalog rows', () {
     for (final mode in CosmeticMode.values) {
       const id = 'custom-aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';

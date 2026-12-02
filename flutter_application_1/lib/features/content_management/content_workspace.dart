@@ -1,5 +1,12 @@
 part of '../../main.dart';
 
+const _mediaCategories = {
+  'images': 'Images',
+  'artwork': 'Artwork',
+  'icons': 'Icons',
+  'game_assets': 'Game Assets',
+};
+
 const _contentBucket = 'ecosort-content-images';
 
 Future<_GameJson> _contentRpc(
@@ -104,6 +111,10 @@ class _ContentWorkspaceState extends State<_ContentWorkspace> {
   late Future<_GameJson> _request = _read();
   bool _busy = false;
   bool get _media => widget.module == _AdminModule.media;
+  String? get _mediaCategory => _mediaCategories.entries
+      .where((category) => category.value == widget.section)
+      .firstOrNull
+      ?.key;
   bool get _mobile => widget.section == 'Mobile Home';
   bool get _scheduled => widget.section == 'Scheduled Announcements';
   bool get _announcements =>
@@ -134,27 +145,41 @@ class _ContentWorkspaceState extends State<_ContentWorkspace> {
         entry: entry,
         media: media,
         defaultPlatform: _mobile ? 'mobile' : 'both',
+        section: widget.section,
       ),
     );
     if (mounted && changed == true) _refresh();
   }
 
-  Future<void> _upload() async {
+  Future<void> _upload(bool categoriesAvailable) async {
     final uploaded = await showDialog<bool>(
       context: context,
       barrierDismissible: false,
-      builder: (_) => _ContentUpload(client: widget.client),
+      builder: (_) => _ContentUpload(
+        client: widget.client,
+        initialCategory: _mediaCategory ?? 'images',
+        categoriesAvailable: categoriesAvailable,
+      ),
     );
     if (mounted && uploaded == true) _refresh();
   }
 
-  Future<void> _archiveImage(String path) async {
+  Future<void> _updateImage(String path, {String? category}) async {
     setState(() => _busy = true);
     try {
       await widget.client
           .rpc(
-            'ecosort_content_media_save',
-            params: {'object_path': path, 'image_label': null, 'archive': true},
+            category == null
+                ? 'ecosort_content_media_save'
+                : 'ecosort_content_media_categorize',
+            params: {
+              'object_path': path,
+              'image_label': null,
+              if (category == null)
+                'archive': true
+              else
+                'media_category': category,
+            },
           )
           .timeout(const Duration(seconds: 12));
       if (mounted) _refresh();
@@ -186,7 +211,17 @@ class _ContentWorkspaceState extends State<_ContentWorkspace> {
     future: _request,
     builder: (context, snapshot) {
       final data = snapshot.data ?? const {};
+      final categoriesAvailable = data['websiteSectionsVersion'] == 1;
+      final requiresMigration = _media
+          ? _mediaCategory != null && _mediaCategory != 'images'
+          : _kind == 'website' &&
+                const ['About', 'Games', 'FAQ'].contains(widget.section);
       final media = _contentRows(data['media']);
+      final filteredMedia = media.where(
+        (image) =>
+            _mediaCategory == null ||
+            (image['category'] ?? 'images') == _mediaCategory,
+      );
       final entries = _contentRows(data['entries']).where((entry) {
         if (entry['kind'] != _kind) return false;
         if (_scheduled && _status(entry) != 'Scheduled') return false;
@@ -195,7 +230,7 @@ class _ContentWorkspaceState extends State<_ContentWorkspace> {
         return content['platform'] != 'website';
       }).toList();
       final title = _media
-          ? 'Media Library'
+          ? _mediaCategories[_mediaCategory] ?? 'Media Library'
           : _announcements
           ? _scheduled
                 ? 'Scheduled Announcements'
@@ -204,7 +239,7 @@ class _ContentWorkspaceState extends State<_ContentWorkspace> {
                 : 'Announcements'
           : _kind == 'download'
           ? 'Official Android Download'
-          : 'Public Website Content';
+          : 'Website ${widget.section ?? 'Home'}';
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 14,
@@ -212,7 +247,7 @@ class _ContentWorkspaceState extends State<_ContentWorkspace> {
           _AdminExpeditionHero(
             title: title,
             description: _media
-                ? 'Manage images for published EcoSort notices.'
+                ? 'Upload and organize images stored in the Media Library.'
                 : _announcements
                 ? 'Publish and schedule notices for the website and Android home.'
                 : 'Edit the approved content fields shown on the public website.',
@@ -230,6 +265,14 @@ class _ContentWorkspaceState extends State<_ContentWorkspace> {
           else if (snapshot.hasError)
             _ReportUnavailable(
               'Content could not be loaded.',
+              action: TextButton(
+                onPressed: _refresh,
+                child: const Text('Retry'),
+              ),
+            )
+          else if (requiresMigration && !categoriesAvailable)
+            _ReportUnavailable(
+              'Apply the website sections and media migration to manage this section.',
               action: TextButton(
                 onPressed: _refresh,
                 child: const Text('Retry'),
@@ -261,7 +304,7 @@ class _ContentWorkspaceState extends State<_ContentWorkspace> {
                                 onPressed: _busy
                                     ? null
                                     : _media
-                                    ? _upload
+                                    ? () => _upload(categoriesAvailable)
                                     : () => _edit({}, media),
                                 icon: const Icon(Icons.add),
                                 label: Text(
@@ -272,12 +315,12 @@ class _ContentWorkspaceState extends State<_ContentWorkspace> {
                         ),
                       ],
                     ),
-                    if (_media && media.isEmpty)
+                    if (_media && filteredMedia.isEmpty)
                       const ListTile(title: Text('No images uploaded.')),
                     if (!_media && entries.isEmpty)
                       const ListTile(title: Text('No matching content.')),
                     if (_media)
-                      for (final image in media)
+                      for (final image in filteredMedia)
                         ListTile(
                           leading: const _PlayerEmblem(
                             Icons.image_outlined,
@@ -286,7 +329,7 @@ class _ContentWorkspaceState extends State<_ContentWorkspace> {
                           ),
                           title: Text(_contentLabel(image['label'])),
                           subtitle: Text(
-                            '${image['mime']} · ${image['size_bytes']} bytes${image['archived'] == true ? ' · Archived' : ''}',
+                            '${_mediaCategories[image['category']] ?? 'Images'} · ${image['mime']} · ${image['size_bytes']} bytes${image['archived'] == true ? ' · Archived' : ''}',
                           ),
                           onTap: () => showDialog<void>(
                             context: context,
@@ -308,14 +351,35 @@ class _ContentWorkspaceState extends State<_ContentWorkspace> {
                               ],
                             ),
                           ),
-                          trailing: IconButton(
-                            tooltip: 'Archive image',
-                            onPressed: image['archived'] == true || _busy
-                                ? null
-                                : () => _archiveImage(
+                          trailing: Wrap(
+                            children: [
+                              if (categoriesAvailable)
+                                PopupMenuButton<String>(
+                                  tooltip: 'Change image category',
+                                  enabled: image['archived'] != true && !_busy,
+                                  onSelected: (category) => _updateImage(
                                     _contentLabel(image['path']),
+                                    category: category,
                                   ),
-                            icon: const Icon(Icons.archive_outlined),
+                                  itemBuilder: (context) => [
+                                    for (final category
+                                        in _mediaCategories.entries)
+                                      PopupMenuItem(
+                                        value: category.key,
+                                        child: Text(category.value),
+                                      ),
+                                  ],
+                                ),
+                              IconButton(
+                                tooltip: 'Archive image',
+                                onPressed: image['archived'] == true || _busy
+                                    ? null
+                                    : () => _updateImage(
+                                        _contentLabel(image['path']),
+                                      ),
+                                icon: const Icon(Icons.archive_outlined),
+                              ),
+                            ],
                           ),
                         )
                     else
@@ -392,12 +456,14 @@ class _ContentEditor extends StatefulWidget {
     required this.entry,
     required this.media,
     required this.defaultPlatform,
+    this.section,
   });
   final SupabaseClient client;
   final String kind;
   final _GameJson entry;
   final List<_GameJson> media;
   final String defaultPlatform;
+  final String? section;
 
   @override
   State<_ContentEditor> createState() => _ContentEditorState();
@@ -420,6 +486,22 @@ class _ContentEditorState extends State<_ContentEditor> {
       ('url', 'Official HTTPS download URL', 1000, 1),
       ('sha256', 'APK SHA-256 checksum', 64, 1),
       ('notes', 'Release notes', 1000, 4),
+    ],
+    'website' when widget.section == 'About' => const [
+      ('aboutTitle', 'About page headline', 120, 2),
+      ('aboutBody', 'About page introduction', 900, 5),
+    ],
+    'website' when widget.section == 'Games' => const [
+      ('gamesIntro', 'Games introduction', 420, 3),
+      ('catcherSummary', 'Waste Catcher description', 420, 3),
+      ('mazeSummary', 'Maze Waste Sorting description', 420, 3),
+      ('quizSummary', 'Eco Quiz description', 420, 3),
+    ],
+    'website' when widget.section == 'FAQ' => [
+      for (var slot = 1; slot <= 5; slot++) ...[
+        ('faqQuestion$slot', 'Question $slot', 120, 1),
+        ('faqAnswer$slot', 'Answer $slot', 700, 3),
+      ],
     ],
     _ => const [
       ('intro', 'Home introduction', 200, 2),
@@ -460,6 +542,9 @@ class _ContentEditorState extends State<_ContentEditor> {
 
   _GameJson _payload() {
     final result = <String, Object?>{
+      if (widget.kind == 'website')
+        for (final entry in _document.entries)
+          if (!_controllers.containsKey(entry.key)) entry.key: entry.value,
       for (final field in _controllers.entries)
         if (field.value.text.trim().isNotEmpty)
           field.key: field.value.text.trim(),
@@ -685,7 +770,7 @@ class _ContentEditorState extends State<_ContentEditor> {
       title: Text(switch (widget.kind) {
         'announcement' => 'Announcement',
         'download' => 'Android Release',
-        _ => 'Website Content',
+        _ => 'Website ${widget.section ?? 'Home'}',
       }),
       content: SizedBox(
         width: 510,
@@ -697,6 +782,10 @@ class _ContentEditorState extends State<_ContentEditor> {
               if (widget.entry['published'] != null)
                 const Text(
                   'A published version is live or scheduled. Save Draft keeps that version in place.',
+                ),
+              if (widget.kind == 'website')
+                const Text(
+                  'Website sections share one draft and publish together.',
                 ),
               if (widget.kind == 'announcement') ...[
                 _choice(
@@ -801,8 +890,14 @@ class _ContentEditorState extends State<_ContentEditor> {
 }
 
 class _ContentUpload extends StatefulWidget {
-  const _ContentUpload({required this.client});
+  const _ContentUpload({
+    required this.client,
+    required this.initialCategory,
+    required this.categoriesAvailable,
+  });
   final SupabaseClient client;
+  final String initialCategory;
+  final bool categoriesAvailable;
 
   @override
   State<_ContentUpload> createState() => _ContentUploadState();
@@ -810,6 +905,7 @@ class _ContentUpload extends StatefulWidget {
 
 class _ContentUploadState extends State<_ContentUpload> {
   final _label = TextEditingController();
+  late String _category = widget.initialCategory;
   String? _pendingPath;
   String? _image;
   String? _error;
@@ -868,11 +964,16 @@ class _ContentUploadState extends State<_ContentUpload> {
       }
       await widget.client
           .rpc(
-            'ecosort_content_media_save',
+            widget.categoriesAvailable
+                ? 'ecosort_content_media_categorize'
+                : 'ecosort_content_media_save',
             params: {
               'object_path': _pendingPath,
               'image_label': label,
-              'archive': false,
+              if (widget.categoriesAvailable)
+                'media_category': _category
+              else
+                'archive': false,
             },
           )
           .timeout(const Duration(seconds: 12));
@@ -900,6 +1001,21 @@ class _ContentUploadState extends State<_ContentUpload> {
               enabled: !_busy,
               decoration: const InputDecoration(labelText: 'Image label'),
             ),
+            if (widget.categoriesAvailable)
+              DropdownButtonFormField<String>(
+                initialValue: _category,
+                decoration: const InputDecoration(labelText: 'Media category'),
+                items: [
+                  for (final category in _mediaCategories.entries)
+                    DropdownMenuItem(
+                      value: category.key,
+                      child: Text(category.value),
+                    ),
+                ],
+                onChanged: _busy
+                    ? null
+                    : (value) => setState(() => _category = value!),
+              ),
             OutlinedButton(
               onPressed: _busy || _pendingPath != null ? null : _pick,
               child: const Text('Choose PNG, JPEG, or WebP'),

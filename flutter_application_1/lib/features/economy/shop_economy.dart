@@ -1,5 +1,44 @@
 part of '../../main.dart';
 
+const _economyRecordKinds = {
+  'purchase': 'Shop purchase',
+  'daily': 'Daily challenge',
+  'bonus': 'Daily completion bonus',
+  'achievement': 'Achievement reward',
+  'firstClear': 'First clear',
+  'star': 'New star',
+  'perfect': 'Flawless clear',
+  'stage': 'Stage completion',
+  'level': 'Level up',
+  'replay': 'Campaign replay',
+  'adjustment': 'Wallet adjustment',
+};
+
+String _economyPlayerLabel(Object? id, Object? name) {
+  if (name is String && name.trim().isNotEmpty) return name.trim();
+  if (id is! String || id.isEmpty) return 'Player unavailable';
+  return 'Player ${id.length > 8 ? id.substring(0, 8) : id}';
+}
+
+class _EconomyPlayerReference extends StatelessWidget {
+  const _EconomyPlayerReference(this.id, {this.name});
+  final Object? id, name;
+
+  @override
+  Widget build(BuildContext context) {
+    final label = Text(
+      _economyPlayerLabel(id, name),
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: Theme.of(context).textTheme.bodySmall,
+    );
+    if (id case final String value when value.isNotEmpty) {
+      return Tooltip(message: 'Player ID: $value', child: label);
+    }
+    return label;
+  }
+}
+
 const _shopCategories = {
   'catcherBinSkin': 'Waste Catcher bin skins',
   'catcherBackground': 'Waste Catcher backgrounds',
@@ -125,34 +164,27 @@ class _ShopEconomyPanelState extends State<_ShopEconomyPanel> {
             icon: const Icon(Icons.refresh),
           ),
         ),
-        if (widget.section == 'Reward Rules')
-          const Padding(
-            padding: EdgeInsets.all(16),
-            child: Text(
-              'Validated campaign rewards award 50 per first clear, 20 per new star, 30 per first flawless clear, 250 per stage, and 100 per player level. Replays award 10 up to 50 per Manila day.',
-            ),
-          )
-        else
-          FutureBuilder<_GameJson>(
-            future: _data,
-            builder: (context, snapshot) {
-              if (snapshot.connectionState == ConnectionState.waiting) {
-                return const LinearProgressIndicator();
-              }
-              if (snapshot.hasError) {
-                final message = switch (snapshot.error) {
-                  PostgrestException(code: 'PGRST202') => 'Apply the Phase 18F economy migration to load this workspace.',
-                  _ => 'Economy data could not load. Refresh to try again.',
-                };
-                return Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Text(message),
-                );
-              }
-              final data = snapshot.data!;
-              return widget.catalog ? _catalog(data) : _monitor(data);
-            },
-          ),
+        FutureBuilder<_GameJson>(
+          future: _data,
+          builder: (context, snapshot) {
+            if (snapshot.connectionState == ConnectionState.waiting) {
+              return const LinearProgressIndicator();
+            }
+            if (snapshot.hasError) {
+              final message = switch (snapshot.error) {
+                PostgrestException(code: 'PGRST202') =>
+                  'Apply the Phase 18F economy migration to load this workspace.',
+                _ => 'Economy data could not load. Refresh to try again.',
+              };
+              return Padding(
+                padding: const EdgeInsets.all(16),
+                child: Text(message),
+              );
+            }
+            final data = snapshot.data!;
+            return widget.catalog ? _catalog(data) : _monitor(data);
+          },
+        ),
       ],
     ),
   );
@@ -275,6 +307,10 @@ class _ShopEconomyPanelState extends State<_ShopEconomyPanel> {
       for (final row in (data['catalog'] as List).map(_gameObject))
         row['id']: row,
     };
+    final playerNames = {
+      for (final wallet in _contentRows(data['wallets']))
+        wallet['player_id']: wallet['name'],
+    };
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
       child: Column(
@@ -313,7 +349,7 @@ class _ShopEconomyPanelState extends State<_ShopEconomyPanel> {
           else
             _ShopGrid(
               count: rows.length,
-              cardHeight: 154,
+              cardHeight: 166,
               itemBuilder: (context, index) {
                 final row = rows[index];
                 final offer =
@@ -324,6 +360,7 @@ class _ShopEconomyPanelState extends State<_ShopEconomyPanel> {
                   row: row,
                   kind: kind,
                   offer: offer,
+                  playerName: playerNames[row['player_id']],
                 );
               },
             ),
@@ -595,27 +632,42 @@ class _ShopRecordCard extends StatelessWidget {
     required this.row,
     required this.kind,
     required this.offer,
+    required this.playerName,
   });
 
   final SupabaseClient client;
   final _GameJson row;
   final String kind;
   final _GameJson? offer;
+  final Object? playerName;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context).textTheme;
     final purchase = kind == 'transactions' && row['kind'] == 'purchase';
     final coin = kind == 'wallets' || (kind == 'transactions' && !purchase);
-    final date = row['recorded_at'] ?? row['acquired_at'] ?? row['equipped_at'];
-    final localDate = date is String
-        ? DateTime.tryParse(date)?.toLocal()
-        : null;
-    final details = [
-      row['kind'] ?? _shopCategories[row['category']] ?? row['category'],
-      if (row['source'] != offer?['id']) row['source'],
-      if (localDate != null) localDate.toString().split('.').first else date,
-    ].whereType<Object>().join(' · ');
+    final id = row['player_id'];
+    final title = switch (kind) {
+      'wallets' => _economyPlayerLabel(id, playerName),
+      'transactions' => row['description'] ?? 'EcoCoin transaction',
+      _ => offer?['name'] ?? 'Cosmetic item',
+    };
+    final category = switch (kind) {
+      'transactions' => _economyRecordKinds[row['kind']] ?? 'Transaction',
+      'wallets' => null,
+      _ => _shopCategories[row['category'] ?? offer?['category']],
+    };
+    final amount = row['amount'] ?? row['balance'];
+    final date = _adminManilaDate(
+      context,
+      row['recorded_at'] ?? row['acquired_at'] ?? row['equipped_at'],
+    );
+    final heading = Text(
+      title.toString(),
+      maxLines: 2,
+      overflow: TextOverflow.ellipsis,
+      style: theme.titleSmall?.copyWith(fontWeight: FontWeight.w800),
+    );
     return _PlayerPanelSurface(
       child: Padding(
         padding: const EdgeInsets.all(12),
@@ -633,19 +685,19 @@ class _ShopRecordCard extends StatelessWidget {
                 ),
                 const SizedBox(width: 10),
                 Expanded(
-                  child: Text(
-                    switch (kind) {
-                      'wallets' =>
-                        '${row['name'] ?? row['player_id']} · ${row['balance']} EcoCoins',
-                      'transactions' =>
-                        '${row['amount']} EcoCoins · ${row['description']}',
-                      _ => (offer?['name'] ?? row['item_id']).toString(),
-                    },
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.w800,
-                    ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (kind == 'wallets' && id is String && id.isNotEmpty)
+                        Tooltip(message: 'Player ID: $id', child: heading)
+                      else
+                        heading,
+                      if (amount is num)
+                        Text(
+                          '$amount EcoCoins',
+                          style: theme.labelLarge?.copyWith(color: _playerJade),
+                        ),
+                    ],
                   ),
                 ),
                 if (purchase)
@@ -653,21 +705,20 @@ class _ShopRecordCard extends StatelessWidget {
               ],
             ),
             const Spacer(),
-            Text(
-              row['player_id'].toString(),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: theme.bodySmall,
-            ),
-            if (details.isNotEmpty)
-              Tooltip(
-                message: details,
-                child: Text(
-                  details,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.labelMedium,
-                ),
+            if (category != null)
+              Text(
+                category,
+                style: theme.labelMedium,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            if (kind != 'wallets') _EconomyPlayerReference(id, name: playerName),
+            if (date != null)
+              Text(
+                date,
+                style: theme.bodySmall,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
               ),
           ],
         ),

@@ -1,5 +1,14 @@
 part of '../../main.dart';
 
+String? _adminManilaDate(BuildContext context, Object? value) {
+  final utc = value is String ? DateTime.tryParse(value)?.toUtc() : null;
+  if (utc == null) return null;
+  final manila = utc.add(const Duration(hours: 8));
+  final labels = MaterialLocalizations.of(context);
+  return '${labels.formatMediumDate(manila)} · '
+      '${labels.formatTimeOfDay(TimeOfDay.fromDateTime(manila))} PHT';
+}
+
 InputDecoration _featureSearchDecoration(String hint) => InputDecoration(
   hintText: hint,
   hintStyle: const TextStyle(fontSize: 13, color: _muted),

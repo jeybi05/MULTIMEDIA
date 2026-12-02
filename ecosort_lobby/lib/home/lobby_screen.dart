@@ -199,6 +199,8 @@ class _LobbyScreenState extends State<LobbyScreen> with WidgetsBindingObserver {
       });
       final gain = earned;
       if (!mounted || gain == null) return;
+      final rankNames = (await progress.readEconomy())?.rankNames ?? const <int, String>{};
+      if (!mounted) return;
       await showDialog<void>(
         context: context,
         builder: (dialogContext) => Dialog(
@@ -218,7 +220,7 @@ class _LobbyScreenState extends State<LobbyScreen> with WidgetsBindingObserver {
                 ExpeditionHeading(
                   'Level ',
                   'Up!',
-                  'Level ${gain.previous} → ${gain.current} · ${rankForLevel(gain.current)}',
+                  'Level ${gain.previous} → ${gain.current} · ${rankForLevel(gain.current, names: rankNames)}',
                 ),
                 const SizedBox(height: 12),
                 if (gain.coins > 0 && progress.ecoPlayer == null)

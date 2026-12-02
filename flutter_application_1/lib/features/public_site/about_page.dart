@@ -5,10 +5,13 @@ class EcoSortAboutPage extends StatelessWidget {
     super.key,
     this.supabase,
     this.reducedMotion = false,
+    this.headline,
+    this.introduction,
   });
 
   final SupabaseClient? supabase;
   final bool reducedMotion;
+  final String? headline, introduction;
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -48,10 +51,10 @@ class EcoSortAboutPage extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: 32,
               children: [
-                const _PublicHeading(
+                _PublicHeading(
                   eyebrow: 'THE ECOSORT MISSION',
-                  title: 'Protecting Tropical Biodiversity Through Game-Based Learning',
-                  detail: 'EcoSort helps students, families, and communities practice the everyday decisions that keep recoverable materials out of mixed waste.',
+                  title: headline ?? 'Protecting Tropical Biodiversity Through Game-Based Learning',
+                  detail: introduction ?? 'EcoSort helps students, families, and communities practice the everyday decisions that keep recoverable materials out of mixed waste.',
                 ),
                 _PublicAboutStory(
                   reducedMotion:

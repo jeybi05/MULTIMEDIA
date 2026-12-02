@@ -2,26 +2,236 @@ part of '../../main.dart';
 
 extension _SecurityLogsPage on _AdminDashboardState {
   Widget _securityLogsModule() {
-    final user = widget.supabase?.auth.currentUser;
-    if (widget.supabase == null) return const _AdminProfileSecurityScreen();
-    final name = user?.userMetadata?['full_name'];
+    final client = widget.supabase;
+    if (client == null) return const _AdminProfileSecurityScreen();
     return _workspaceCard(
       icon: Icons.verified_user_outlined,
       title: 'Administrator profile',
-      description: 'Profile and password updates require a connected account management workflow.',
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: 8,
-        children: [
-          if (name is String && name.trim().isNotEmpty) Text(name.trim()),
-          if (user?.email case final email?) Text(email),
-          const Text('Admin'),
-          TextButton(
-            onPressed: () =>
-                _openAdminSection(_AdminModule.security, 'Audit Logs'),
-            child: const Text('View Audit Logs'),
-          ),
-        ],
+      description: 'Update the name and password for your signed-in account.',
+      child: _LiveAdminProfile(client: client),
+    );
+  }
+}
+
+class _LiveAdminProfile extends StatefulWidget {
+  const _LiveAdminProfile({required this.client});
+  final SupabaseClient client;
+
+  @override
+  State<_LiveAdminProfile> createState() => _LiveAdminProfileState();
+}
+
+class _LiveAdminProfileState extends State<_LiveAdminProfile> {
+  final _profileForm = GlobalKey<FormState>();
+  final _passwordForm = GlobalKey<FormState>();
+  late final _accountId = widget.client.auth.currentUser?.id;
+  late final _name = TextEditingController(
+    text: _contentLabel(
+      widget.client.auth.currentUser?.userMetadata?['full_name'],
+    ),
+  );
+  final _code = TextEditingController();
+  final _password = TextEditingController();
+  final _confirm = TextEditingController();
+  bool _codeSent = false;
+  bool _busy = false;
+  String? _passwordMessage;
+  String? _profileMessage;
+
+  @override
+  void dispose() {
+    for (final controller in [_name, _code, _password, _confirm]) {
+      controller.dispose();
+    }
+    super.dispose();
+  }
+
+  Future<void> _saveProfile() async {
+    if (!_profileForm.currentState!.validate()) return;
+    await _submit(
+      () async {
+        await widget.client.auth
+            .updateUser(UserAttributes(data: {'full_name': _name.text.trim()}))
+            .timeout(const Duration(seconds: 12));
+      },
+      'Profile saved.',
+      password: false,
+    );
+  }
+
+  Future<void> _sendCode() => _submit(() async {
+    await widget.client.auth.reauthenticate().timeout(
+      const Duration(seconds: 12),
+    );
+    if (mounted) setState(() => _codeSent = true);
+  }, 'Check your account email for the verification code.');
+
+  Future<void> _changePassword() async {
+    if (!_passwordForm.currentState!.validate()) return;
+    await _submit(() async {
+      await widget.client.auth
+          .updateUser(
+            UserAttributes(password: _password.text, nonce: _code.text.trim()),
+          )
+          .timeout(const Duration(seconds: 12));
+      if (mounted) {
+        _code.clear();
+        _password.clear();
+        _confirm.clear();
+        setState(() => _codeSent = false);
+      }
+    }, 'Password updated.');
+  }
+
+  Future<void> _submit(
+    Future<void> Function() operation,
+    String success, {
+    bool password = true,
+  }) async {
+    if (_busy) return;
+    setState(() {
+      _busy = true;
+      if (password) {
+        _passwordMessage = null;
+      } else {
+        _profileMessage = null;
+      }
+    });
+    final auth = widget.client.auth;
+    var message = success;
+    try {
+      if (_accountId == null || auth.currentUser?.id != _accountId) {
+        throw AuthSessionMissingException();
+      }
+      await operation();
+    } on Exception catch (error) {
+      message = switch (error) {
+        AuthSessionMissingException() =>
+          'Sign in again to update your account.',
+        AuthException(code: 'weak_password') => 'Choose a stronger password.',
+        AuthException(code: 'same_password') => 'Choose a different password.',
+        AuthException(code: 'reauthentication_not_valid' || 'otp_expired') =>
+          'The verification code is invalid or expired. Request a new code.',
+        _ => 'The request could not be completed. Please retry.',
+      };
+    }
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      if (password) {
+        _passwordMessage = message;
+      } else {
+        _profileMessage = message;
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final user = widget.client.auth.currentUser;
+    if (user == null) return const Text('Sign in to manage your account.');
+    return Align(
+      alignment: AlignmentDirectional.centerStart,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 480),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 14,
+          children: [
+            if (user.email case final email?) Text(email),
+            Form(
+              key: _profileForm,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: 8,
+                children: [
+                  TextFormField(
+                    controller: _name,
+                    enabled: !_busy,
+                    maxLength: 100,
+                    decoration: const InputDecoration(
+                      labelText: 'Display name',
+                    ),
+                    validator: (value) => (value?.trim().isEmpty ?? true)
+                        ? 'Enter a display name.'
+                        : null,
+                  ),
+                  FilledButton(
+                    onPressed: _busy ? null : _saveProfile,
+                    child: const Text('Save Profile'),
+                  ),
+                  if (_profileMessage case final message?)
+                    Semantics(liveRegion: true, child: Text(message)),
+                ],
+              ),
+            ),
+            const Divider(),
+            Text(
+              'Change password',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            OutlinedButton(
+              onPressed: _busy ? null : _sendCode,
+              child: Text(
+                _codeSent
+                    ? 'Resend verification code'
+                    : 'Send verification code',
+              ),
+            ),
+            if (_codeSent)
+              Form(
+                key: _passwordForm,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 10,
+                  children: [
+                    TextFormField(
+                      controller: _code,
+                      enabled: !_busy,
+                      keyboardType: TextInputType.number,
+                      autofillHints: const [AutofillHints.oneTimeCode],
+                      decoration: const InputDecoration(
+                        labelText: 'Verification code',
+                      ),
+                      validator: (text) => (text?.trim().isEmpty ?? true)
+                          ? 'Enter the code sent to your account.'
+                          : null,
+                    ),
+                    TextFormField(
+                      controller: _password,
+                      enabled: !_busy,
+                      obscureText: true,
+                      autofillHints: const [AutofillHints.newPassword],
+                      decoration: const InputDecoration(
+                        labelText: 'New password',
+                      ),
+                      validator: (text) => (text?.length ?? 0) < 12
+                          ? 'Use at least 12 characters.'
+                          : null,
+                    ),
+                    TextFormField(
+                      controller: _confirm,
+                      enabled: !_busy,
+                      obscureText: true,
+                      decoration: const InputDecoration(
+                        labelText: 'Confirm new password',
+                      ),
+                      validator: (text) => text != _password.text
+                          ? 'The passwords must match.'
+                          : null,
+                    ),
+                    FilledButton(
+                      onPressed: _busy ? null : _changePassword,
+                      child: const Text('Update Password'),
+                    ),
+                  ],
+                ),
+              ),
+            if (_passwordMessage case final message?)
+              Semantics(liveRegion: true, child: Text(message)),
+            if (_busy) const LinearProgressIndicator(),
+          ],
+        ),
       ),
     );
   }
@@ -594,12 +804,15 @@ class _AuditTrailRow extends StatelessWidget {
     required this.action,
     required this.actor,
     required this.result,
+    this.actorId,
+    this.entity,
   });
 
   final String date;
   final String action;
   final String actor;
   final String result;
+  final String? actorId, entity;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -624,15 +837,36 @@ class _AuditTrailRow extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 3),
-              Text(
-                '$date · $actor',
+              DefaultTextStyle.merge(
                 style: const TextStyle(color: _muted, fontSize: 12),
+                child: Wrap(
+                  spacing: 12,
+                  runSpacing: 4,
+                  children: [
+                    if (entity case final value?)
+                      Tooltip(
+                        message: 'Target: $value',
+                        child: Text(
+                          value.length > 28 ? '${value.substring(0, 12)}…' : value,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    if (date.isNotEmpty) Text(date),
+                    if (actorId case final id?)
+                      Tooltip(message: 'Account ID: $id', child: Text(actor))
+                    else
+                      Text(actor),
+                  ],
+                ),
               ),
             ],
           ),
         ),
-        const SizedBox(width: 8),
-        _SecurityBadge(label: result, color: _accent),
+        if (result.isNotEmpty) ...[
+          const SizedBox(width: 8),
+          _SecurityBadge(label: result, color: _accent),
+        ],
       ],
     ),
   );

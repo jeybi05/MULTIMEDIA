@@ -289,28 +289,11 @@ class _AdminNotificationsDialogState extends State<_AdminNotificationsDialog> {
                 }
                 return ListView.separated(
                   itemCount: notices.length,
-                  separatorBuilder: (_, _) => const Divider(height: 1),
+                  separatorBuilder: (_, _) => const SizedBox(height: 8),
                   itemBuilder: (_, index) {
                     final notice = notices[index];
-                    final read = notice['is_read'] == true;
-                    return ListTile(
-                      leading: Icon(
-                        read
-                            ? Icons.notifications_none
-                            : Icons.notifications_active_outlined,
-                        color: _accent,
-                      ),
-                      title: Text(
-                        _contentLabel(notice['title']),
-                        style: TextStyle(
-                          fontWeight: read
-                              ? FontWeight.normal
-                              : FontWeight.w700,
-                        ),
-                      ),
-                      subtitle: Text(
-                        '${_contentLabel(notice['body'])}\n${_contentTime(notice['created_at'])} UTC',
-                      ),
+                    return _AdminNotificationRow(
+                      notice: notice,
                       onTap: _opening || _clearing ? null : () => _open(notice),
                     );
                   },
@@ -346,6 +329,93 @@ class _AdminNotificationsDialogState extends State<_AdminNotificationsDialog> {
       ],
     ],
   );
+}
+
+class _AdminNotificationRow extends StatelessWidget {
+  const _AdminNotificationRow({required this.notice, this.onTap});
+
+  final _GameJson notice;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final unread = notice['is_read'] != true;
+    final id = _contentLabel(notice['id']);
+    final icon = switch (id.split(':').first) {
+      'support-report' => Icons.support_agent_outlined,
+      'support-reply' => Icons.forum_outlined,
+      'game' => Icons.flag_outlined,
+      'eco' => Icons.shopping_bag_outlined,
+      _ => Icons.notifications_none_rounded,
+    };
+    final body = _contentLabel(notice['body']).trim();
+    final date = _adminManilaDate(context, notice['created_at']);
+    final theme = Theme.of(context).textTheme;
+    final radius = BorderRadius.circular(12);
+    return Material(
+      color: unread ? const Color(0xFFEAF5EF) : Colors.transparent,
+      shape: RoundedRectangleBorder(
+        borderRadius: radius,
+        side: BorderSide(color: unread ? const Color(0xFFCDE5D7) : _border),
+      ),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: radius,
+        child: Padding(
+          padding: const EdgeInsets.all(11),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 10,
+            children: [
+              CircleAvatar(
+                radius: 16,
+                backgroundColor: unread
+                    ? const Color(0xFFD8EBE1)
+                    : _AdminTone.neutral.background,
+                foregroundColor: _accent,
+                child: Icon(icon, size: 17),
+              ),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 4,
+                  children: [
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 3,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Text(
+                          _contentLabel(notice['title']),
+                          style: theme.titleSmall?.copyWith(
+                            fontWeight: unread
+                                ? FontWeight.w800
+                                : FontWeight.w600,
+                          ),
+                        ),
+                        if (unread)
+                          Badge(
+                            label: const Text('Unread'),
+                            backgroundColor: const Color(0xFFD8EBE1),
+                            textColor: _accent,
+                          ),
+                      ],
+                    ),
+                    if (body.isNotEmpty) Text(body, style: theme.bodyMedium),
+                    if (date != null)
+                      Text(
+                        date,
+                        style: theme.bodySmall?.copyWith(color: _muted),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class _SendPlayerNotification extends StatefulWidget {

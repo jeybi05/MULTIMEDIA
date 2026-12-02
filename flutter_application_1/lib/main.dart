@@ -57,6 +57,7 @@ part 'features/waste_items/archive_guidance.dart';
 part 'features/waste_items/archive_content.dart';
 part 'features/waste_items/archive_submodules.dart';
 part 'features/economy/shop_economy.dart';
+part 'features/economy/economy_rules.dart';
 part 'features/economy/cosmetic_draft_workbench.dart';
 part 'features/economy/challenge_admin.dart';
 part 'features/waste_items/waste_library_data.dart';
@@ -628,6 +629,15 @@ class _AdminDashboardState extends State<AdminDashboard> {
         'Rankings' || 'Waste Catcher' || 'Maze Waste Sorting' || 'Eco Quiz',
       ) =>
         _leaderboardModule(),
+      (final module, final section)
+          when widget.supabase != null &&
+              (module == _AdminModule.progression ||
+                  module == _AdminModule.economy && section == 'Reward Rules') =>
+        _EconomyRulesPanel(
+          key: ValueKey(destination),
+          client: widget.supabase!,
+          section: section ?? 'XP Rules',
+        ),
       (_AdminModule.shop || _AdminModule.economy || _AdminModule.collection, _)
           when widget.supabase != null =>
         _ShopEconomyPanel(
@@ -699,6 +709,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
       (_AdminModule.configuration, null || 'Global Settings') =>
         _gameConfigurationModule(),
       (_AdminModule.security, null || 'Admin Accounts') ||
+      (_AdminModule.security, 'My Profile') ||
       (
         _AdminModule.account,
         null || 'Profile' || 'Password',
@@ -710,19 +721,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
             _AdminModule.website,
         final section,
       )
-          when widget.supabase != null &&
-              !(_location.tab.module == _AdminModule.media &&
-                  const [
-                    'Artwork',
-                    'Icons',
-                    'Game Assets',
-                  ].contains(section)) &&
-              (_location.tab.module != _AdminModule.website ||
-                  const [
-                    'Home',
-                    'Downloads',
-                    'Mobile Home',
-                  ].contains(section)) =>
+          when widget.supabase != null =>
         _ContentWorkspace(
           key: ValueKey(destination),
           client: widget.supabase!,

@@ -258,9 +258,67 @@ await role(q);
 assert.deepEqual((await rpc('ecosort_learning_me')).recommendations.map(r=>r.kind),['article']);
 await role(p);
 assert.equal((await rpc('ecosort_learning_me')).summary.incorrect,1);
+await assert.rejects(rpc('ecosort_eco_admin_rules'),/Administrator access/);
+await assert.rejects(rpc('ecosort_eco_admin_reward_rules_save',0,{},'Denied update'),/Administrator access/);
+const savedWallet = await rpc('ecosort_eco_state',p);
+await role(a);
+const rules = await rpc('ecosort_eco_admin_rules');
+assert.equal(rules.xpPerLevel,500);
+assert.equal(rules.ranks.at(-1).name,'Eco Legend');
+assert.ok(rules.milestones.some(row=>row.level===21));
+const change = {...rules.rewards, first_clear:65, star:25, replays_per_day:0};
+await assert.rejects(rpc('ecosort_eco_admin_reward_rules_save',0,{...change,star:-1},'Invalid test amount'),error=>error.code==='23514');
+assert.equal(await rpc('ecosort_eco_admin_reward_rules_save',0,change,'Adjust campaign QA rewards'),1);
+await assert.rejects(rpc('ecosort_eco_admin_reward_rules_save',0,change,'Stale edit from QA'),error=>error.code==='40001');
+await db.exec('reset role');
+const audit = (await run("select reason,actor from ecosort_private.operations_audit where action='economy.reward_rules'")).rows;
+assert.deepEqual(audit,[{reason:'Adjust campaign QA rewards',actor:a}]);
+const freshPlayer='eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee';
+await run('insert into auth.users(id,email,email_confirmed_at) values ($1,$2,now())',[freshPlayer,'new@example.test']);
+await run('insert into auth.sessions values ($1,$2)',[sid,freshPlayer]);
+await role(freshPlayer);
+await rpc('ecosort_campaign_submit',freshPlayer,{...receipt,id:'changed-rule-first-clear'});
+const freshWallet = await rpc('ecosort_eco_state',freshPlayer);
+assert.equal(freshWallet.ledger.find(row=>row.type==='firstClear').amount,65);
+assert.deepEqual(freshWallet.ledger.filter(row=>row.type==='star').map(row=>row.amount),[25,25,25]);
+await rpc('ecosort_campaign_submit',freshPlayer,{...receipt,id:'changed-rule-replay'});
+assert.equal((await rpc('ecosort_eco_state',freshPlayer)).balance,freshWallet.balance);
+await role(p);
+assert.equal((await rpc('ecosort_eco_state',p)).balance,savedWallet.balance);
+await assert.rejects(
+  rpc('ecosort_eco_admin_rank_name_save',1,0,'Eco Beginner','Unauthorized rename'),
+  /Administrator access/
+);
+assert.equal((await rpc('ecosort_eco_state',p)).rankNames['1'],'Eco Rookie');
+await role(a);
+const oldRankRows=(await rpc('ecosort_admin_report','ranks',{},0)).rows;
+await assert.rejects(rpc('ecosort_eco_admin_rank_name_save',2,0,'Eco Novice','Invalid tier'),error=>error.code==='40001');
+await assert.rejects(rpc('ecosort_eco_admin_rank_name_save',1,0,'eco explorer','Duplicate label'),error=>error.code==='23505');
+await assert.rejects(rpc('ecosort_eco_admin_rank_name_save',1,0,'<bad>','Invalid label'),error=>error.code==='22023');
+assert.equal(await rpc('ecosort_eco_admin_rank_name_save',1,0,' Eco Beginner ','Campaign branding'),1);
+await assert.rejects(rpc('ecosort_eco_admin_rank_name_save',1,0,'Eco Novice','Stale rename'),error=>error.code==='40001');
+const renamedRules=await rpc('ecosort_eco_admin_rules');
+assert.equal(renamedRules.xpPerLevel,rules.xpPerLevel);
+assert.deepEqual(renamedRules.milestones,rules.milestones);
+assert.deepEqual(renamedRules.ranks.map(row=>row.level),[1,3,6,9,13,17,21]);
+assert.deepEqual(renamedRules.ranks[0],{level:1,name:'Eco Beginner',revision:1});
+assert.equal((await rpc('ecosort_players_admin_full_profile',p)).player.rank,'Eco Beginner');
+assert.deepEqual((await rpc('ecosort_admin_report','ranks',{},0)).rows,
+  oldRankRows.map(row=>row[0]==='Eco Rookie'?['Eco Beginner',...row.slice(1)]:row));
+await role(p);
+const renamedWallet=await rpc('ecosort_eco_state_v2',p,[]);
+assert.equal(renamedWallet.rankNames['1'],'Eco Beginner');
+assert.equal(renamedWallet.level,savedWallet.level);
+assert.equal(renamedWallet.balance,savedWallet.balance);
+await db.exec('reset role');
+assert.deepEqual((await run("select reason,actor from ecosort_private.operations_audit where action='economy.rank_name'")).rows,
+  [{reason:'Campaign branding',actor:a}]);
 await db.exec('reset role; set role anon');
 await assert.rejects(rpc('ecosort_learning_me'),error=>error.code==='42501');
 await assert.rejects(learning({}),error=>error.code==='42501');
+await assert.rejects(rpc('ecosort_eco_admin_rules'),error=>error.code==='42501');
+console.log('Economy settings checks passed: admin access, validation, revision, audit and future campaign payouts.');
+console.log('Rank naming checks passed: access, revisions, fixed thresholds, player labels, and reports.');
 console.log('Phase 18M checks passed: accepted evidence, classification filters, minimum evidence, explained recommendations, policy preview and history, and access isolation.');
 console.log('Analytics assertions passed: migration chain, grants, UTC date and cohort filters, deduplicated validated sessions in all three games, accuracy, item evidence, empty periods, confirmed purchases, ownership and achievement rewards.');
 } finally { await db.close(); }

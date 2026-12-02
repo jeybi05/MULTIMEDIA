@@ -1127,7 +1127,8 @@ void main() {
       await tester.ensureVisible(transactions);
       await tester.tap(transactions);
       await tester.pumpAndSettle();
-      expect(find.text('-100 EcoCoins · Published test bins'), findsOneWidget);
+      expect(find.text('-100 EcoCoins'), findsOneWidget);
+      expect(find.text('Published test bins'), findsOneWidget);
       expect(
         find.byWidgetPredicate(
           (widget) =>
@@ -1150,7 +1151,8 @@ void main() {
       await tester.ensureVisible(claims);
       await tester.tap(claims);
       await tester.pumpAndSettle();
-      expect(find.text('77 EcoCoins · verified-test-shift'), findsOneWidget);
+      expect(find.text('77 EcoCoins'), findsOneWidget);
+      expect(find.text('Verified test shift'), findsOneWidget);
       await tester.tap(find.byTooltip('Admin account'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Logout'));

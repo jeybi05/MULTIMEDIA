@@ -29,7 +29,12 @@ class _ChallengeAdmin extends StatefulWidget {
 
 class _ChallengeAdminState extends State<_ChallengeAdmin> {
   late Future<_GameJson> _data = _load();
+  late Future<_PlayerRoster?>? _claimRoster = _loadClaimRoster();
   bool _writing = false;
+
+  Future<_PlayerRoster?>? _loadClaimRoster() => widget.section == 'Rewards'
+      ? _PlayerService.supabase(widget.client).roster()
+      : null;
 
   Future<_GameJson> _load() async =>
       await widget.client
@@ -39,8 +44,10 @@ class _ChallengeAdminState extends State<_ChallengeAdmin> {
 
   void _refresh() {
     final data = _load();
+    final roster = _loadClaimRoster();
     setState(() {
       _data = data;
+      _claimRoster = roster;
     });
   }
 
@@ -178,17 +185,40 @@ class _ChallengeAdminState extends State<_ChallengeAdmin> {
                 }),
               );
             }
-            return Column(children: _content(snapshot.data!));
+            final data = snapshot.data!;
+            if (widget.section != 'Rewards') {
+              return Column(children: _content(data));
+            }
+            return FutureBuilder<_PlayerRoster?>(
+              future: _claimRoster,
+              builder: (context, roster) => Column(
+                children: _content(
+                  data,
+                  playerNames: {
+                    for (final player in roster.data?.players ?? const <_Player>[])
+                      player.id: player.name,
+                  },
+                ),
+              ),
+            );
           },
         ),
       ],
     ),
   );
 
-  List<Widget> _content(_GameJson data) {
+  List<Widget> _content(
+    _GameJson data, {
+    Map<String, String> playerNames = const {},
+  }) {
     final today = data['today'] as String;
     final templates = _rows(data, 'templates');
     final schedule = _rows(data, 'schedule');
+    final honors = _rows(data, 'honors');
+    final rewardTitles = {
+      for (final row in templates) row['id']: row['title'] as String?,
+      for (final row in honors) row['id']: row['title'] as String?,
+    };
     return switch (widget.section) {
       'Scheduling' => [
         const ListTile(
@@ -236,13 +266,13 @@ class _ChallengeAdminState extends State<_ChallengeAdmin> {
             title: Text(
               '${row['day']} · ${_challengeModes[row['mode']]} · ${row['current']} / ${row['target']}',
             ),
-            subtitle: Text(row['player_id'].toString()),
+            subtitle: _EconomyPlayerReference(row['player_id']),
           ),
           'No confirmed progress yet.',
         ),
       ],
       'Achievements' || 'Categories' => [
-        for (final row in _rows(data, 'honors'))
+        for (final row in honors)
           ListTile(
             title: Text('${row['id']} · ${row['title']}'),
             subtitle: Text(
@@ -260,19 +290,20 @@ class _ChallengeAdminState extends State<_ChallengeAdmin> {
         ..._records(
           _rows(data, 'unlocks'),
           (row) => ListTile(
-            title: Text('${row['honor_id']} · ${row['unlocked_at']}'),
-            subtitle: Text(row['player_id'].toString()),
+            title: Text(rewardTitles[row['honor_id']] ?? 'Achievement unlocked'),
+            subtitle: _claimDetails(row['player_id'], row['unlocked_at']),
           ),
           'No verified honors have been unlocked yet.',
         ),
       ],
       'Rewards' => _records(
         _rows(data, 'claims'),
-        (row) => ListTile(
-          title: Text('${row['amount']} EcoCoins · ${row['source']}'),
-          subtitle: Text(
-            '${row['kind']} · ${row['player_id']}\n${row['claimed_at']}',
-          ),
+        (row) => _rewardClaimRow(
+          row,
+          title: rewardTitles[row['source']] ??
+              _economyRecordKinds[row['kind']] ??
+              'Reward claim',
+          playerName: playerNames[row['player_id']],
         ),
         'No rewards have been claimed yet.',
       ),
@@ -298,6 +329,78 @@ class _ChallengeAdminState extends State<_ChallengeAdmin> {
           ),
       ],
     };
+  }
+
+  Widget _claimDetails(Object? player, Object? timestamp) {
+    final date = _adminManilaDate(context, timestamp);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _EconomyPlayerReference(player),
+        if (date != null) Text(date),
+      ],
+    );
+  }
+
+  Widget _rewardClaimRow(
+    _GameJson row, {
+    required String title,
+    required String? playerName,
+  }) {
+    final theme = Theme.of(context).textTheme;
+    final date = _adminManilaDate(context, row['claimed_at']);
+    final kind = _economyRecordKinds[row['kind']];
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      decoration: const BoxDecoration(
+        border: Border(top: BorderSide(color: _border)),
+      ),
+      child: Row(
+        spacing: 10,
+        children: [
+          const Icon(Icons.stars_outlined, color: _playerJade, size: 20),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 5,
+              children: [
+                Text(
+                  title,
+                  style: theme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+                ),
+                Wrap(
+                  spacing: 12,
+                  runSpacing: 4,
+                  children: [
+                    if (kind != null && kind != title)
+                      Text(kind, style: theme.bodySmall),
+                    _EconomyPlayerReference(row['player_id'], name: playerName),
+                    if (date != null) Text(date, style: theme.bodySmall),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          if (row['amount'] case final num amount)
+            DecoratedBox(
+              decoration: BoxDecoration(
+                color: _AdminTone.positive.background,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                child: Text(
+                  '$amount EcoCoins',
+                  style: theme.labelMedium?.copyWith(
+                    color: _AdminTone.positive.foreground,
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
   }
 
   List<Widget> _records(

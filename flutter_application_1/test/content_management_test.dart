@@ -14,6 +14,7 @@ void main() {
   ) async {
     setViewport(tester);
     Map<String, Object?>? sent;
+    Map<String, Object?>? read;
     final client = (await tester.runAsync(
       () async => makeClient((request) {
         switch (request.url.path.split('/').last) {
@@ -27,7 +28,17 @@ void main() {
                 'is_read': false,
                 'created_at': '2026-12-02T00:00:00Z',
               },
+              {
+                'id': 'support-reply:1',
+                'title': 'Player replied',
+                'body': 'Open the report in the Support Center.',
+                'is_read': true,
+                'created_at': '2026-12-01T23:00:00Z',
+              },
             ];
+          case 'ecosort_notification_read':
+            read = jsonDecode(request.body) as Map<String, Object?>;
+            return null;
           case 'ecosort_notify_players':
             sent = jsonDecode(request.body) as Map<String, Object?>;
             return 1;
@@ -41,9 +52,26 @@ void main() {
       MaterialApp(home: AdminDashboard(supabase: client)),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Notifications'));
+    await tester.tap(
+      find.byTooltip(RegExp(r'^Notifications$|unread notification')),
+    );
     await tester.pumpAndSettle();
     expect(find.text('Level cleared'), findsOneWidget);
+    expect(find.text('Player replied'), findsOneWidget);
+    expect(find.text('Unread'), findsOneWidget);
+    expect(find.textContaining('8:00 AM PHT'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.textContaining(' UTC'),
+      ),
+      findsNothing,
+    );
+    tester.view.physicalSize = const Size(360, 900);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    tester.view.physicalSize = const Size(1280, 900);
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Notify players'));
     await tester.pumpAndSettle();
     await tester.enterText(
@@ -66,6 +94,10 @@ void main() {
     );
     expect(sent, containsPair('title', 'Training update'));
     expect(find.text('Notifications'), findsOneWidget);
+    await tester.tap(find.text('Level cleared'));
+    await tester.pumpAndSettle();
+    expect(read, {'inbox': 'admin', 'notice_id': 'game:1'});
+    expect(find.text('Audit Logs'), findsWidgets);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
@@ -283,6 +315,428 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
+  testWidgets(
+    'website sections preserve the shared draft and media categories filter assets',
+    (tester) async {
+      setViewport(tester);
+      Map<String, Object?>? saved;
+      Map<String, Object?>? categorized;
+      final client = (await tester.runAsync(
+        () async => makeClient((request) {
+          switch (request.url.pathSegments.last) {
+            case 'ecosort_content_admin':
+              return {
+                'websiteSectionsVersion': 1,
+                'entries': [
+                  {
+                    'id': 'website-id',
+                    'kind': 'website',
+                    'revision': 2,
+                    'draft': {
+                      'intro': 'Existing homepage',
+                      'gamesIntro': 'Existing games',
+                    },
+                  },
+                ],
+                'media': [
+                  {
+                    'path': 'art.webp',
+                    'label': 'Reef art',
+                    'category': categorized?['media_category'] ?? 'artwork',
+                  },
+                  {
+                    'path': 'icon.webp',
+                    'label': 'Reef icon',
+                    'category': 'icons',
+                  },
+                ],
+                'activity': [],
+              };
+            case 'ecosort_content_save':
+              saved = jsonDecode(request.body) as Map<String, Object?>;
+              return {};
+            case 'ecosort_content_media_categorize':
+              categorized = jsonDecode(request.body) as Map<String, Object?>;
+              return null;
+            default:
+              return {};
+          }
+        }),
+      ))!;
+      addTearDown(client.dispose);
+      await tester.pumpWidget(
+        MaterialApp(home: AdminDashboard(supabase: client)),
+      );
+      await tester.pumpAndSettle();
+      await tapAdmin(tester, find.text('Content Management'));
+      await tapAdmin(
+        tester,
+        find.byKey(const ValueKey('admin-section-website-About')),
+      );
+      await tapAdmin(tester, find.widgetWithText(OutlinedButton, 'Edit'));
+      await tester.enterText(
+        find.widgetWithText(TextField, 'About page headline'),
+        'New mission',
+      );
+      await tapAdmin(tester, find.text('Save Draft'));
+      expect(saved?['payload'], {
+        'intro': 'Existing homepage',
+        'gamesIntro': 'Existing games',
+        'aboutTitle': 'New mission',
+      });
+      expect(saved?['expected_revision'], 2);
+      await tapAdmin(
+        tester,
+        find.byKey(const ValueKey('admin-tab-media-library')),
+      );
+      await tapAdmin(
+        tester,
+        find.byKey(const ValueKey('admin-section-media-Artwork')),
+      );
+      expect(find.text('Reef art'), findsOneWidget);
+      expect(find.text('Reef icon'), findsNothing);
+      await tapAdmin(tester, find.byTooltip('Change image category'));
+      await tapAdmin(
+        tester,
+        find.widgetWithText(PopupMenuItem<String>, 'Game Assets'),
+      );
+      expect(categorized?['media_category'], 'game_assets');
+      expect(find.text('Reef art'), findsNothing);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
+  testWidgets(
+    'progression reads Supabase and rank names and rewards save with revisions',
+    (tester) async {
+      setViewport(tester);
+      Map<String, Object?>? saved;
+      Map<String, Object?>? renamed;
+      final client = (await tester.runAsync(
+        () async => makeClient((request) {
+          switch (request.url.pathSegments.last) {
+            case 'ecosort_eco_admin_rules':
+              return {
+                'xpPerLevel': 500,
+                'ranks': [
+                  {
+                    'name': renamed?['rank_name'] ?? 'Eco Rookie',
+                    'level': 1,
+                    'revision': renamed == null ? 2 : 3,
+                  },
+                ],
+                'rewards':
+                    saved?['rules'] ??
+                    {
+                      'first_clear': 50,
+                      'star': 20,
+                      'flawless': 30,
+                      'stage': 250,
+                      'replay': 10,
+                      'replays_per_day': 5,
+                      'level_up': 100,
+                      'revision': 4,
+                    },
+              };
+            case 'ecosort_eco_admin_reward_rules_save':
+              saved = jsonDecode(request.body) as Map<String, Object?>;
+              return 5;
+            case 'ecosort_eco_admin_rank_name_save':
+              renamed = jsonDecode(request.body) as Map<String, Object?>;
+              return 3;
+            case 'ecosort_eco_admin_catalog':
+              return [];
+            case 'ecosort_eco_admin_monitor':
+              return {'wallets': [], 'issued': 0, 'spent': 0};
+            default:
+              return {};
+          }
+        }),
+      ))!;
+      addTearDown(client.dispose);
+      await tester.pumpWidget(
+        MaterialApp(home: AdminDashboard(supabase: client)),
+      );
+      await tester.pumpAndSettle();
+      await tapAdmin(tester, find.text('Shop & Economy'));
+      await tapAdmin(tester, find.byKey(const ValueKey('admin-tab-xp-ranks')));
+      expect(find.text('500 XP per player level'), findsOneWidget);
+      await tapAdmin(
+        tester,
+        find.byKey(const ValueKey('admin-section-progression-Ranks')),
+      );
+      await tapAdmin(tester, find.byTooltip('Rename Eco Rookie'));
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Rank name'),
+        'Eco Beginner',
+      );
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Reason for change'),
+        'Match the updated branding',
+      );
+      await tapAdmin(tester, find.text('Save Rank Name'));
+      expect(renamed, {
+        'rank_level': 1,
+        'expected_revision': 2,
+        'rank_name': 'Eco Beginner',
+        'change_reason': 'Match the updated branding',
+      });
+      expect(find.text('Eco Beginner'), findsOneWidget);
+      expect(find.text('Level 1'), findsOneWidget);
+      await tapAdmin(tester, find.byKey(const ValueKey('admin-tab-ecocoins')));
+      await tapAdmin(
+        tester,
+        find.byKey(const ValueKey('admin-section-economy-Reward Rules')),
+      );
+      await tapAdmin(tester, find.text('Edit Reward Rules'));
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'First clear'),
+        '65',
+      );
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Reason for change'),
+        'Campaign balancing',
+      );
+      await tapAdmin(tester, find.text('Save Reward Rules'));
+      expect(saved?['expected_revision'], 4);
+      expect(saved?['change_reason'], 'Campaign balancing');
+      expect(find.text('65 EcoCoins'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
+  testWidgets(
+    'signed-in Admin updates their own name and confirms password change',
+    (tester) async {
+      setViewport(tester);
+      final user = <String, Object?>{
+        'id': 'a0000000-0000-4000-8000-000000000001',
+        'aud': 'authenticated',
+        'email': 'admin@example.test',
+        'app_metadata': {},
+        'user_metadata': {'full_name': 'Original Admin'},
+        'created_at': '2026-12-01T00:00:00Z',
+      };
+      final updates = <Map<String, Object?>>[];
+      var codeRequested = false;
+      final client = (await tester.runAsync(
+        () async => makeClient((request) {
+          const auth = '/auth/v1';
+          switch (request.url.path) {
+            case '$auth/token':
+              return {
+                'access_token': 'test-admin-session',
+                'refresh_token': 'test-admin-refresh',
+                'token_type': 'bearer',
+                'expires_in': 3600,
+                'user': user,
+              };
+            case '$auth/reauthenticate':
+              codeRequested = true;
+              return {};
+            case '$auth/user':
+              expect(request.method, 'PUT');
+              expect(
+                request.headers['authorization'],
+                'Bearer test-admin-session',
+              );
+              final update = jsonDecode(request.body) as Map<String, Object?>;
+              updates.add(update);
+              if (update['data'] != null) {
+                user['user_metadata'] = update['data'];
+              }
+              return user;
+            default:
+              return {};
+          }
+        }),
+      ))!;
+      addTearDown(client.dispose);
+      await tester.runAsync(
+        () => client.auth.signInWithPassword(
+          email: 'admin@example.test',
+          password: 'test-sign-in-password',
+        ),
+      );
+      await tester.pumpWidget(
+        MaterialApp(home: AdminDashboard(supabase: client)),
+      );
+      await tester.pumpAndSettle();
+      await tapAdmin(tester, find.byTooltip('Admin account'));
+      await tapAdmin(tester, find.text('Profile and password'));
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Display name'),
+        'Updated Admin',
+      );
+      await tapAdmin(tester, find.text('Save Profile'));
+      expect(updates.single['data'], {'full_name': 'Updated Admin'});
+      await tapAdmin(tester, find.text('Send verification code'));
+      expect(codeRequested, isTrue);
+      for (final (label, text) in [
+        ('Verification code', '123456'),
+        ('New password', 'new-fixture-password'),
+        ('Confirm new password', 'new-fixture-password'),
+      ]) {
+        await tester.enterText(find.widgetWithText(TextFormField, label), text);
+      }
+      await tapAdmin(tester, find.text('Update Password'));
+      expect(updates.last['nonce'], '123456');
+      expect(updates.last['password'], 'new-fixture-password');
+      expect(find.text('Password updated.'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
+  testWidgets(
+    'economy records display readable names, reward types and Manila dates',
+    (tester) async {
+      setViewport(tester);
+      const playerId = 'a0000000-0000-4000-8000-000000000001';
+      const unknownPlayerId = 'b0000000-0000-4000-8000-000000000002';
+      const entry = {
+        'player_id': playerId,
+        'kind': 'daily',
+        'source': 'sort-30',
+        'amount': 90,
+        'description': 'Sort 30 items correctly',
+        'recorded_at': '2026-12-02T12:07:14Z',
+        'claimed_at': '2026-12-02T12:07:14Z',
+      };
+      final client = (await tester.runAsync(
+        () async => makeClient(
+          (request) => switch (request.url.pathSegments.last) {
+            'ecosort_eco_admin_catalog' => [],
+            'ecosort_eco_admin_monitor' => {
+              'wallets': [
+                {'player_id': playerId, 'name': 'Alex Rivera', 'balance': 90},
+              ],
+              'transactions': [entry],
+              'issued': 90,
+              'spent': 0,
+            },
+            'ecosort_progress_admin' => {
+              'today': '2026-12-02',
+              'templates': [
+                {'id': 'sort-30', 'title': 'Sort 30 items correctly'},
+              ],
+              'claims': [
+                entry,
+                {'player_id': unknownPlayerId, 'kind': 'bonus', 'amount': 150},
+              ],
+            },
+            'ecosort_players_admin_roster' => {
+              'players': [
+                {
+                  'id': playerId,
+                  'fullName': 'Alex Rivera',
+                  'username': 'alex',
+                  'email': 'alex@example.test',
+                  'status': 'active',
+                },
+              ],
+            },
+            _ => {},
+          },
+        ),
+      ))!;
+      addTearDown(client.dispose);
+      await tester.pumpWidget(
+        MaterialApp(home: AdminDashboard(supabase: client)),
+      );
+      await tester.pumpAndSettle();
+      await tapAdmin(tester, find.byKey(const ValueKey('admin-nav-shop')));
+      await tapAdmin(
+        tester,
+        find.byKey(const ValueKey('admin-tab-transactions')),
+      );
+      expect(find.text('Alex Rivera'), findsOneWidget);
+      expect(find.text('Daily challenge'), findsOneWidget);
+      expect(find.text('Sort 30 items correctly'), findsOneWidget);
+      expect(find.text('90 EcoCoins'), findsOneWidget);
+      expect(find.textContaining('8:07 PM PHT'), findsOneWidget);
+      expect(find.text(playerId), findsNothing);
+      expect(find.byTooltip('Player ID: $playerId'), findsOneWidget);
+      expect(find.textContaining('sort-30'), findsNothing);
+      tester.view.physicalSize = const Size(360, 900);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      tester.view.physicalSize = const Size(1280, 900);
+      await tester.pumpAndSettle();
+
+      await tapAdmin(
+        tester,
+        find.byKey(const ValueKey('admin-nav-challenges')),
+      );
+      await tapAdmin(
+        tester,
+        find.byKey(const ValueKey('admin-tab-reward-claims')),
+      );
+      expect(find.text('Sort 30 items correctly'), findsOneWidget);
+      expect(find.text('Alex Rivera'), findsOneWidget);
+      expect(find.text('Daily challenge'), findsOneWidget);
+      expect(find.text('Daily completion bonus'), findsOneWidget);
+      expect(find.text('Player b0000000'), findsOneWidget);
+      expect(find.text('150 EcoCoins'), findsOneWidget);
+      expect(find.text(playerId), findsNothing);
+      expect(find.textContaining('8:07 PM PHT'), findsOneWidget);
+      tester.view.physicalSize = const Size(360, 900);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
+  testWidgets(
+    'audit rows show readable actions, account references and Manila time',
+    (tester) async {
+      setViewport(tester);
+      const actorId = 'a0000000-0000-4000-8000-000000000001';
+      final client = (await tester.runAsync(
+        () async => makeClient(
+          (request) => switch (request.url.pathSegments.last) {
+            'ecosort_security_audit' => {
+              'events': [
+                {
+                  'action': 'admin.sign_in',
+                  'entity': 'Web Admin',
+                  'actor': actorId,
+                  'outcome': 'success',
+                  'recorded_at': '2026-12-02T14:14:00Z',
+                },
+              ],
+              'hasMore': false,
+            },
+            _ => {},
+          },
+        ),
+      ))!;
+      addTearDown(client.dispose);
+      await tester.pumpWidget(
+        MaterialApp(home: AdminDashboard(supabase: client)),
+      );
+      await tester.pumpAndSettle();
+      await tapAdmin(tester, find.byKey(const ValueKey('admin-nav-settings')));
+      await tapAdmin(
+        tester,
+        find.byKey(const ValueKey('admin-tab-audit-logs')),
+      );
+      expect(find.text('Admin signed in'), findsOneWidget);
+      expect(find.text('Web Admin'), findsOneWidget);
+      expect(find.text('Admin a0000000'), findsOneWidget);
+      expect(find.text('Success'), findsOneWidget);
+      expect(find.textContaining('10:14 PM PHT'), findsOneWidget);
+      expect(find.textContaining(actorId), findsNothing);
+      expect(find.byTooltip('Account ID: $actorId'), findsOneWidget);
+
+      tester.view.physicalSize = const Size(360, 900);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      await tapAdmin(tester, find.text('Admin signed in'));
+      expect(find.text('Audit event'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
   testWidgets('App Versions reads the release and opens Downloads', (
     tester,
   ) async {
@@ -342,7 +796,15 @@ void main() {
             expect(jsonDecode(request.body), {'channel': 'website'});
             return {
               'serverTime': '2026-12-01T12:00:00Z',
-              'website': {'intro': 'Learn at the reef station.'},
+              'website': {
+                'intro': 'Learn at the reef station.',
+                'aboutTitle': 'Our hosted mission',
+                'aboutBody': 'Practice sorting together.',
+                'gamesIntro': 'Choose an island activity.',
+                'catcherSummary': 'Sort objects on the Catcher board.',
+                'faqQuestion1': 'Where do I start?',
+                'faqAnswer1': 'Open the Android app.',
+              },
               'announcements': [
                 {
                   'id': 'active',
@@ -377,6 +839,13 @@ void main() {
       expect(find.text('Learn at the reef station.'), findsOneWidget);
       expect(find.text('Reef cleanup'), findsOneWidget);
       expect(find.text('Expired notice'), findsNothing);
+      expect(find.text('Choose an island activity.'), findsOneWidget);
+      expect(find.text('Sort objects on the Catcher board.'), findsOneWidget);
+      final question = find.text('Where do I start?');
+      await tester.ensureVisible(question);
+      await tester.tap(question);
+      await tester.pumpAndSettle();
+      expect(find.text('Open the Android app.'), findsOneWidget);
       final download = find.byKey(const ValueKey('hero-download-button'));
       await tester.ensureVisible(download);
       await tester.tap(download);
@@ -507,6 +976,12 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
     },
   );
+}
+
+Future<void> tapAdmin(WidgetTester tester, Finder target) async {
+  await tester.ensureVisible(target);
+  await tester.tap(target);
+  await tester.pumpAndSettle();
 }
 
 void setViewport(WidgetTester tester) {

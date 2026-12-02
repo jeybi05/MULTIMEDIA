@@ -202,7 +202,7 @@ enum _AdminWorkspace {
     _AdminTab(
       'Security',
       _AdminModule.security,
-      sections: ['Admin Accounts', 'Permissions'],
+      sections: ['Admin Accounts', 'Permissions', 'My Profile'],
     ),
     _AdminTab('Audit Logs', _AdminModule.security, section: 'Audit Logs'),
   ]);
@@ -278,7 +278,7 @@ class _AdminLocation {
       _ => _AdminWorkspace.settings,
     };
     if (module == _AdminModule.account) {
-      return forContent(_AdminModule.security, 'Admin Accounts');
+      return forContent(_AdminModule.security, 'My Profile');
     }
     final tabs = primary.tabs.where((tab) => tab.module == module);
     final tab =
@@ -543,7 +543,7 @@ extension _AdminNavigation on _AdminDashboardState {
     position: PopupMenuPosition.under,
     onSelected: (action) {
       if (action == 'account') {
-        _openAdminSection(_AdminModule.security, 'Admin Accounts');
+        _openAdminSection(_AdminModule.account);
       } else {
         unawaited(_signOut());
       }

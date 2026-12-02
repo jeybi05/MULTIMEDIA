@@ -141,6 +141,7 @@ final class PlayerSummary {
     this.equippedAvatarArt,
     this.profileBanner,
     this.cosmeticTitle,
+    this.rankNames = const {},
   });
 
   final String displayName;
@@ -154,9 +155,10 @@ final class PlayerSummary {
   final String? username;
   final Color? avatarBorder;
   final String? profileBanner, cosmeticTitle, avatarFrame, equippedAvatarArt;
+  final Map<int, String> rankNames;
 
   String get avatarAsset => equippedAvatarArt ?? avatarAssetForId(avatarId);
-  String get rank => rankForLevel(level);
+  String get rank => rankForLevel(level, names: rankNames);
 
   int get xpTarget => math.max(0, nextLevelXp - levelStartXp);
   int get xpInLevel => (totalXp - levelStartXp).clamp(0, xpTarget);

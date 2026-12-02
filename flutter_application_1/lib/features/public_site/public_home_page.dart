@@ -36,6 +36,7 @@ class _PublicHomePageState extends State<PublicHomePage>
   final GlobalKey _gamesKey = GlobalKey();
   final GlobalKey _learnKey = GlobalKey();
   final GlobalKey _leaderboardKey = GlobalKey();
+  final GlobalKey _faqKey = GlobalKey();
   final GlobalKey _contactKey = GlobalKey();
 
   List<(String, IconData, GlobalKey)> get _publicDestinations => [
@@ -44,6 +45,7 @@ class _PublicHomePageState extends State<PublicHomePage>
     ('Games', Icons.gamepad_outlined, _gamesKey),
     ('Learn', Icons.menu_book_outlined, _learnKey),
     ('Leaderboard', Icons.emoji_events_outlined, _leaderboardKey),
+    if (_faq.isNotEmpty) ('FAQ', Icons.help_outline, _faqKey),
     ('Contact', Icons.forum_outlined, _contactKey),
   ];
 
@@ -60,6 +62,12 @@ class _PublicHomePageState extends State<PublicHomePage>
   int _contentRequest = 0;
 
   _GameJson get _websiteContent => _gameObject(_publishedContent['website']);
+  List<(String, String)> get _faq => [
+    for (var slot = 1; slot <= 5; slot++)
+      if ((_websiteContent['faqQuestion$slot'], _websiteContent['faqAnswer$slot'])
+          case (final String question, final String answer))
+        (question, answer),
+  ];
 
   bool get _effectiveReducedMotion => _reducedMotion || _systemReducedMotion;
 
@@ -323,6 +331,8 @@ class _PublicHomePageState extends State<PublicHomePage>
         builder: (_) => EcoSortAboutPage(
           supabase: widget.supabase,
           reducedMotion: _effectiveReducedMotion,
+          headline: _websiteContent['aboutTitle'] as String?,
+          introduction: _websiteContent['aboutBody'] as String?,
         ),
       ),
     );
@@ -419,6 +429,12 @@ class _PublicHomePageState extends State<PublicHomePage>
                     child: _PublicGameShowcase(
                       reducedMotion: _effectiveReducedMotion,
                       onPreview: _showTrailerDialog,
+                      introduction: _websiteContent['gamesIntro'] as String?,
+                      summaries: {
+                        for (final game in _ManagedGame.values)
+                          if (_websiteContent['${game.name}Summary'] case final String summary)
+                            game: summary,
+                      },
                     ),
                   ),
                   _PublicFrame(
@@ -441,6 +457,34 @@ class _PublicHomePageState extends State<PublicHomePage>
                     color: _publicMint,
                     child: _PublicLeaderboard(client: widget.supabase),
                   ),
+                  if (_faq.isNotEmpty)
+                    _PublicFrame(
+                      key: _faqKey,
+                      minimum: 0,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Text(
+                            'Frequently asked questions',
+                            style: _publicType(28, weight: FontWeight.w800),
+                          ),
+                          Material(
+                            color: Colors.transparent,
+                            child: Column(
+                              children: [
+                                for (final (question, answer) in _faq)
+                                  ExpansionTile(
+                                    title: Text(question),
+                                    expandedAlignment: AlignmentDirectional.centerStart,
+                                    childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                                    children: [Text(answer)],
+                                  ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                   _PublicFrame(
                     key: _contactKey,
                     minimum: 0,

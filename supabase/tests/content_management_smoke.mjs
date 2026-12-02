@@ -157,5 +157,34 @@ assert.deepEqual(await visibleObjects(),[]);
 await role(a);
 assert.ok((await state()).activity.some(event=>event.action==='publish'&&event.actor===a));
 assert.ok((await state()).activity.some(event=>event.action==='archive image'));
+const newWebsite = {
+  ...webLive.published, aboutTitle:'Our EcoSort mission', aboutBody:'Learn sustainable sorting.',
+  gamesIntro:'Three island games', catcherSummary:'Practice sorting on the Catcher board.',
+  faqQuestion1:'How do I start?', faqAnswer1:'Open the Android app.'
+};
+await assert.rejects(save('website',webLive,'publish',{...newWebsite,faqAnswer1:''}),/both a question and an answer/);
+const newDraft = await save('website',webLive,'draft',newWebsite);
+await anon();
+assert.equal((await read('website')).website.aboutTitle,undefined);
+await role(a);
+await save('website',newDraft,'publish',newDraft.draft);
+await anon();
+assert.deepEqual((await read('website')).website,newWebsite);
+assert.equal((await read('mobile')).website,null);
+await role(a);
+const artwork = '55555555-5555-5555-5555-555555555555.png';
+await upload(artwork);
+const categorize=(path,category,label=null)=>rpc('ecosort_content_media_categorize',path,category,label);
+await assert.rejects(categorize(artwork,'unknown','Catalog art'),/supported media category/);
+await categorize(artwork,'artwork','Catalog art');
+assert.equal((await state()).media.find(asset=>asset.path===artwork).category,'artwork');
+await categorize(artwork,'game_assets');
+assert.equal((await state()).media.find(asset=>asset.path===artwork).category,'game_assets');
+assert.ok((await state()).activity.some(event=>event.action==='categorize image'));
+await role(p);
+await assert.rejects(categorize(artwork,'icons'),/Administrator access/);
+await anon();
+assert.ok(!(await visibleObjects()).includes(artwork));
+console.log('Website and media checks passed: private drafts, published sections, categories and authorization.');
 console.log('Content smoke passed: authorization, Storage policies, media replacement and retention, drafts, publishing, schedule boundaries, signed-in audience, public content and download approval.');
 } finally { await db.close(); }

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show mapEquals;
 import 'package:flutter/services.dart';
 
 import '../economy/economy_account.dart';
@@ -8,6 +9,7 @@ import '../economy/eco_gateway.dart';
 import '../economy/progress_rewards_gateway.dart';
 import '../economy/honor_entitlements.dart';
 import '../economy/cosmetic_catalog.dart';
+import '../economy/player_progression.dart';
 import '../economy/reward_policy.dart';
 import '../maze/maze_result.dart';
 import '../models/sorting_result.dart';
@@ -408,6 +410,10 @@ final class LocalSortingProgress {
     await _pending;
     final envelope = await _readEnvelope();
     final confirmed = EcoAccount(player, _confirmedEco);
+    confirmed.rankNames = Map.unmodifiable({
+      ...parseRankNames(envelope['sharedRankNames']),
+      ...parseRankNames(_confirmedEco?['rankNames']),
+    });
     confirmed.sharedCosmetics.addAll(confirmedCosmetics);
     final original = envelope['economy'];
     for (final source in [
@@ -459,6 +465,7 @@ final class LocalSortingProgress {
     } on TypeError {
       throw const FormatException('Invalid confirmed wallet.');
     }
+    final previousRankNames = _confirmedEco?['rankNames'];
     final changed = jsonEncode(state) != jsonEncode(_confirmedEco);
     if (changed) {
       final level = state['level'] as int? ?? 1;
@@ -476,6 +483,23 @@ final class LocalSortingProgress {
       _confirmedCosmetics = Map.unmodifiable(cosmetics);
     }
     _confirmedEco = state;
+    final names = parseRankNames(state['rankNames']);
+    if (names.length == ranks.length &&
+        !mapEquals(names, parseRankNames(previousRankNames))) {
+      try {
+        await _write((envelope) {
+          if (mapEquals(names, parseRankNames(envelope['sharedRankNames']))) {
+            return null;
+          }
+          envelope['sharedRankNames'] = {
+            for (final entry in names.entries) '${entry.key}': entry.value,
+          };
+          return 0;
+        });
+      } on Object {
+        // The current names remain available if the offline save fails.
+      }
+    }
     return changed;
   }
 

@@ -236,9 +236,13 @@ class _PublicGameShowcase extends StatefulWidget {
   const _PublicGameShowcase({
     required this.reducedMotion,
     required this.onPreview,
+    this.introduction,
+    this.summaries = const {},
   });
   final bool reducedMotion;
   final VoidCallback onPreview;
+  final String? introduction;
+  final Map<_ManagedGame, String> summaries;
 
   @override
   State<_PublicGameShowcase> createState() => _PublicGameShowcaseState();
@@ -262,10 +266,10 @@ class _PublicGameShowcaseState extends State<_PublicGameShowcase> {
             spacing: 16,
             runSpacing: 14,
             children: [
-              const _PublicHeading(
+              _PublicHeading(
                 eyebrow: 'INTERACTIVE GAMEPLAY',
                 title: 'Explore the Island Game Modes',
-                detail: 'Three ways to practice better sorting.',
+                detail: widget.introduction ?? 'Three ways to practice better sorting.',
               ),
               _PublicAction(
                 key: const ValueKey('hero-trailer-card'),
@@ -363,7 +367,7 @@ class _PublicGameShowcaseState extends State<_PublicGameShowcase> {
             ),
           ),
           Text(
-            game.publicDescription,
+            widget.summaries[game] ?? game.publicDescription,
             style: _publicType(17, color: _publicMuted, height: 1.38),
           ),
           Text(
@@ -479,7 +483,7 @@ class _PublicGameShowcaseState extends State<_PublicGameShowcase> {
                 borderRadius: BorderRadius.circular(17),
                 child: Image.asset(game.publicArt),
               ),
-              Text(game.publicDescription),
+              Text(widget.summaries[game] ?? game.publicDescription),
               Text(
                 levels,
                 style: _publicType(

@@ -1,5 +1,16 @@
 # EcoSort Supabase setup
 
+### Website sections, media categories, and Admin economy rules
+
+Apply [website sections and media](migrations/20261130002900_website_sections_and_media.sql), [economy rules](migrations/20261130003000_economy_rules.sql), and [rank names](migrations/20261130003100_rank_names.sql) in order after migration 02800 before deploying the updated Web Admin.
+
+- **Website content.** Edit About, Games, and FAQ under Content Management. They share the existing Home draft and publication revision. The public website reads published content and keeps its bundled copy when a field is empty. The FAQ appears when at least one question and answer is published.
+- **Media Library.** Artwork, Icons, and Game Assets are filters on the existing private Storage library. Existing uploads start in Images. Admins can choose a category at upload or move an existing image from its category menu.
+- **Economy.** XP & Ranks reads the progression rules and cosmetic milestones. Admins can rename each rank under **Ranks** after migration 03100. The existing XP thresholds, starting levels, and unlocks stay fixed. Web player records and rank distribution use the updated names. Signed-in Android players receive the names on their next economy sync and retain the last valid names offline. Guest and older Android builds use bundled names. Reward Rules changes apply to new server-accepted campaign receipts and preserve past ledger amounts.
+- **Admin account.** The account menu opens My Profile. Display-name updates use the current Supabase Auth account. Changing a password requires the account email’s reauthentication code. Verify code delivery and password change using a staging Admin account.
+
+The content and analytics database smoke suites check category permissions, draft visibility, payout changes, and protection against stale saves. Use the Web Admin widget suite to exercise the client flows with mock HTTP responses.
+
 Use one Supabase project for the web admin and mobile app. This migration sets up the Eco Quiz database and a one-question connection test. The web admin supports Supabase sign-in and Question Bank access. The mobile campaign uses its bundled question bank and can synchronize actual campaign sessions and progression.
 
 ## Set up a development database

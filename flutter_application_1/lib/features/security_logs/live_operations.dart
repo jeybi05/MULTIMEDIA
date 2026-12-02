@@ -464,16 +464,7 @@ class _LiveSecurityState extends State<_LiveSecurity> {
       spacing: 8,
       children: [
         if (events.isEmpty) const Text('No audit events match these filters.'),
-        for (final event in events)
-          InkWell(
-            onTap: () => _details(event),
-            child: _AuditTrailRow(
-              date: '${_contentTime(event['recorded_at'])} UTC',
-              action: '${_auditAction(_contentLabel(event['action']))} · ${event['entity']}',
-              actor: event['actor_name'] is String ? '${event['actor_name']} · ${event['actor']}' : _contentLabel(event['actor']),
-              result: _contentLabel(event['outcome']),
-            ),
-          ),
+        for (final event in events) _auditRow(event),
         Wrap(
           spacing: 8,
           children: [
@@ -495,7 +486,34 @@ class _LiveSecurityState extends State<_LiveSecurity> {
     );
   }
 
+  Widget _auditRow(_GameJson event) {
+    final action = _contentLabel(event['action']);
+    final actorId = _contentLabel(event['actor']);
+    final name = _contentLabel(event['actor_name']).trim();
+    final entity = _contentLabel(event['entity']);
+    final role = action.startsWith('admin.') ? 'Admin' : 'Account';
+    return InkWell(
+      onTap: () => _details(event),
+      child: _AuditTrailRow(
+        date: _adminManilaDate(context, event['recorded_at']) ?? '',
+        action: _auditAction(action),
+        actor: name.isNotEmpty
+            ? name
+            : actorId.isEmpty
+            ? 'Account unavailable'
+            : '$role ${_auditShortId(actorId)}',
+        actorId: actorId.isEmpty ? null : actorId,
+        entity: entity.isEmpty ? null : entity,
+        result: _auditWords(_contentLabel(event['outcome'])),
+      ),
+    );
+  }
+
   String _auditAction(String action) => switch (action) {
+    'admin.sign_in' => 'Admin signed in',
+    'admin.permission' => 'Admin permissions updated',
+    'economy.rank_name' => 'Rank name updated',
+    'economy.reward_rules' => 'Reward rules updated',
     'access.sign_in' => 'Player signed in',
     'access.sign_out' => 'Player requested sign-out',
     'game.level_cleared' => 'Campaign level cleared',
@@ -517,8 +535,17 @@ class _LiveSecurityState extends State<_LiveSecurity> {
     'support.support_replied' => 'Support replied to player',
     'support.status_changed' => 'Support report status changed',
     'content.notification_sent' => 'Notification sent',
-    _ => action,
+    _ => _auditWords(action),
   };
+
+  String _auditWords(String key) {
+    final words = key.replaceAll(RegExp(r'[._-]+'), ' ').trim();
+    return words.isEmpty
+        ? ''
+        : '${words[0].toUpperCase()}${words.substring(1)}';
+  }
+
+  String _auditShortId(String id) => id.length > 8 ? id.substring(0, 8) : id;
 
   @override
   Widget build(BuildContext context) => _workspaceCard(
