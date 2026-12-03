@@ -246,6 +246,7 @@ final class ExpeditionController extends ChangeNotifier {
           RegExp(r'^[a-f0-9]{32}$').hasMatch(id.substring(guestPrefix.length)));
 
   Future<void> bootstrap({
+    Future<String?> Function()? restoreAccount,
     Future<void> Function(ExpeditionPage destination)? prepareDestination,
   }) async {
     if (busy ||
@@ -331,12 +332,17 @@ final class ExpeditionController extends ChangeNotifier {
         await storage.write(found.encode());
       }
       session = found;
+      if (accountStorage != null) {
+        final playerId = await restoreAccount?.call();
+        if (playerId != null) await _openAccount(playerId);
+      }
       _advance(StartupStage.destination);
       if (prepareDestination != null) {
         await prepareDestination(_destination).timeout(_readTimeout);
       }
       if (_disposed) return;
       _advance(StartupStage.ready);
+      if (_accountId != null) syncCampaign();
       if (prepareDestination == null) _route();
     }, startup: true);
   }
@@ -434,57 +440,61 @@ final class ExpeditionController extends ChangeNotifier {
   Future<void> openAccount(String playerId) async {
     if (accountStorage == null || _page != ExpeditionPage.welcome) return;
     await _operate(() async {
-      if (authenticatedAccount != null && authenticatedAccount!() != playerId) {
-        throw StateError('Sign in again to open this expedition.');
-      }
-      final account = accountStorage!(playerId);
-      final raw = await account.read().timeout(_readTimeout);
-      final id = 'account-$playerId';
-      final now = DateTime.now().toUtc();
-      final saved = raw == null
-          ? LocalExpedition(
-              playerId: id,
-              active: true,
-              identityReady: false,
-              createdAt: now,
-              updatedAt: now,
-            )
-          : LocalExpedition.decode(raw);
-      if (saved.playerId != id) throw const FormatException();
-      late LocalExpedition next;
-      await _openCampaign(
-        id,
-        account: true,
-        beforeOpen: (hasIdentity, guideFinished) async {
-          if (saved.identityReady && !hasIdentity) {
-            throw const FormatException();
-          }
-          next = saved.update(
-            active: true,
-            identityReady: hasIdentity,
-            completed:
-                saved.completed ||
-                (hasIdentity && guideFinished && !saved.skipped),
-          );
-          await account.write(next.encode());
-          if (authenticatedAccount != null &&
-              authenticatedAccount!() != playerId) {
-            throw StateError('Sign in again to open this expedition.');
-          }
-        },
-      );
-      if (_disposed) return;
-      _guestSession = session;
-      _accountId = playerId;
-      session = next;
+      await _openAccount(playerId);
       _route();
-      _syncTimer = Timer.periodic(
-        const Duration(seconds: 20),
-        (_) => syncCampaign(),
-      );
       syncCampaign();
     });
     if (error != null) throw StateError(error!);
+  }
+
+  Future<void> _openAccount(String playerId) async {
+    if (authenticatedAccount != null && authenticatedAccount!() != playerId) {
+      throw StateError('Sign in again to open this expedition.');
+    }
+    final account = accountStorage!(playerId);
+    final raw = await account.read().timeout(_readTimeout);
+    final id = 'account-$playerId';
+    final now = DateTime.now().toUtc();
+    final saved = raw == null
+        ? LocalExpedition(
+            playerId: id,
+            active: true,
+            identityReady: false,
+            createdAt: now,
+            updatedAt: now,
+          )
+        : LocalExpedition.decode(raw);
+    if (saved.playerId != id) throw const FormatException();
+    late LocalExpedition next;
+    await _openCampaign(
+      id,
+      account: true,
+      beforeOpen: (hasIdentity, guideFinished) async {
+        if (saved.identityReady && !hasIdentity) {
+          throw const FormatException();
+        }
+        next = saved.update(
+          active: true,
+          identityReady: hasIdentity,
+          completed:
+              saved.completed ||
+              (hasIdentity && guideFinished && !saved.skipped),
+        );
+        await account.write(next.encode());
+        if (authenticatedAccount != null &&
+            authenticatedAccount!() != playerId) {
+          throw StateError('Sign in again to open this expedition.');
+        }
+      },
+    );
+    if (_disposed) return;
+    _guestSession = session;
+    _accountId = playerId;
+    session = next;
+    _syncTimer = Timer.periodic(
+      const Duration(seconds: 20),
+      (_) => syncCampaign(),
+    );
   }
 
   void syncCampaign() {

@@ -12,6 +12,7 @@ import 'player_presence.dart';
 const _url = String.fromEnvironment('ECOSORT_SUPABASE_URL');
 const _key = String.fromEnvironment('ECOSORT_SUPABASE_PUBLISHABLE_KEY');
 SupabaseClient? mobileSupabase;
+RememberedMobileSession? mobileRememberedSession;
 bool get mobileSupabaseConfigured => mobileSupabase != null;
 
 Future<void> configureMobileSupabase() async {
@@ -41,6 +42,12 @@ Future<void> configureMobileSupabase() async {
       key,
       authOptions: mobileAuthOptions(),
     );
+    if (defaultTargetPlatform == TargetPlatform.android) {
+      mobileRememberedSession ??= RememberedMobileSession(
+        mobileSupabase!,
+        endpoint.origin,
+      );
+    }
   }
 }
 
@@ -53,6 +60,7 @@ AuthClientOptions mobileAuthOptions({bool autoRefreshToken = true}) =>
 Future<void> signOutMobileAccount() async {
   final client = mobileSupabase;
   if (client == null) return;
+  await mobileRememberedSession?.save(null);
   await Future.wait([
     _recordPlayerAccess(client, 'sign_out'),
     sendPlayerPresence(client, foreground: false),
@@ -63,6 +71,69 @@ Future<void> signOutMobileAccount() async {
     // The local session has already been removed.
   } on AuthException {
     // GoTrue removes its local session before attempting remote revocation.
+  }
+}
+
+final class RememberedMobileSession {
+  RememberedMobileSession(this.client, this.origin) {
+    client.auth.onAuthStateChange.listen((state) {
+      if (state.event == AuthChangeEvent.signedOut && _account != null) {
+        unawaited(save(null).catchError((Object _) {}));
+      } else if (state.event == AuthChangeEvent.tokenRefreshed &&
+          state.session?.user.id == _account &&
+          _account != null) {
+        unawaited(save(state.session).catchError((Object _) {}));
+      }
+    }, onError: (Object _) {});
+  }
+
+  static const _storage = MethodChannel('ecosort/local');
+  final SupabaseClient client;
+  final String origin;
+  String? _account;
+
+  Future<void> save(Session? session) async {
+    final value = session == null
+        ? null
+        : jsonEncode({'origin': origin, 'session': session.toJson()});
+    _account = session?.user.id;
+    await _storage.invokeMethod<void>('writeRememberedSession', value);
+  }
+
+  Future<Session?> restore() async {
+    final raw = await _storage.invokeMethod<String>('readRememberedSession');
+    if (raw == null) return null;
+    final Object? saved;
+    try {
+      saved = jsonDecode(raw);
+    } on FormatException {
+      await save(null);
+      return null;
+    }
+    if (saved is! Map<String, dynamic> ||
+        saved['origin'] != origin ||
+        saved['session'] is! Map<String, dynamic>) {
+      await save(null);
+      return null;
+    }
+    try {
+      final result = await client.auth.recoverSession(
+        jsonEncode(saved['session']),
+      );
+      await save(result.session);
+      return result.session;
+    } on AuthException catch (error) {
+      if (const {
+        'session_not_found',
+        'session_expired',
+        'refresh_token_not_found',
+        'refresh_token_already_used',
+        'user_banned',
+      }.contains(error.code)) {
+        await save(null);
+      }
+      rethrow;
+    }
   }
 }
 
@@ -114,10 +185,21 @@ class _MemoryPkceStorage implements GotrueAsyncStorage {
 }
 
 final class SupabaseAuthRepository extends UnavailableAuthRepository {
-  const SupabaseAuthRepository(this.client, {this.recoveryHttpClient});
+  const SupabaseAuthRepository(
+    this.client, {
+    this.recoveryHttpClient,
+    this.rememberedSession,
+  });
 
   final SupabaseClient client;
   final http.Client? recoveryHttpClient;
+  final RememberedMobileSession? rememberedSession;
+
+  @override
+  Future<AuthResult<RemoteSession?>> restore() => _call(() async {
+    final session = await rememberedSession?.restore();
+    return session == null ? null : _remoteSession(session);
+  });
 
   @override
   Set<AuthCapability> get capabilities => const {
@@ -218,6 +300,16 @@ final class SupabaseAuthRepository extends UnavailableAuthRepository {
           email: request.email,
           password: request.password,
         );
+        if (result.session != null) {
+          try {
+            await rememberedSession?.save(
+              request.rememberMe ? result.session : null,
+            );
+          } on PlatformException {
+            await client.auth.signOut(scope: SignOutScope.local);
+            rethrow;
+          }
+        }
         return _finishSignIn(result.session);
       });
 
@@ -290,14 +382,16 @@ final class SupabaseAuthRepository extends UnavailableAuthRepository {
       );
     }
     await _recordPlayerAccess(client, 'sign_in');
-    return RemoteSession(
-      session.user.id,
-      DateTime.fromMillisecondsSinceEpoch(
-        (session.expiresAt ?? 0) * 1000,
-        isUtc: true,
-      ),
-    );
+    return _remoteSession(session);
   }
+
+  RemoteSession _remoteSession(Session session) => RemoteSession(
+    session.user.id,
+    DateTime.fromMillisecondsSinceEpoch(
+      (session.expiresAt ?? 0) * 1000,
+      isUtc: true,
+    ),
+  );
 
   Future<AuthResult<T>> _call<T>(Future<T> Function() operation) async {
     try {
@@ -308,6 +402,8 @@ final class SupabaseAuthRepository extends UnavailableAuthRepository {
       return const AuthRejected(AuthFailure.invalidInput);
     } on http.ClientException {
       return const AuthRejected(AuthFailure.networkFailure);
+    } on PlatformException {
+      return const AuthRejected(AuthFailure.unexpectedFailure);
     } on AuthException catch (error) {
       return AuthRejected(switch (error.code) {
         'invalid_credentials' => AuthFailure.invalidCredentials,

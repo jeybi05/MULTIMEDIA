@@ -2,12 +2,107 @@ import 'dart:convert';
 
 import 'package:ecosort/expedition/auth_repository.dart';
 import 'package:ecosort/expedition/supabase_auth_repository.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:supabase/supabase.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  test(
+    'Remember me restores only the opted-in account and clears on sign-out',
+    () async {
+      const endpoint = 'https://test.example';
+      const storage = MethodChannel('ecosort/local');
+      String? saved;
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(storage, (call) async {
+        if (call.method == 'readRememberedSession') return saved;
+        expect(call.method, 'writeRememberedSession');
+        saved = call.arguments as String?;
+        return null;
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(storage, null));
+      SupabaseClient createClient() {
+        final client = SupabaseClient(
+          endpoint,
+          'sb_publishable_test',
+          authOptions: mobileAuthOptions(autoRefreshToken: false),
+          httpClient: MockClient((request) async {
+            if (request.url.path == '/auth/v1/logout') {
+              return http.Response('', 204, request: request);
+            }
+            final body = switch (request.url.path) {
+              '/auth/v1/token' => {
+                'access_token': 'fake-token',
+                'refresh_token': 'fake-refresh',
+                'token_type': 'bearer',
+                'user': {
+                  'id': 'player-id',
+                  'aud': 'authenticated',
+                  'created_at': '2026-12-02T00:00:00Z',
+                },
+              },
+              '/rest/v1/rpc/ecosort_player_access_event' => null,
+              _ => fail('Unexpected test request'),
+            };
+            return http.Response(
+              jsonEncode(body),
+              200,
+              request: request,
+              headers: {'content-type': 'application/json'},
+            );
+          }),
+        );
+        addTearDown(client.dispose);
+        return client;
+      }
+
+      final client = createClient();
+      final repository = SupabaseAuthRepository(
+        client,
+        rememberedSession: RememberedMobileSession(client, endpoint),
+      );
+      const email = 'player@example.test';
+      const password = 'test-password';
+      expect(
+        await repository.signIn((
+          email: email,
+          password: password,
+          rememberMe: true,
+        )),
+        isA<AuthSuccess<RemoteSession>>(),
+      );
+      expect(saved, isNotNull);
+      expect(saved, isNot(contains(password)));
+
+      final reopenedClient = createClient();
+      final reopened = SupabaseAuthRepository(
+        reopenedClient,
+        rememberedSession: RememberedMobileSession(reopenedClient, endpoint),
+      );
+      final restored = await reopened.restore();
+      expect(restored, isA<AuthSuccess<RemoteSession?>>());
+      expect(reopenedClient.auth.currentUser?.id, 'player-id');
+
+      await reopenedClient.auth.signOut();
+      await pumpEventQueue();
+      expect(saved, isNull);
+      expect(
+        await repository.signIn((
+          email: email,
+          password: password,
+          rememberMe: false,
+        )),
+        isA<AuthSuccess<RemoteSession>>(),
+      );
+      expect(saved, isNull);
+    },
+  );
+
   test(
     'unknown recovery address gets the same result without signup',
     () async {

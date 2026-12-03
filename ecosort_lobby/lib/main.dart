@@ -29,7 +29,10 @@ Future<void> main() async {
     releaseFirstFrame: binding.allowFirstFrame,
     settings: settings,
     auth: switch (mobileSupabase) {
-      final client? => SupabaseAuthRepository(client),
+      final client? => SupabaseAuthRepository(
+        client,
+        rememberedSession: mobileRememberedSession,
+      ),
       null => const UnavailableAuthRepository(),
     },
     controller: ExpeditionController(

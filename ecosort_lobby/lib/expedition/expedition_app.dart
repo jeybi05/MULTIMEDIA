@@ -84,6 +84,13 @@ class _ExpeditionAppState extends State<ExpeditionApp>
 
   void _bootstrap() => unawaited(
     widget.controller.bootstrap(
+      restoreAccount: () async {
+        final result = await widget.auth.restore();
+        return switch (result) {
+          AuthSuccess(:final value) => value?.playerId,
+          AuthRejected() => null,
+        };
+      },
       prepareDestination: (destination) async {
         if (widget.releaseFirstFrame != null &&
             destination == ExpeditionPage.lobby) {

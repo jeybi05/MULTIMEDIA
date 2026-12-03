@@ -3,11 +3,19 @@ package org.ecosort.ecosort
 import android.media.AudioAttributes
 import android.media.MediaPlayer
 import android.media.SoundPool
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import android.util.Base64
 import androidx.lifecycle.Lifecycle
 import io.flutter.FlutterInjector
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
+import java.security.KeyStore
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
 
 class MainActivity : FlutterActivity() {
     private var pool: SoundPool? = null
@@ -22,12 +30,65 @@ class MainActivity : FlutterActivity() {
     private val configuration by lazy {
         getSharedPreferences("ecosort-local", MODE_PRIVATE)
     }
+    private val sessionKeyAlias = "ecosort-remembered-session"
+
+    private fun sessionKey(create: Boolean): SecretKey? {
+        val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        val existing = store.getKey(sessionKeyAlias, null) as? SecretKey
+        if (existing != null || !create) return existing
+        val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
+        generator.init(
+            KeyGenParameterSpec.Builder(
+                sessionKeyAlias,
+                KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT
+            ).setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                .setKeySize(256)
+                .build()
+        )
+        return generator.generateKey()
+    }
+
+    private fun readRememberedSession(): String? {
+        val encrypted = configuration.getString(sessionKeyAlias, null) ?: return null
+        val key = sessionKey(false) ?: return null
+        val (iv, payload) = encrypted.split(':', limit = 2)
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, Base64.decode(iv, Base64.NO_WRAP)))
+        return cipher.doFinal(Base64.decode(payload, Base64.NO_WRAP)).toString(Charsets.UTF_8)
+    }
+
+    private fun writeRememberedSession(value: String?) {
+        val editor = configuration.edit()
+        if (value == null) {
+            editor.remove(sessionKeyAlias)
+        } else {
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(Cipher.ENCRYPT_MODE, sessionKey(true))
+            val iv = Base64.encodeToString(cipher.iv, Base64.NO_WRAP)
+            val payload = Base64.encodeToString(cipher.doFinal(value.toByteArray()), Base64.NO_WRAP)
+            editor.putString(sessionKeyAlias, "$iv:$payload")
+        }
+        check(editor.commit())
+    }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "ecosort/local")
             .setMethodCallHandler { call, result ->
                 when (call.method) {
+                    "readRememberedSession", "writeRememberedSession" -> {
+                        try {
+                            if (call.method == "readRememberedSession") {
+                                result.success(readRememberedSession())
+                            } else {
+                                writeRememberedSession(call.arguments as String?)
+                                result.success(null)
+                            }
+                        } catch (_: Exception) {
+                            result.error("session_storage", "Secure session storage unavailable", null)
+                        }
+                    }
                     "readExpedition" -> result.success(
                         configuration.getString("expedition-session-" + call.arguments, null)
                     )
