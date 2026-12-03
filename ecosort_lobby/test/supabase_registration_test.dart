@@ -298,6 +298,14 @@ void main() {
             expect(args['app_source'], 'Android');
             events.add(args['event_name'] as String);
             body = null;
+          case '/rest/v1/rpc/ecosort_player_presence':
+            expect(
+              request.headers['authorization'],
+              'Bearer test-player-session',
+            );
+            expect(jsonDecode(request.body), {'foreground': false});
+            events.add('clear_presence');
+            body = null;
           case '/auth/v1/logout':
             events.add('logout');
             return http.Response('', 204, request: request);
@@ -325,7 +333,12 @@ void main() {
     ));
     expect(result, isA<AuthSuccess<RemoteSession>>());
     await signOutMobileAccount();
-    expect(events, ['sign_in', 'sign_out', 'logout']);
+    expect(events.first, 'sign_in');
+    expect(events.last, 'logout');
+    expect(
+      events.sublist(1, events.length - 1),
+      unorderedEquals(['sign_out', 'clear_presence']),
+    );
   });
 
   test('registration sends player details to Supabase Auth', () async {

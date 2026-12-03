@@ -4,6 +4,16 @@
 
 The [Web Admin roadmap](WEB_ADMIN_ROADMAP.md) records the earlier UI work. Phase 18M follows the approved Learning Analytics and Adaptive Learning Management brief. Phase 19 and Phase 20 remain proposals pending approval.
 
+## Android release candidate · 4 December 2026
+
+- All intended changes were confirmed pushed. The `PenGu` branch is in `main` history, and merging the separate `0.1.1` release branch would produce the same source tree as `main`, including its shared rank changes. The candidate retains the published category artwork and guidance reader and the bundled Eco Archive fallback.
+- Built Android `0.1.2`, version code `3`, for `org.ecosort.ecosort` using the existing release configuration and the `ecosort-dev` client settings. The signed APK is `ecosort_lobby/build/app/outputs/flutter-apk/ecosort-android-0.1.2.apk` (95,937,075 bytes). `apksigner` verified it and the downloaded GitHub `0.1.1` APK (code `2`) with the same signing certificate. The official APK also matched GitHub's asset SHA-256 digest.
+- Android accepted an in-place upgrade from the official `0.1.1` APK to `0.1.2` on a read-only QA emulator. The installed version code advanced from `2` to `3`, with the original Android application UID and first-install time preserved. The emulator disconnected before the post-upgrade launch check. A separate emulator run installed `0.1.2` and cold-launched to the welcome screen. Both checks used signed-out installations.
+- With no active Android network, the guest Eco Archive showed 40 bundled specimens, all four waste classifications, and the Banana peel guidance. A cold restart offline restored the local guest session.
+- All 176 Android Flutter tests passed after adjusting three tests for the existing Catcher opening wave, sign-out presence request, and closed-station navigation. The Android runtime behavior was unchanged by those test fixes.
+- Chrome rendered the official homepage, Learning Guide, Admin Login form, and the download dialog for version `0.1.1`. The three hosted gameplay videos played in Chrome. The public Supabase Archive feed responded with zero category overrides, and the website content feed still points to the existing GitHub release.
+- Release is held pending signed-in verification. No authorized QA player or Web Admin session was available for the hosted category artwork publish, refresh and reopen checks, or for gameplay receipts, rewards, and account-state retention after upgrade. No hosted content or migrations were changed. The [public release remains `0.1.1`](https://github.com/jeybi05/MULTIMEDIA/releases/tag/ecosort-android-v0.1.1).
+
 ## Production synchronization · 4 December 2026
 
 - GitHub `main` and the official Vercel deployment match `8dfac68`. In Chrome, the public Admin Login opened `https://ecosortweb.vercel.app/#/admin` on the same origin. The public Learning Guide and signed-in Admin used the linked `ecosort-dev` Supabase project. No separate Admin deployment was needed.

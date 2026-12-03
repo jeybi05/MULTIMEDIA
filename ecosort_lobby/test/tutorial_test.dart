@@ -251,7 +251,7 @@ void main() {
   });
 
   testWidgets(
-    'Skip respects locked and disabled selections and Back keeps the selected level',
+    'Skip preserves the locked selection and closed stations cannot launch',
     (tester) async {
       await openLobby(tester, size: const Size(320, 568), scale: 1.45);
       await _enter(tester);
@@ -284,10 +284,10 @@ void main() {
       );
       await tester.pumpWidget(const SizedBox());
       await openLobby(tester, repository: _ClosedRepository(closed));
-      await _enter(tester);
-      await tapKey(tester, 'tutorial-skip');
+      await tapKey(tester, 'station-catcher');
+      expect(find.text('Station closed'), findsOneWidget);
       expect(find.byType(SortingGameScreen), findsNothing);
-      expect(find.text('Depot unavailable'), findsOneWidget);
+      expect(find.byKey(const ValueKey('depot-how-to-play')), findsNothing);
       expect(tester.takeException(), isNull);
     },
   );

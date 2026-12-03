@@ -42,9 +42,10 @@ void main() {
     );
     noLives.prepare();
     noLives.begin();
+    final spawn = level3.settings!.spawn!;
     for (var i = 0; i < level3.settings!.startingLives!; i++) {
       if (noLives.board.items.isEmpty) {
-        noLives.advance(const Duration(seconds: 3));
+        noLives.advance(spawn.interval * spawn.maxActive);
       }
       final active = noLives.board.items.first;
       final wrong = WasteClassification.values.firstWhere(
