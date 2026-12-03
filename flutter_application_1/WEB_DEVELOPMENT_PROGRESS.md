@@ -4,6 +4,11 @@
 
 The [Web Admin roadmap](WEB_ADMIN_ROADMAP.md) records the earlier UI work. Phase 18M follows the approved Learning Analytics and Adaptive Learning Management brief. Phase 19 and Phase 20 remain proposals pending approval.
 
+## Android public release · 4 December 2026
+
+- Published signed Android `0.1.2` build `4` from source commit `57d194e3419b370f1ac957500ea953cab312cba4` and updated the official website download entry through Web Admin. The previous GitHub release remains available. The owner approved publication with the direct `0.1.1` to build `4` device check still open. The USB device previously accepted `0.1.1` to build `3`, then build `3` to build `4`, with the original installation and player progress preserved. [GitHub release](https://github.com/jeybi05/MULTIMEDIA/releases/tag/ecosort-android-v0.1.2)
+- Downloaded the APK anonymously from GitHub and again through the official website's Download EcoSort button. Both downloads matched the signed candidate at 95,937,075 bytes with SHA-256 `a0d3296ed45f7408df80d9ffc4647febb219e147bb6bf9019a90ff65c948316a`. Android accepted the public APK over build `4` and reopened the remembered QA account with the same XP and EcoCoins. [Official website](https://ecosortweb.vercel.app/)
+
 ## Android release candidate · 4 December 2026
 
 - All intended changes were confirmed pushed. The `PenGu` branch is in `main` history, and merging the separate `0.1.1` release branch would produce the same source tree as `main`, including its shared rank changes. The candidate retains the published category artwork and guidance reader and the bundled Eco Archive fallback.
