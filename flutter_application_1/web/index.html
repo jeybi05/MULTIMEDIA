@@ -57,7 +57,7 @@
         radial-gradient(circle at 50% 30%, #1d7a6f 0%, #0a3432 75%);
       color: #ffffff;
       text-align: center;
-      transition: opacity 0.4s ease, visibility 0.4s ease;
+      transition: opacity 0.25s ease, visibility 0.25s ease;
     }
 
     #ecosort-web-loader.is-done {
@@ -183,14 +183,14 @@
   <script>
     (function () {
       var startTime = Date.now();
-      var minDurationMs = 7000;
+      var minDurationMs = 1200;
       function dismissLoader() {
         var el = document.getElementById('ecosort-web-loader');
         if (!el || el.classList.contains('is-done')) return;
         el.classList.add('is-done');
         window.setTimeout(function () {
           if (el.parentNode) el.parentNode.removeChild(el);
-        }, 450);
+        }, 300);
       }
       function scheduleDismiss() {
         var remaining = Math.max(0, minDurationMs - (Date.now() - startTime));

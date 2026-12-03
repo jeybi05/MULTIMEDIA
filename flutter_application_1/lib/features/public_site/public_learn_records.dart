@@ -531,12 +531,14 @@ class _PublicLeaderboardState extends State<_PublicLeaderboard> {
         FutureBuilder<_OfficialRankingPage>(
           future: _standings,
           builder: (context, snapshot) {
-            if (snapshot.connectionState == ConnectionState.waiting)
+            if (snapshot.connectionState == ConnectionState.waiting) {
               return const LinearProgressIndicator();
-            if (snapshot.hasError)
+            }
+            if (snapshot.hasError) {
               return _recordNotice(
                 'Official standings could not load. Refresh to try again.',
               );
+            }
             final rankings = snapshot.data!.entries;
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,

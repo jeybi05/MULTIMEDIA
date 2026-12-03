@@ -269,7 +269,9 @@ class _PublicGameShowcaseState extends State<_PublicGameShowcase> {
               _PublicHeading(
                 eyebrow: 'INTERACTIVE GAMEPLAY',
                 title: 'Explore the Island Game Modes',
-                detail: widget.introduction ?? 'Three ways to practice better sorting.',
+                detail:
+                    widget.introduction ??
+                    'Three ways to practice better sorting.',
               ),
               _PublicAction(
                 key: const ValueKey('hero-trailer-card'),
@@ -520,6 +522,15 @@ class _GameplayTrailerDialog extends StatefulWidget {
 class _GameplayTrailerDialogState extends State<_GameplayTrailerDialog> {
   _ManagedGame _scene = _ManagedGame.catcher;
   bool _showCaptions = true;
+  late bool _autoplay = !widget.reducedMotion;
+
+  void _advance() {
+    setState(() {
+      final games = _ManagedGame.values;
+      _scene = games[(_scene.index + 1) % games.length];
+      _autoplay = true;
+    });
+  }
 
   @override
   Widget build(BuildContext context) => Dialog(
@@ -548,18 +559,21 @@ class _GameplayTrailerDialogState extends State<_GameplayTrailerDialog> {
                 ),
               ],
             ),
-            AnimatedSwitcher(
-              duration: widget.reducedMotion
-                  ? Duration.zero
-                  : const Duration(milliseconds: 220),
-              child: ClipRRect(
+            SizedBox(
+              height: (MediaQuery.sizeOf(context).height * .54).clamp(
+                160.0,
+                520.0,
+              ),
+              child: GameplayVideo(
                 key: ValueKey(_scene),
-                borderRadius: BorderRadius.circular(19),
-                child: AspectRatio(
-                  aspectRatio: 2,
+                clip: _scene.name,
+                autoplay: _autoplay,
+                onEnded: _advance,
+                fallback: ClipRRect(
+                  borderRadius: BorderRadius.circular(19),
                   child: Image.asset(
                     _scene.publicArt,
-                    fit: BoxFit.cover,
+                    fit: BoxFit.contain,
                     excludeFromSemantics: true,
                   ),
                 ),
