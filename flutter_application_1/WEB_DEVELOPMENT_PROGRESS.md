@@ -14,6 +14,12 @@ The [Web Admin roadmap](WEB_ADMIN_ROADMAP.md) records the earlier UI work. Phase
 - Chrome rendered the official homepage, Learning Guide, Admin Login form, and the download dialog for version `0.1.1`. The three hosted gameplay videos played in Chrome. The public Supabase Archive feed responded with zero category overrides, and the website content feed still points to the existing GitHub release.
 - Release is held pending signed-in verification. No authorized QA player or Web Admin session was available for the hosted category artwork publish, refresh and reopen checks, or for gameplay receipts, rewards, and account-state retention after upgrade. No hosted content or migrations were changed. The [public release remains `0.1.1`](https://github.com/jeybi05/MULTIMEDIA/releases/tag/ecosort-android-v0.1.1).
 
+### Signed-in Android device follow-up · 4 December 2026
+
+- The USB-connected QA phone accepted the signed `0.1.2` APK over `0.1.1` and retained the original first-install time. The first launch showed Log In. After sign-in, the same level, XP, EcoCoins, campaign progress, recorded result, cosmetic ownership, equipment counts, and honor counts were visible.
+- On the signed-in phone, Eco Quiz Mission 1 cleared with 500 points, 100% accuracy, three stars, and 90 XP. Maze Level 1 cleared with 200 points, 100% accuracy, three stars, and 90 XP. The live Web Admin Game Sessions report, filtered to the QA account, showed the Quiz clear and the Maze clear alongside an earlier timed-out Maze attempt. Waste Catcher displayed Temporarily closed on Android and Disabled in Web Admin, so a new Catcher run remains pending.
+- The live category editor prepared a bundled JPEG and showed the original, Learning Guide and Eco Archive preview, and Admin thumbnail. The edit was discarded. The public feed had zero category overrides, and the available Admin editor has no reset to bundled artwork, so a reversible hosted artwork publication still requires a supported rollback or an isolated fixture. The APK release remains on hold.
+
 ## Production synchronization · 4 December 2026
 
 - GitHub `main` and the official Vercel deployment match `8dfac68`. In Chrome, the public Admin Login opened `https://ecosortweb.vercel.app/#/admin` on the same origin. The public Learning Guide and signed-in Admin used the linked `ecosort-dev` Supabase project. No separate Admin deployment was needed.
