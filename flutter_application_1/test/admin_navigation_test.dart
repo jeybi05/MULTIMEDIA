@@ -123,7 +123,7 @@ void main() {
         findsOneWidget,
       );
       await sendBrowserLocation(tester, '/admin/players/account-management');
-      expect(find.text('Active accounts'), findsOneWidget);
+      expect(find.text('Enabled accounts'), findsOneWidget);
       await sendBrowserLocation(tester, '/admin/players/all-players');
       expect(find.text('Player directory'), findsOneWidget);
       expect(tester.takeException(), isNull, reason: 'Viewport width $width');

@@ -386,6 +386,7 @@ final class ExpeditionController extends ChangeNotifier {
       newPlayer: id != 'demo-player',
       sortingProgress: progress,
       levelPresentation: {},
+      modeAvailability: {},
     );
     final data = await repo.loadLobby().timeout(_readTimeout);
     final profile = await progress.readPlayerProfile().timeout(_readTimeout);

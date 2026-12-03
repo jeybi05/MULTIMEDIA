@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+
 import '../economy/reward_policy.dart';
 import '../economy/cosmetic_catalog.dart';
 import '../maze/maze_levels.dart';
@@ -21,15 +23,28 @@ class MockLobbyRepository
     this.newPlayer = false,
     this.sortingProgress,
     this.levelPresentation,
+    this.modeAvailability,
   });
 
   final bool newPlayer;
   final LocalSortingProgress? sortingProgress;
   final Map<String, LevelPresentation>? levelPresentation;
+  final Map<GameMode, bool>? modeAvailability;
 
-  bool replaceLevelPresentation(Map<String, LevelPresentation> levels) {
+  bool replaceLevelPresentation(
+    Map<String, LevelPresentation> levels, {
+    Map<GameMode, bool>? modes,
+  }) {
+    final currentModes = modeAvailability;
+    final modesChanged =
+        currentModes != null && modes != null && !mapEquals(currentModes, modes);
+    if (modesChanged) {
+      currentModes
+        ..clear()
+        ..addAll(modes);
+    }
     final current = levelPresentation;
-    if (current == null) return false;
+    if (current == null) return modesChanged;
     if (current.length == levels.length && levels.entries.every((entry) {
       final before = current[entry.key];
       return before != null &&
@@ -37,7 +52,7 @@ class MockLobbyRepository
           before.difficulty == entry.value.difficulty &&
           before.available == entry.value.available;
     })) {
-      return false;
+      return modesChanged;
     }
     current
       ..clear()
@@ -237,6 +252,7 @@ class MockLobbyRepository
     }
     return ModeProgress(
       game: game,
+      available: modeAvailability?[game.mode] ?? true,
       personalBestScore: _bestScore(attempts),
       levels: List.unmodifiable([
         for (final (index, level) in definitions.indexed)

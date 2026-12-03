@@ -325,6 +325,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
   final _playerSearch = TextEditingController();
   _PlayerStatus? _playerStatusFilter;
   _PlayerStatus? _playerStatusSelection;
+  bool _playerOnlineOnly = false;
   bool _playerRecentRegistrations = false;
   _PlayerColumn _playerSort = _PlayerColumn.id;
   bool _playerSortAscending = true;

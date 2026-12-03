@@ -4,6 +4,7 @@ import 'dart:math';
 import '../expedition/supabase_auth_repository.dart';
 import '../maze/maze_levels.dart';
 import '../models/level_definition.dart';
+import '../models/lobby_data.dart';
 import '../models/waste_item.dart';
 import '../quiz/quiz_bank.dart';
 import '../quiz/quiz_levels.dart';
@@ -49,38 +50,74 @@ class LevelPresentation {
   );
 }
 
-Future<Map<String, LevelPresentation>?> loadCampaignPresentation() async {
+class CampaignPresentation {
+  const CampaignPresentation._(this.levels, this.modeAvailability);
+
+  factory CampaignPresentation.parse(Object? value) {
+    if (value is! Map<String, dynamic> ||
+        value['schema'] != 1 ||
+        value['levels'] is! Map<String, dynamic>) {
+      throw const FormatException('Incompatible campaign presentation.');
+    }
+    final levels = value['levels'] as Map<String, dynamic>;
+    final modes = value['modes'];
+    if (modes != null && modes is! Map<String, dynamic>) {
+      throw const FormatException('Invalid campaign mode availability.');
+    }
+    final availability = <GameMode, bool>{};
+    if (modes is Map<String, dynamic>) {
+      for (final mode in GameMode.values) {
+        if (!modes.containsKey(mode.name)) continue;
+        final available = modes[mode.name];
+        if (available is! bool) {
+          throw const FormatException('Invalid campaign mode availability.');
+        }
+        availability[mode] = available;
+      }
+    }
+    return CampaignPresentation._(
+      levels.map((id, fields) => MapEntry(id, LevelPresentation.parse(fields))),
+      availability,
+    );
+  }
+
+  final Map<String, LevelPresentation> levels;
+  final Map<GameMode, bool> modeAvailability;
+}
+
+AndroidSortingProgressStorage _campaignPresentationCache(String restUrl) =>
+    AndroidSortingProgressStorage(
+      'campaign-presentation-${Uri.parse(restUrl).host}',
+    );
+
+Future<CampaignPresentation?> _readCachedCampaignPresentation(
+  AndroidSortingProgressStorage cache,
+) async {
+  try {
+    final saved = await cache.read();
+    return saved == null ? null : CampaignPresentation.parse(jsonDecode(saved));
+  } catch (_) {
+    return null;
+  }
+}
+
+Future<CampaignPresentation?> loadCampaignPresentation() async {
   final client = mobileSupabase;
   if (client == null) return null;
-  final cache = AndroidSortingProgressStorage(
-    'campaign-presentation-${Uri.parse(client.rest.url).host}',
-  );
-  Map<String, LevelPresentation> parse(Object? value) {
-    if (value case {'schema': 1, 'levels': final Map<String, dynamic> levels}) {
-      return levels.map(
-        (id, fields) => MapEntry(id, LevelPresentation.parse(fields)),
-      );
-    }
-    throw const FormatException('Incompatible campaign presentation.');
-  }
+  final cache = _campaignPresentationCache(client.rest.url);
   try {
     final response = await client
         .rpc('ecosort_campaign_presentation')
         .timeout(const Duration(seconds: 4));
-    final levels = parse(response);
+    final presentation = CampaignPresentation.parse(response);
     try {
       await cache.write(jsonEncode(response));
     } on Exception {
       // The approved data is still usable for this lobby.
     }
-    return levels;
+    return presentation;
   } catch (_) {
-    try {
-      final saved = await cache.read();
-      return saved == null ? null : parse(jsonDecode(saved));
-    } catch (_) {
-      return null;
-    }
+    return _readCachedCampaignPresentation(cache);
   }
 }
 
@@ -400,6 +437,19 @@ Future<CampaignConfiguration?> loadCampaignConfiguration(
     }
     return sameAudience() ? config : null;
   } catch (_) {
+    final presentation = await _readCachedCampaignPresentation(
+      _campaignPresentationCache(client.rest.url),
+    );
+    if (!sameAudience()) return null;
+    final gameMode = GameMode.values.asNameMap()[mode];
+    if (presentation?.modeAvailability[gameMode] == false) {
+      return CampaignConfiguration.parse({
+        'schema': 1,
+        'levelId': levelId,
+        'mode': mode,
+        'presentation': {'available': false},
+      }, levelId, mode);
+    }
     try {
       final cached = await cache.read();
       return cached == null || !sameAudience()

@@ -2333,7 +2333,9 @@ void main() {
         find.byKey(const ValueKey('player-search')),
         'ES-1047',
       );
-      await tester.tap(find.text('Filter'));
+      final applyFilters = find.text('Filter');
+      await tester.ensureVisible(applyFilters);
+      await tester.tap(applyFilters);
       await tester.pumpAndSettle();
       expect(find.text('Liam Chen'), findsOneWidget);
       expect(find.text('Lucas Martin'), findsNothing);
@@ -2365,7 +2367,8 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Deactivated').last);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Filter'));
+      await tester.ensureVisible(applyFilters);
+      await tester.tap(applyFilters);
       await tester.pumpAndSettle();
       expect(find.text('Lucas Martin'), findsOneWidget);
       expect(find.text('Maya Patel'), findsOneWidget);
@@ -2387,7 +2390,7 @@ void main() {
       await tester.tap(find.text('Confirm'));
       await tester.pumpAndSettle();
       expect(find.text('Demo player updated.'), findsOneWidget);
-      expect(find.text('Active'), findsWidgets);
+      expect(find.text('Enabled'), findsWidgets);
       await tester.pageBack();
       await tester.pumpAndSettle();
       expect(find.text('Lucas Martin'), findsNothing);
@@ -2407,6 +2410,80 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('No records in this section.'), findsOneWidget);
       expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'player roster online count and filter follow presence refreshes',
+    (tester) async {
+      tester.view.physicalSize = const Size(1440, 1000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      var playerOnline = true;
+      final client = MockClient((_) async {
+        return http.Response(
+          jsonEncode({
+            'players': [
+              for (final (id, name, online) in [
+                ('P-1', 'First Explorer', playerOnline),
+                ('P-2', 'Second Explorer', false),
+              ])
+                {
+                  'id': id,
+                  'fullName': name,
+                  'username': id,
+                  'email': '$id@example.test',
+                  'status': 'active',
+                  'online': online,
+                },
+            ],
+          }),
+          200,
+        );
+      });
+      addTearDown(client.close);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: AdminDashboard(
+            playersApiUrl: 'https://players.example.test/api/players',
+            playersClient: client,
+          ),
+        ),
+      );
+      await _openAdminModule(tester, 'players');
+
+      final metric = find
+          .ancestor(
+            of: find.text('Players online now'),
+            matching: find.byType(Column),
+          )
+          .first;
+      Finder onlineCount(String value) =>
+          find.descendant(of: metric, matching: find.text(value));
+      expect(onlineCount('1'), findsOneWidget);
+      expect(find.text('Second Explorer'), findsOneWidget);
+
+      final filter = find.text('Online only');
+      await tester.ensureVisible(filter);
+      await tester.tap(filter);
+      await tester.pumpAndSettle();
+      expect(find.text('First Explorer'), findsOneWidget);
+      expect(find.text('Second Explorer'), findsNothing);
+
+      playerOnline = false;
+      await tester.pump(const Duration(seconds: 20));
+      await tester.pumpAndSettle();
+      expect(onlineCount('0'), findsOneWidget);
+      expect(find.text('First Explorer'), findsNothing);
+      expect(find.text('Second Explorer'), findsNothing);
+
+      await tester.ensureVisible(find.text('Clear filters'));
+      await tester.tap(find.text('Clear filters'));
+      await tester.pumpAndSettle();
+      expect(find.text('First Explorer'), findsOneWidget);
+      expect(find.text('Second Explorer'), findsOneWidget);
     },
   );
 

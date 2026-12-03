@@ -860,7 +860,9 @@ extension _GameModeManagementPage on _AdminDashboardState {
           ),
           onPressed: canEdit ? onToggle : null,
           child: Tooltip(
-            message: 'To pause Android play, use Available in Android in Level Management.',
+            message: available
+                ? 'Disable new sessions for this mode in the Android app.'
+                : 'Allow new sessions for available levels in the Android app.',
             child: Text(available ? 'Disable Mode' : 'Enable Mode'),
           ),
         ),

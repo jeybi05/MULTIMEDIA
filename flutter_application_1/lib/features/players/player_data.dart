@@ -1,7 +1,7 @@
 part of '../../main.dart';
 
 enum _PlayerStatus {
-  active('Active'),
+  active('Enabled'),
   pending('Pending verification'),
   suspended('Suspended'),
   deactivated('Deactivated'),

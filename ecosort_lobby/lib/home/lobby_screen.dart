@@ -110,12 +110,19 @@ class _LobbyScreenState extends State<LobbyScreen> with WidgetsBindingObserver {
     if (repo is! MockLobbyRepository || _refreshingLevelPresentation) return;
     _refreshingLevelPresentation = true;
     try {
-      final levels = await loadCampaignPresentation();
-      if (!mounted || !identical(repo, widget.repository) || levels == null) {
+      final presentation = await loadCampaignPresentation();
+      if (!mounted ||
+          !identical(repo, widget.repository) ||
+          presentation == null) {
         return;
       }
-      if (repo.replaceLevelPresentation(levels)) {
-        setState(() => _lobby = repo.loadLobby());
+      if (repo.replaceLevelPresentation(
+        presentation.levels,
+        modes: presentation.modeAvailability,
+      )) {
+        setState(() {
+          _lobby = repo.loadLobby();
+        });
       }
     } finally {
       _refreshingLevelPresentation = false;

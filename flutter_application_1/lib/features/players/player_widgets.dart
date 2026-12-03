@@ -39,7 +39,9 @@ extension _PlayerManagementPage on _AdminDashboardState {
     try {
       final roster = await service.roster();
       if (mounted && roster != null && identical(previous, _playersRequest)) {
-        _update(() => _playersRequest = Future.value(roster));
+        _update(() {
+          _playersRequest = Future.value(roster);
+        });
       }
     } finally {
       _pollingPlayers = false;
@@ -316,7 +318,7 @@ extension _PlayerManagementPage on _AdminDashboardState {
       (player) => player.quizAttempts != null,
     );
     final dated = players.where((player) => player.registrationDate != null);
-    final verified = players
+    final enabled = players
         .where((player) => player.status == _PlayerStatus.active)
         .length;
     String count(bool known, int value) =>
@@ -331,9 +333,9 @@ extension _PlayerManagementPage on _AdminDashboardState {
         ),
         if (accounts) ...[
           (
-            'Active accounts',
-            '$verified',
-            'Account status · not online presence',
+            'Enabled accounts',
+            '$enabled',
+            'Accounts with access',
             Icons.verified_user_outlined,
           ),
           (
@@ -350,15 +352,13 @@ extension _PlayerManagementPage on _AdminDashboardState {
           ),
         ] else ...[
           (
-            'Recently active',
+            'Players online now',
             count(
-              players.any((player) => player.lastActive != null),
-              players
-                  .where((player) => _playerWithin30Days(player.lastActive))
-                  .length,
+              players.any((player) => player.online != null),
+              players.where((player) => player.online == true).length,
             ),
-            'Recorded activity · last 30 days',
-            Icons.schedule_rounded,
+            'Refreshes every 20 seconds',
+            Icons.sensors_rounded,
           ),
           (
             'New registrations',
@@ -396,6 +396,7 @@ extension _PlayerManagementPage on _AdminDashboardState {
           '${player.name} ${player.username} ${player.email} ${player.id}';
       return (_playerStatusFilter == null ||
               player.status == _playerStatusFilter) &&
+          (!_playerOnlineOnly || player.online == true) &&
           (!_playerRecentRegistrations ||
               _playerWithin30Days(player.registrationDate)) &&
           text.toLowerCase().contains(query);
@@ -505,6 +506,7 @@ extension _PlayerManagementPage on _AdminDashboardState {
                       value.text.isEmpty &&
                           _playerQuery.isEmpty &&
                           _playerStatusSelection == null &&
+                          !_playerOnlineOnly &&
                           !_playerRecentRegistrations
                       ? null
                       : () {
@@ -513,6 +515,7 @@ extension _PlayerManagementPage on _AdminDashboardState {
                             _playerQuery = '';
                             _playerStatusSelection = null;
                             _playerStatusFilter = null;
+                            _playerOnlineOnly = false;
                             _playerRecentRegistrations = false;
                             _playerPage = 0;
                           });
@@ -533,6 +536,14 @@ extension _PlayerManagementPage on _AdminDashboardState {
                   icon: const Icon(Icons.file_download_outlined, size: 18),
                   label: const Text('Export CSV'),
                 ),
+              ),
+              FilterChip(
+                selected: _playerOnlineOnly,
+                label: const Text('Online only'),
+                onSelected: (value) => _update(() {
+                  _playerOnlineOnly = value;
+                  _playerPage = 0;
+                }),
               ),
             ],
           );

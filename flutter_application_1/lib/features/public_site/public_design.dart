@@ -326,6 +326,7 @@ class _PublicHeroState extends State<_PublicHero>
         _move.reset();
       }
     });
+    if (centered) _rejoin.forward();
     video.dispose();
   }
 
@@ -528,17 +529,36 @@ class _PublicHeroState extends State<_PublicHero>
     final center = width * (compact ? .5 : .505);
     final ground = stage * (compact ? .89 : .90);
     final video = _video;
+    const videoCenter = .15;
+    const videoGround = .825;
+    final raisedPoseHeight = videoHeight * .72;
+    final finaleScale = compact
+        ? 1.0
+        : math.min(1.0, stage * .49 / raisedPoseHeight);
+    double settledScale() =>
+        1 + (finaleScale - 1) * Curves.easeInOutCubic.transform(_rejoin.value);
 
     return [
       if (video != null)
         Positioned(
           key: const ValueKey('hero-video-position'),
-          left: center - videoWidth * .15,
-          top: ground - videoHeight * .825,
+          left: center - videoWidth * videoCenter,
+          top: ground - videoHeight * videoGround,
           width: videoWidth,
           height: videoHeight,
           child: IgnorePointer(
-            child: FadeTransition(opacity: _videoOpacity, child: video.view),
+            child: AnimatedBuilder(
+              animation: _rejoin,
+              child: FadeTransition(opacity: _videoOpacity, child: video.view),
+              builder: (context, child) => Transform.scale(
+                alignment: const Alignment(
+                  2 * videoCenter - 1,
+                  2 * videoGround - 1,
+                ),
+                scale: settledScale(),
+                child: child,
+              ),
+            ),
           ),
         ),
       if (!_videoVisible)
@@ -548,7 +568,7 @@ class _PublicHeroState extends State<_PublicHero>
           width: mascotWidth,
           height: mascotHeight,
           child: AnimatedBuilder(
-            animation: _move,
+            animation: Listenable.merge([_move, _rejoin]),
             child: TurtleExplorerMascot(
               key: const ValueKey('public-hero-mascot'),
               size: mascotWidth,
@@ -573,7 +593,7 @@ class _PublicHeroState extends State<_PublicHero>
                 ),
                 child: Transform.scale(
                   alignment: Alignment.bottomCenter,
-                  scale: 1 + (targetScale - 1) * entry,
+                  scale: (1 + (targetScale - 1) * entry) * settledScale(),
                   child: Opacity(
                     opacity: video == null
                         ? 1

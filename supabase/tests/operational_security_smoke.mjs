@@ -354,8 +354,32 @@ assert.equal(await rpc('ecosort_level_rollback','wc-sorting-basics',3,2,'Restore
 assert.equal((await rpc('ecosort_campaign_config','wc-sorting-basics')).xp,80);
 assert.equal((await audit('configuration','restore tested')).events[0].after_state.restoredFrom,2);
 await anon();
-assert.deepEqual(await rpc('ecosort_campaign_presentation'),{schema:1,levels:{'wc-sorting-basics':presentation}});
+const enabledModes = {catcher:true,maze:true,quiz:true};
+assert.deepEqual(await rpc('ecosort_campaign_presentation'),{
+  schema:1,modes:enabledModes,levels:{'wc-sorting-basics':presentation},
+});
 assert.deepEqual((await rpc('ecosort_campaign_config','wc-sorting-basics')).presentation,presentation);
+const campaignModeLevels = {catcher:'wc-recycling-rush',maze:'maze-l1',quiz:'quiz-l1'};
+for (const [mode, level] of Object.entries(campaignModeLevels)) {
+  const original = await rpc('ecosort_campaign_config',level);
+  await assertCode(rpc('ecosort_game_admin_save',mode,{general:{available:false}}),'42501');
+  await admin();
+  await rpc('ecosort_game_admin_save',mode,{general:{available:false}});
+  await anon();
+  const disabled = await rpc('ecosort_campaign_presentation');
+  assert.deepEqual(disabled.modes,{...enabledModes,[mode]:false});
+  assert.equal(disabled.levels[level].available,false);
+  assert.deepEqual(await rpc('ecosort_campaign_config',level),{
+    ...original,presentation:{...original.presentation,available:false},
+  });
+  await admin();
+  await rpc('ecosort_game_admin_save',mode,{general:{available:true}});
+  await anon();
+  assert.deepEqual(await rpc('ecosort_campaign_presentation'),{
+    schema:1,modes:enabledModes,levels:{'wc-sorting-basics':presentation},
+  });
+  assert.deepEqual(await rpc('ecosort_campaign_config',level),original);
+}
 await db.exec('reset role');
 await run("update ecosort_private.level_releases set rules=$1 where level_id='wc-sorting-basics' and version=2",
   [JSON.stringify({configuredItems:['unpublished-fixture']})]);

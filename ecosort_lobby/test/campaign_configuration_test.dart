@@ -1,13 +1,62 @@
 import 'dart:math';
 
 import 'package:ecosort/data/campaign_configuration.dart';
+import 'package:ecosort/data/mock_lobby_repository.dart';
 import 'package:ecosort/data/mock_waste_catcher_levels.dart';
 import 'package:ecosort/maze/maze_levels.dart';
+import 'package:ecosort/models/lobby_data.dart';
 import 'package:ecosort/quiz/quiz_levels.dart';
 import 'package:ecosort/quiz/quiz_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('campaign mode availability blocks launches and recommendations', () async {
+    final repo = MockLobbyRepository(levelPresentation: {}, modeAvailability: {});
+    final initial = await repo.loadLobby();
+    final legacy = CampaignPresentation.parse({
+      'schema': 1,
+      'levels': <String, Object?>{},
+    });
+    expect(legacy.modeAvailability, isEmpty);
+
+    for (final mode in GameMode.values) {
+      final presentation = CampaignPresentation.parse({
+        'schema': 1,
+        'levels': <String, Object?>{},
+        'modes': {mode.name: false},
+      });
+      expect(
+        repo.replaceLevelPresentation(
+          presentation.levels,
+          modes: presentation.modeAvailability,
+        ),
+        isTrue,
+      );
+      final lobby = await repo.loadLobby();
+      final disabled = lobby.mode(mode);
+      expect(disabled.available, isFalse);
+      expect(disabled.launch, isNull);
+      expect(disabled.launchLevel(disabled.levels.first), isNull);
+      expect(disabled.stars, initial.mode(mode).stars);
+      expect(lobby.recommendation?.mode.game.mode, isNot(mode));
+      expect(lobby.modes.where((entry) => entry.available), hasLength(2));
+    }
+
+    final reenabled = CampaignPresentation.parse({
+      'schema': 1,
+      'levels': <String, Object?>{},
+      'modes': {'quiz': true},
+    });
+    expect(
+      repo.replaceLevelPresentation(
+        reenabled.levels,
+        modes: reenabled.modeAvailability,
+      ),
+      isTrue,
+    );
+    expect((await repo.loadLobby()).mode(GameMode.quiz).launch, isNotNull);
+  });
+
   test('a published Catcher configuration applies on a new level instance', () {
     final original = mockWasteCatcherLevels.first.settings!;
     final config = CampaignConfiguration.parse(

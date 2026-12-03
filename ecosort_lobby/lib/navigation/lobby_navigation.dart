@@ -263,7 +263,7 @@ class LobbyNavigation {
 
   void openStation(ModeProgress mode) {
     if (_blockedByMaintenance()) return;
-    if (mode.game.mode == GameMode.catcher) {
+    if (mode.game.mode == GameMode.catcher && mode.available) {
       _openWasteCatcher(mode);
       return;
     }
