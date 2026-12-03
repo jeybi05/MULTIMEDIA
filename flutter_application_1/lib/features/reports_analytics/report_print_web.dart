@@ -1,18 +1,21 @@
 import 'dart:convert';
 import 'dart:js_interop';
+import 'dart:typed_data';
 
 import 'package:web/web.dart' as web;
 
-bool printReportPage() {
-  web.window.print();
-  return true;
-}
+bool downloadAnalyticsCsv(String filename, String csv) =>
+    _downloadFile(filename, '\uFEFF$csv'.toJS, 'text/csv;charset=utf-8');
 
-bool downloadAnalyticsCsv(String filename, String csv) {
-  final blob = web.Blob(
-    ['\uFEFF$csv'.toJS].toJS,
-    web.BlobPropertyBag(type: 'text/csv;charset=utf-8'),
-  );
+bool downloadSpreadsheetWorkbook(String filename, Uint8List bytes) =>
+    _downloadFile(
+      filename,
+      bytes.toJS,
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    );
+
+bool _downloadFile(String filename, JSAny content, String type) {
+  final blob = web.Blob([content].toJS, web.BlobPropertyBag(type: type));
   final url = web.URL.createObjectURL(blob);
   final link = web.HTMLAnchorElement()
     ..href = url
@@ -40,13 +43,15 @@ bool printAnalyticsTable(
     <!doctype html><html lang="en"><meta charset="utf-8">
     <title>${escape.convert(title)}</title>
     <style>
-      @page {size: landscape; margin: 15mm}
-      body {font: 11pt system-ui; color: #102a22}
+      @page {size: landscape; margin: 12mm}
+      body {font: 9pt system-ui; color: #102a22}
       h1 {font-size: 19pt}
-      table {border-collapse: collapse; width: 100%}
+      p {white-space: pre-wrap; overflow-wrap: anywhere}
+      table {border-collapse: collapse; width: 100%; table-layout: auto}
       thead {display: table-header-group}
-      tr {break-inside: avoid}
-      td, th {border: 1px solid #bac9c0; padding: 5px; text-align: left; overflow-wrap: anywhere}
+      tr {break-inside: avoid; page-break-inside: avoid}
+      td, th {border: 1px solid #bac9c0; padding: 4px; text-align: left; vertical-align: top; overflow-wrap: anywhere}
+      th {background: #edf7f0}
     </style>
     <h1>${escape.convert(title)}</h1><p>${escape.convert(metadata)}</p>
     <table><thead><tr>${columns.map((cell) => '<th>${escape.convert(cell)}</th>').join()}</tr></thead>
@@ -58,8 +63,9 @@ bool printAnalyticsTable(
     ..srcdoc = html.toJS;
   frame.style
     ..position = 'fixed'
-    ..width = '0'
-    ..height = '0'
+    ..left = '-100vw'
+    ..width = '100vw'
+    ..height = '100vh'
     ..border = '0';
   frame.addEventListener(
     'load',

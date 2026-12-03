@@ -8,13 +8,15 @@ class _QuizQuestionEditor extends StatefulWidget {
     required this.waste,
     required this.onSave,
     required this.initialTab,
+    this.database,
   });
   final _GameJson initial;
   final bool existing;
   final _CampaignStore? campaign;
   final _WasteLibrary? waste;
   final int initialTab;
-  final Future<String?> Function(_GameJson) onSave;
+  final Future<String?> Function(_GameJson, _EducationArtwork?) onSave;
+  final SupabaseClient? database;
 
   @override
   State<_QuizQuestionEditor> createState() => _QuizQuestionEditorState();
@@ -45,6 +47,7 @@ class _QuizQuestionEditorState extends State<_QuizQuestionEditor> {
   late var _tab = widget.initialTab;
   var _busy = false;
   String? _error;
+  _EducationArtwork? _artwork;
   String get _kind => _quizText(_draft, 'kind');
   Map<String, _WasteItem> get _specimens => widget.waste?.items ?? const {};
   static final _mazeMaterials = Map.of(_wasteMaterials)..remove('other');
@@ -196,7 +199,7 @@ class _QuizQuestionEditorState extends State<_QuizQuestionEditor> {
           ? task['answer']
           : _draft['tag'],
       'levelIds': _limitLevels ? (_levels.toList()..sort()) : null,
-    });
+    }, _artwork);
     if (!mounted) return;
     if (error == null) {
       Navigator.pop(context);
@@ -332,7 +335,16 @@ class _QuizQuestionEditorState extends State<_QuizQuestionEditor> {
       _wasteDifficulties,
       (value) => setState(() => _draft['difficulty'] = value),
     ),
-    _field('image', 'Image URL or bundled asset path'),
+    if (widget.database case final database?)
+      _EducationArtworkField(
+        client: database,
+        role: _EducationArtworkRole.question,
+        current: _quizText(_draft, 'image'),
+        staged: _artwork,
+        enabled: !_busy,
+        onChange: (artwork) => setState(() => _artwork = artwork),
+      ),
+    if (_artwork == null) _field('image', 'Image URL or bundled asset path'),
     _field('explanation', 'Answer explanation', lines: 2),
     _field('reference', 'Educational reference'),
   ];

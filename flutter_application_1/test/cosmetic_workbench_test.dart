@@ -33,6 +33,35 @@ Future<Uint8List> _image(int width, int height, {bool alpha = false}) async {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  test('educational artwork fits a landscape scene and a square thumbnail', () async {
+    final photo = await _image(480, 300);
+    final scene = await processCosmeticImage(
+      photo, CosmeticMode.banner, educationalScene: true, cropRatio: 2,
+    );
+    final thumbnail = await processCosmeticImage(
+      photo, CosmeticMode.banner, educationalScene: true,
+      thumbnail: true, cropRatio: 1,
+    );
+    expect(scene.size.width, scene.size.height * 2);
+    expect(thumbnail.size.width, thumbnail.size.height);
+    expect(scene.transparency, isFalse);
+    expect(scene.bytes.length, lessThanOrEqualTo(cosmeticOutputLimit));
+    for (final (file, mime) in [
+      ('category-biodegradable.jpg', 'image/jpeg'),
+      ('banana.webp', 'image/webp'),
+    ]) {
+      final bytes = await File('assets/expedition/games/waste/$file').readAsBytes();
+      final artwork = await processCosmeticImage(
+        bytes, CosmeticMode.banner, educationalScene: true, cropRatio: 2,
+      );
+      expect(artwork.source.mimeType, mime);
+      expect(artwork.bytes, isNotEmpty);
+    }
+    expect(
+      processCosmeticImage(Uint8List(12), CosmeticMode.banner, educationalScene: true),
+      throwsFormatException,
+    );
+  });
 
   test('publication output preserves source coverage and bakes optional focal zoom', () async {
     final source = await _image(640, 880);

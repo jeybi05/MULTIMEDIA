@@ -118,8 +118,9 @@ extension _QuizBankData on _AdminDashboardState {
     _CampaignStore? campaign,
     _WasteLibrary? waste,
     _GameJson candidate,
-    _GameJson? original,
-  ) async {
+    _GameJson? original, {
+    _EducationArtwork? artwork,
+  }) async {
     if (_savingQuiz || !bank.canEdit) return 'Editing is unavailable.';
     final id = _quizText(candidate, 'id');
     if (!RegExp(r'^[a-z0-9][a-z0-9_-]{0,79}$').hasMatch(id) ||
@@ -132,7 +133,12 @@ extension _QuizBankData on _AdminDashboardState {
     _update(() => _savingQuiz = true);
     try {
       if (candidate['status'] == 'Published') {
-        final error = await _validateQuizRecord(candidate, campaign, waste);
+        final error = await _validateQuizRecord(
+          candidate,
+          campaign,
+          waste,
+          hasPreparedImage: artwork != null,
+        );
         if (error != null) return error;
       }
       if (!mounted) return 'The console was closed.';
@@ -186,6 +192,13 @@ extension _QuizBankData on _AdminDashboardState {
       final endpoint = _quizEndpoint;
       final supabase = widget.supabase;
       if (supabase != null) {
+        if (artwork != null) {
+          try {
+            publication['image'] = await artwork.upload(supabase);
+          } on Exception {
+            return 'The image could not be uploaded. Try saving again.';
+          }
+        }
         await supabase
             .rpc(
               'ecosort_quiz_save',
@@ -239,8 +252,9 @@ extension _QuizBankData on _AdminDashboardState {
 Future<String?> _validateQuizRecord(
   _GameJson record,
   _CampaignStore? campaign,
-  _WasteLibrary? waste,
-) async {
+  _WasteLibrary? waste, {
+  bool hasPreparedImage = false,
+}) async {
   final kind = _quizText(record, 'kind');
   final task = _gameObject(record['task']);
   final options = _quizOptions(task['options']);
@@ -254,10 +268,12 @@ Future<String?> _validateQuizRecord(
       _quizText(record, 'explanation').isEmpty) {
     return 'Select a supported format, topic, and difficulty, and enter an explanation.';
   }
-  if (image.isNotEmpty && !await _verifyWasteImage(image)) {
+  if (!hasPreparedImage &&
+      image.isNotEmpty &&
+      !await _verifyWasteImage(image)) {
     return 'Provide a supported question image.';
   }
-  if (kind == 'visual' && image.isEmpty && !specimen) {
+  if (kind == 'visual' && image.isEmpty && !specimen && !hasPreparedImage) {
     return 'Select a published specimen with an image or provide question artwork.';
   }
   if (kind == 'material' && !specimen) {

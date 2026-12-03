@@ -181,6 +181,7 @@ void main() {
       var rejectCredentials = false;
       var bankRequests = 0;
       var signInRequests = 0;
+      var playerOnline = true;
       final reportRequests = <Map<String, Object?>>[];
       final learningRequests = <Map<String, Object?>>[];
       Map<String, dynamic>? workbenchRequest;
@@ -249,7 +250,15 @@ void main() {
                 ['2026-11-30 12:00:00', 'purchase', 'Shop', -12],
               ],
               'economyTrend' => [
-                ['2026-11-30', 50, 12, 1, 5, 0],
+                for (var day = 1; day <= 50; day++)
+                  [
+                    DateTime.utc(2026, 10, day).toIso8601String().substring(0, 10),
+                    day * 100000,
+                    day * 70000,
+                    1,
+                    5,
+                    0,
+                  ],
               ],
               'cosmetics' => [
                 ['Explorer badge', 1, 12],
@@ -403,12 +412,16 @@ void main() {
                 request,
               ),
               '/rest/v1/rpc/ecosort_players_admin_roster' => {
-                'players': [connectedPlayer()],
+                'players': [
+                  {...connectedPlayer(), 'online': playerOnline},
+                  if (playerOnline) {...connectedPlayer(), 'online': true},
+                ],
                 'canExport': true,
               },
               '/rest/v1/rpc/ecosort_admin_dashboard' => {
                 'summary': {
                   'totalRegisteredPlayers': 1,
+                  'activePlayers': 1,
                   'onlineQuizAttempts': 2,
                 },
                 'charts': {
@@ -689,6 +702,17 @@ void main() {
       await tester.tap(submit);
       await tester.pumpAndSettle();
       expect(find.text('Dashboard player registration'), findsOneWidget);
+      Finder dashboardMetric(String name, String value) => find.descendant(
+        of: find.byKey(ValueKey('dashboard-summary-$name')),
+        matching: find.text(value),
+      );
+      expect(dashboardMetric('onlineNow', '1'), findsOneWidget);
+      expect(dashboardMetric('activePlayers', '1'), findsOneWidget);
+      playerOnline = false;
+      await tester.pump(const Duration(seconds: 20));
+      await tester.pumpAndSettle();
+      expect(dashboardMetric('onlineNow', '0'), findsOneWidget);
+      expect(dashboardMetric('activePlayers', '1'), findsOneWidget);
       expect(
         find.bySemanticsIdentifier('dashboard-chart-point-0'),
         findsOneWidget,
@@ -705,6 +729,14 @@ void main() {
       expect(find.text('Dashboard player registration'), findsOneWidget);
       await _openAdminModule(tester, 'quiz');
       expect(find.text('A live Supabase question.'), findsOneWidget);
+      final addQuiz = find.text('Add Question').first;
+      await tester.ensureVisible(addQuiz);
+      await tester.tap(addQuiz);
+      await tester.pumpAndSettle();
+      expect(find.text('Question artwork'), findsOneWidget);
+      expect(find.text('Upload image'), findsOneWidget);
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
       expect(bankRequests, greaterThanOrEqualTo(3));
       await _openAdminModule(tester, 'players');
       expect(find.text('Supabase Player'), findsOneWidget);
@@ -754,6 +786,8 @@ void main() {
       await tester.tap(find.text('Close'));
       await tester.pumpAndSettle();
       await _openAdminModule(tester, 'players', section: 'Account Management');
+      expect(find.text('Loaded roster distribution'), findsOneWidget);
+      expect(find.byKey(const ValueKey('players-chart-period')), findsOneWidget);
       await tester.ensureVisible(find.text('Supabase Player'));
       await tester.tap(find.text('Supabase Player'));
       await tester.pumpAndSettle();
@@ -783,6 +817,8 @@ void main() {
       await tester.ensureVisible(edit);
       await tester.tap(edit);
       await tester.pumpAndSettle();
+      expect(find.text('Specimen artwork'), findsOneWidget);
+      expect(find.text('Replace image'), findsOneWidget);
       const guidance = 'Use the designated compost container.';
       await tester.enterText(
         find.widgetWithText(TextFormField, 'Disposal instructions'),
@@ -836,6 +872,8 @@ void main() {
       await tester.ensureVisible(find.text('Export'));
       await tester.tap(find.text('Export'));
       await tester.pumpAndSettle();
+      await tester.tap(find.text('CSV (.csv)'));
+      await tester.pumpAndSettle();
       expect(reportRequests.sublist(reportRequests.length - 2), [
         {
           'dataset': 'games',
@@ -859,6 +897,14 @@ void main() {
           contains('Eco Quiz'),
           isNot(contains('player@example.test')),
         ),
+      );
+      final print = find.text('Print Report');
+      await tester.ensureVisible(print);
+      await tester.tap(print);
+      await tester.pumpAndSettle();
+      expect(
+        reportRequests.reversed.take(2).map((request) => request['page_offset']),
+        [50, 0],
       );
       await tester.ensureVisible(find.text('Level Performance'));
       await tester.tap(find.text('Level Performance'));
@@ -895,6 +941,23 @@ void main() {
         expect(reportRequests.last['dataset'], view);
         expect(find.text(content), findsOneWidget);
         expect(find.text('EcoCoins Issued'), findsNothing);
+        if (view == 'economyTrend') {
+          for (final width in [820.0, 450.0]) {
+            tester.view.physicalSize = Size(width, 900);
+            await tester.pumpAndSettle();
+            await tester.ensureVisible(find.text(content));
+            expect(tester.takeException(), isNull);
+          }
+          tester.view.physicalSize = const Size(1280, 900);
+          await tester.pumpAndSettle();
+        }
+        await tester.ensureVisible(find.text('Export'));
+        await tester.tap(find.text('Export'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('CSV (.csv)'));
+        await tester.pumpAndSettle();
+        expect(reportRequests.last['dataset'], view);
+        expect(reportCsv, isNot(contains('Confirmed Transactions')));
       }
       final otherReports = find.byTooltip('Other reports');
       await tester.ensureVisible(otherReports);
@@ -949,6 +1012,19 @@ void main() {
       await tester.pumpAndSettle();
       expect(publishedPolicy, containsPair('minimumAttempts', 7));
       expect(find.textContaining('Published revision 2'), findsOneWidget);
+      await _openAdminModule(tester, 'waste', section: 'Categories');
+      for (final (index, name) in [
+        'Biodegradable', 'Recyclable', 'Residual', 'Special Waste',
+      ].indexed) {
+        final edit = find.widgetWithText(OutlinedButton, 'Edit Guidance').at(index);
+        await tester.ensureVisible(edit);
+        await tester.tap(edit);
+        await tester.pumpAndSettle();
+        expect(find.text('Edit $name guidance'), findsOneWidget);
+        expect(find.text('Upload artwork'), findsOneWidget);
+        await tester.tap(find.text('Cancel'));
+        await tester.pumpAndSettle();
+      }
       await _openAdminModule(tester, 'waste');
       expect(find.text('Published catalog v1'), findsOneWidget);
       final add = find.text('Add Waste Item');
@@ -1368,6 +1444,17 @@ void main() {
       addTearDown(tester.view.resetDevicePixelRatio);
 
       final requests = <Uri>[];
+      String? reportCsv;
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'Clipboard.setData') {
+          reportCsv = (call.arguments as Map)['text'] as String;
+        }
+        return null;
+      });
+      addTearDown(
+        () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+      );
       final client = MockClient((request) async {
         requests.add(request.url);
         if (requests.length == 3) return http.Response('', 503);
@@ -1479,6 +1566,20 @@ void main() {
       );
       expect(find.text('Player account created'), findsNothing);
 
+      final generate = find.text('Generate Report');
+      await tester.ensureVisible(generate);
+      await tester.tap(generate);
+      await tester.pumpAndSettle();
+      expect(find.text('Export Dashboard Report'), findsOneWidget);
+      expect(find.text('Excel (.xlsx)'), findsOneWidget);
+      await tester.tap(find.text('CSV (.csv)'));
+      await tester.pumpAndSettle();
+      final today = requests.last.queryParameters['from'];
+      expect(reportCsv, contains('"Date range","$today to $today (Local time)"'));
+      expect(reportCsv, contains('"New Players","0","Selected reporting period"'));
+      expect(reportCsv, contains('"Total Registered Players","27","All registered accounts"'));
+      expect(reportCsv, isNot(contains('"Online Now"')));
+      await tester.ensureVisible(find.text('Refresh data'));
       await tester.tap(find.text('Refresh data'));
       await tester.pumpAndSettle();
       expect(requests, hasLength(3));
@@ -1975,7 +2076,9 @@ void main() {
     await tester.ensureVisible(find.text('Export'));
     await tester.tap(find.text('Export'));
     await tester.pumpAndSettle();
-    expect(find.text('Analytics CSV copied to clipboard.'), findsOneWidget);
+    await tester.tap(find.text('CSV (.csv)'));
+    await tester.pumpAndSettle();
+    expect(find.text('Report CSV copied to clipboard.'), findsOneWidget);
     await tester.pump(const Duration(seconds: 5));
     await tester.pumpAndSettle();
 
@@ -1984,7 +2087,9 @@ void main() {
     expect(find.text('Celebrate steady learning progress.'), findsOneWidget);
     await tester.tap(find.text('Export'));
     await tester.pumpAndSettle();
-    expect(find.text('Leaderboard CSV copied to clipboard.'), findsOneWidget);
+    await tester.tap(find.text('CSV (.csv)'));
+    await tester.pumpAndSettle();
+    expect(find.text('Report CSV copied to clipboard.'), findsOneWidget);
   });
 
   testWidgets(
@@ -2300,7 +2405,17 @@ void main() {
       await _openAdminModule(tester, 'players');
 
       expect(find.text('Player directory'), findsOneWidget);
-      await tester.ensureVisible(find.byTooltip('View Lucas Martin'));
+      expect(find.text('Registered players'), findsOneWidget);
+      expect(find.text('Players online now'), findsOneWidget);
+      for (final removed in [
+        'New registrations',
+        'Online quiz participants',
+        'Player activity trend',
+        'Loaded roster distribution',
+        'Online quiz results',
+      ]) {
+        expect(find.text(removed), findsNothing);
+      }
       expect(find.byTooltip('View Lucas Martin').hitTestable(), findsOneWidget);
       for (final heading in [
         'Player',
@@ -2507,6 +2622,11 @@ void main() {
                 'username': 'recent',
                 'email': 'recent@example.test',
                 'status': 'active',
+                'emailVerified': true,
+                'rank': 'Explorer',
+                'xp': 0,
+                'online': true,
+                'lastActiveAt': '2026-12-03T13:15:00+08:00',
                 'registeredAt': DateTime.now().toUtc().toIso8601String(),
               },
               {
@@ -2557,11 +2677,22 @@ void main() {
       await tester.tap(find.text('Registered in last 30 days'));
       await tester.pumpAndSettle();
       expect(find.text('Older Explorer'), findsNothing);
-      final export = find.text('Export CSV');
+      final export = find.text('Export');
       await tester.ensureVisible(export);
       await tester.tap(export);
       await tester.pumpAndSettle();
+      expect(find.text('Export players'), findsOneWidget);
+      expect(find.text('1 matching player'), findsOneWidget);
+      expect(exported, isNull);
+      expect(find.text('Excel (.xlsx)'), findsOneWidget);
+      await tester.tap(find.text('CSV (.csv)'));
+      await tester.pumpAndSettle();
       expect(exported, contains("'=Recent Explorer"));
+      expect(exported, contains('"Rank","XP","Presence"'));
+      expect(exported, contains('"Explorer","0","Online"'));
+      expect(exported, contains('2026-12-03T05:15:00.000Z'));
+      expect(exported, isNot(contains('recent@example.test')));
+      expect(exported, isNot(contains('Quiz Attempts')));
       expect(exported, isNot(contains('Older Explorer')));
       expect(
         find.text('Filtered player CSV copied to clipboard.'),
@@ -2574,10 +2705,24 @@ void main() {
       rejectCopy = true;
       await tester.tap(export);
       await tester.pumpAndSettle();
+      await tester.tap(find.text('CSV (.csv)'));
+      await tester.pumpAndSettle();
       expect(
         find.text('Could not copy Filtered player CSV. Try again.'),
         findsOneWidget,
       );
+
+      rejectCopy = false;
+      await _openAdminModule(tester, 'players', section: 'Account Management');
+      await tester.ensureVisible(export);
+      await tester.tap(export);
+      await tester.pumpAndSettle();
+      expect(find.text('Export player accounts'), findsOneWidget);
+      await tester.tap(find.text('CSV (.csv)'));
+      await tester.pumpAndSettle();
+      expect(exported, contains('"Email Address","Account Status","Email Verification Status"'));
+      expect(exported, contains('"recent@example.test","Enabled","Verified"'));
+      expect(exported, isNot(contains('"XP"')));
     },
   );
 
@@ -2644,7 +2789,7 @@ void main() {
       await _openAdminModule(tester, 'players');
       expect(find.text('Lucas Martin'), findsNothing);
       final export = find.ancestor(
-        of: find.text('Export CSV'),
+        of: find.text('Export'),
         matching: find.byWidgetPredicate((widget) => widget is OutlinedButton),
       );
       expect(tester.widget<OutlinedButton>(export).onPressed, isNull);

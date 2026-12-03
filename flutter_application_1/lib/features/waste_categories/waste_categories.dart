@@ -1,5 +1,15 @@
 part of '../../main.dart';
 
+String _categoryBundledArt(String id) =>
+    'assets/expedition/games/waste/category-$id.jpg';
+
+String? _categoryArtworkUrl(SupabaseClient? client, Object? path) =>
+    client != null &&
+        path is String &&
+        RegExp(r'^[0-9a-f-]{36}/[0-9a-f-]{36}\.(png|jpg|webp)$').hasMatch(path)
+    ? client.storage.from('waste-catalog-images').getPublicUrl(path)
+    : null;
+
 class _WasteCategory {
   const _WasteCategory({
     required this.name,
@@ -101,26 +111,76 @@ extension _WasteCategoriesPage on _AdminDashboardState {
       if (library == null) {
         return const Text('The waste categories could not be loaded.');
       }
-      return _wasteCategoryPage(library);
+      final database = _wasteDatabase;
+      if (database == null) return _wasteCategoryPage(library);
+      return FutureBuilder<_GameJson?>(
+        future: _categoryGuidance ??= _loadArchiveContent(
+          database,
+          _ArchiveKind.classification,
+        ),
+        builder: (context, feed) => _wasteCategoryPage(
+          library,
+          guidance: feed.data,
+          loading: feed.connectionState == ConnectionState.waiting,
+        ),
+      );
     },
   );
 
-  Widget _wasteCategoryPage(_WasteLibrary library) {
+  Widget _wasteCategoryPage(
+    _WasteLibrary library, {
+    _GameJson? guidance,
+    bool loading = false,
+  }) {
     final categories = [
       for (final base in _wasteCategoryCatalog.categories)
         base.copyWith(
-          description: library.categories[base.id]?['description'] as String?,
-          examples: library.categories[base.id]?['examples'] as String?,
-          preparation: library.categories[base.id]?['preparation'] as String?,
+          description:
+              _gameObject(
+                    guidance?[base.id] ?? library.categories[base.id],
+                  )['description']
+                  as String?,
+          examples:
+              _gameObject(
+                    guidance?[base.id] ?? library.categories[base.id],
+                  )['examples']
+                  as String?,
+          preparation:
+              _gameObject(
+                    guidance?[base.id] ?? library.categories[base.id],
+                  )['preparation']
+                  as String?,
           artwork:
+              _categoryArtworkUrl(
+                _wasteDatabase,
+                _gameObject(guidance?[base.id])['thumbnail'],
+              ) ??
               library.categories[base.id]?['artwork'] as String? ??
-              'assets/expedition/games/waste/category-${base.id}.jpg',
+              _categoryBundledArt(base.id),
         ),
     ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const _WasteCategoryHeader(),
+        if (guidance != null)
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton.icon(
+              onPressed: () => _update(_reloadWaste),
+              icon: const Icon(Icons.refresh),
+              label: const Text('Refresh classifications'),
+            ),
+          ),
+        if (_wasteDatabase != null && guidance == null)
+          if (loading)
+            const LinearProgressIndicator()
+          else
+            TextButton.icon(
+              onPressed: () => _update(() => _categoryGuidance = null),
+              icon: const Icon(Icons.refresh),
+              label: const Text('Published guidance unavailable. Retry'),
+            ),
         const SizedBox(height: 22),
         _AdminBalancedGrid(
           desktopWidth: 1060,
@@ -129,22 +189,74 @@ extension _WasteCategoriesPage on _AdminDashboardState {
             for (final category in categories)
               _WasteCategoryCard(
                 category: category,
-                activeItems: library.items.values
-                    .where(
-                      (item) => item.category == category.name && item.active,
-                    )
+                activeItems: library.published
+                    .where((item) => item.category == category.name)
                     .length,
                 onViewItems: () => _viewCategoryItems(category),
-                onEdit: library.canEdit && _wasteDatabase == null && !_savingWaste
-                    ? () => _editWasteCategory(library, category)
+                onEdit:
+                    library.canEdit &&
+                        !_savingWaste &&
+                        (_wasteDatabase == null || guidance != null)
+                    ? () => _wasteDatabase == null
+                          ? _editWasteCategory(library, category)
+                          : _editPublishedCategory(
+                              category,
+                              _gameObject(guidance?[category.id]),
+                            )
                     : null,
               ),
           ],
         ),
         const SizedBox(height: 18),
         _categoryReferenceTable(categories),
+        const SizedBox(height: 16),
+        Text(
+          'Maze material destinations',
+          style: _adminTheme.textTheme.titleLarge,
+        ),
+        const SizedBox(height: 8),
+        const Text(
+          'Maze sorts eligible specimens by material. Waste Catcher uses the four waste categories above.',
+        ),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final key in ['paper', 'organic', 'plastic', 'glass', 'metal'])
+              Chip(label: Text(_wasteMaterials[key]!)),
+          ],
+        ),
       ],
     );
+  }
+
+  Future<void> _editPublishedCategory(
+    _WasteCategory category,
+    _GameJson saved,
+  ) async {
+    final published = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => _ArchiveContentEditor(
+        client: _wasteDatabase!,
+        kind: _ArchiveKind.classification,
+        id: category.id,
+        title: 'Edit ${category.name} guidance',
+        values: {
+          'description': category.description,
+          'examples': category.examples,
+          'preparation': category.preparation,
+          if (!saved.containsKey('preparation'))
+            '_bundledPreparation': category.preparation,
+          ...saved,
+        },
+      ),
+    );
+    if (mounted && published == true) {
+      _update(() => _categoryGuidance = null);
+      _wasteMessage('Category guidance published.');
+    }
   }
 
   Widget _categoryReferenceTable(List<_WasteCategory> categories) {
@@ -298,6 +410,27 @@ extension _WasteCategoriesPage on _AdminDashboardState {
   }
 }
 
+class _CategoryThumbnail extends StatelessWidget {
+  const _CategoryThumbnail({required this.category});
+  final _WasteCategory category;
+
+  @override
+  Widget build(BuildContext context) => SizedBox.square(
+    dimension: 42,
+    child: ClipRRect(
+      borderRadius: BorderRadius.circular(8),
+      child: category.artwork.startsWith('https://')
+          ? Image.network(
+              category.artwork,
+              fit: BoxFit.contain,
+              errorBuilder: (_, _, _) =>
+                  _WasteThumbnail(path: _categoryBundledArt(category.id)),
+            )
+          : _WasteThumbnail(path: category.artwork),
+    ),
+  );
+}
+
 class _WasteCategoryHeader extends StatelessWidget {
   const _WasteCategoryHeader();
 
@@ -347,7 +480,7 @@ class _WasteCategoryCard extends StatelessWidget {
             child: Row(
               children: [
                 if (category.artwork.isNotEmpty)
-                  _WasteThumbnail(path: category.artwork)
+                  _CategoryThumbnail(category: category)
                 else
                   Icon(Icons.circle, size: 9, color: category.color),
                 const SizedBox(width: 7),

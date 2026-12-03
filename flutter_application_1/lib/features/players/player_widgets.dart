@@ -134,7 +134,7 @@ extension _PlayerManagementPage on _AdminDashboardState {
           accounts ? _PlayerScene.accounts : _PlayerScene.directory,
         ),
         if (roster != null) _playerSummary(roster.players, accounts: accounts),
-        if (roster != null)
+        if (accounts && roster != null)
           _PlayerRosterAnalytics(
             key: ValueKey(accounts),
             players: roster.players,
@@ -151,7 +151,7 @@ extension _PlayerManagementPage on _AdminDashboardState {
           refresh: refresh,
           hasService: service != null,
           export: roster?.canExport == true && players.isNotEmpty
-              ? () => _exportPlayersCsv(players)
+              ? () => _showPlayerExport(players, accounts: accounts)
               : null,
           hasRegistration:
               roster?.players.any(
@@ -314,10 +314,6 @@ extension _PlayerManagementPage on _AdminDashboardState {
       );
 
   Widget _playerSummary(List<_Player> players, {required bool accounts}) {
-    final countedActivity = players.where(
-      (player) => player.quizAttempts != null,
-    );
-    final dated = players.where((player) => player.registrationDate != null);
     final enabled = players
         .where((player) => player.status == _PlayerStatus.active)
         .length;
@@ -359,30 +355,6 @@ extension _PlayerManagementPage on _AdminDashboardState {
             ),
             'Refreshes every 20 seconds',
             Icons.sensors_rounded,
-          ),
-          (
-            'New registrations',
-            count(
-              dated.isNotEmpty,
-              dated
-                  .where(
-                    (player) => _playerWithin30Days(player.registrationDate),
-                  )
-                  .length,
-            ),
-            'Registration date · last 30 days',
-            Icons.person_add_alt_1_outlined,
-          ),
-          (
-            'Online quiz participants',
-            count(
-              countedActivity.isNotEmpty,
-              countedActivity
-                  .where((player) => player.quizAttempts! > 0)
-                  .length,
-            ),
-            'At least one submitted pilot answer',
-            Icons.quiz_outlined,
           ),
         ],
       ],
@@ -530,11 +502,15 @@ extension _PlayerManagementPage on _AdminDashboardState {
                   label: const Text('Refresh'),
                 ),
               Tooltip(
-                message: 'Copy all matching authorized rows across pages',
+                message: 'Export all matching players as Excel or CSV',
                 child: OutlinedButton.icon(
                   onPressed: export,
-                  icon: const Icon(Icons.file_download_outlined, size: 18),
-                  label: const Text('Export CSV'),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: _playerJade,
+                    backgroundColor: _playerJade.withValues(alpha: .06),
+                  ),
+                  icon: const Icon(Icons.download_rounded, size: 18),
+                  label: const Text('Export'),
                 ),
               ),
               FilterChip(
@@ -933,41 +909,130 @@ extension _PlayerManagementPage on _AdminDashboardState {
     _playerPage = 0;
   });
 
-  Future<void> _exportPlayersCsv(List<_Player> players) async {
-    const excluded = {_PlayerColumn.avatar, _PlayerColumn.actions};
-    final useQuizAttempts = _playersService?.supabase != null;
-    const accountColumns = [
-      _PlayerColumn.id,
-      _PlayerColumn.fullName,
-      _PlayerColumn.username,
-      _PlayerColumn.email,
-      _PlayerColumn.status,
-      _PlayerColumn.registered,
-      _PlayerColumn.lastActive,
-      _PlayerColumn.quizAttempts,
+  Future<void> _showPlayerExport(
+    List<_Player> players, {
+    required bool accounts,
+  }) => _showAdminExportDialog(
+    context,
+    title: accounts ? 'Export player accounts' : 'Export players',
+    summary: '${_formatReportNumber(players.length)} '
+        '${players.length == 1 ? 'matching player' : 'matching players'}',
+    description:
+        'Exports all matching rows across pages. Choose Excel for a formatted report or CSV for raw data.',
+    export: ({required workbook}) => unawaited(
+      _exportPlayers(players, accounts: accounts, workbook: workbook),
+    ),
+  );
+
+  Future<void> _exportPlayers(
+    List<_Player> players, {
+    required bool accounts,
+    required bool workbook,
+  }) async {
+    final headers = [
+      'Player ID',
+      'Player Name',
+      'Username',
+      if (accounts) ...[
+        'Email Address',
+        'Account Status',
+        'Email Verification Status',
+      ] else ...[
+        'Rank',
+        'XP',
+        'Presence',
+      ],
+      'Registration Date',
+      'Last Activity (UTC)',
     ];
-    final columns = useQuizAttempts
-        ? accountColumns
-        : _PlayerColumn.values.where(
-            (column) =>
-                !excluded.contains(column) &&
-                (useQuizAttempts
-                    ? column != _PlayerColumn.gamesPlayed
-                    : column != _PlayerColumn.quizAttempts),
-          );
-    final rows = [
-      columns.map((column) => column.label),
+    final rows = <List<Object?>>[
       for (final player in players)
-        columns.map(
-          (column) => column == _PlayerColumn.lastActive
-              ? player.lastActive?.toUtc().toIso8601String() ?? ''
-              : column.value(player) == null
-              ? ''
-              : _playerCellValue(column, player),
-        ),
+        [
+          player.id,
+          player.name,
+          player.username,
+          if (accounts) ...[
+            player.email,
+            player.status == _PlayerStatus.unknown ? null : player.status.label,
+            switch (player.emailVerified) {
+              true => 'Verified',
+              false => 'Pending',
+              null => null,
+            },
+          ] else ...[
+            player.rank,
+            player.xp,
+            player.online == null ? null : player.presenceLabel,
+          ],
+          player.registrationDate,
+          player.lastActive,
+        ],
     ];
-    await _copyPlayerText(context, _playerCsv(rows), 'Filtered player CSV');
+    final generatedAt = DateTime.now().toUtc();
+    final type = accounts ? 'account-management' : 'all-players';
+    final extension = workbook ? 'xlsx' : 'csv';
+    final filename = 'ecosort-$type-${_dashboardDate(generatedAt)}.$extension';
+    if (workbook) {
+      final sheet = accounts ? 'Account Management' : 'All Players';
+      final filters = [
+        if (_playerQuery.isNotEmpty) 'search = $_playerQuery',
+        if (_playerStatusFilter case final status?) 'status = ${status.label}',
+        if (_playerOnlineOnly) 'online only',
+      ].join(' · ');
+      try {
+        final bytes = buildAdminExportWorkbook(
+          worksheet: sheet,
+          title: 'EcoSort | $sheet',
+          generatedAt: generatedAt,
+          headers: headers,
+          rows: rows,
+          dateOnlyColumns: const {6},
+          reportContext: _playerRecentRegistrations
+              ? 'Registration scope: last 30 days (UTC)'
+              : 'Registration scope: all time (UTC)',
+          reportFilters: 'Applied filters: ${filters.isEmpty ? 'None' : filters}',
+        );
+        _showPlayerDownloadNotice(
+          downloadSpreadsheetWorkbook(filename, bytes)
+              ? 'Excel download started. $filename'
+              : 'Open Web Admin in a browser to download Excel.',
+        );
+      } on Exception {
+        _showPlayerDownloadNotice(
+          'Could not download the Excel report. Try again or export as CSV.',
+        );
+      }
+      return;
+    }
+
+    final csv = _playerCsv([
+      headers,
+      for (final row in rows)
+        [
+          for (final (index, value) in row.indexed)
+            switch (value) {
+              DateTime() =>
+                index == 6
+                    ? _dashboardDate(value)
+                    : value.toUtc().toIso8601String(),
+              _ => value?.toString() ?? '',
+            },
+        ],
+    ]);
+    try {
+      if (downloadAnalyticsCsv(filename, csv)) {
+        _showPlayerDownloadNotice('CSV download started. $filename');
+        return;
+      }
+    } on Exception {
+      // The clipboard is still available when the browser download fails.
+    }
+    await _copyPlayerText(context, csv, 'Filtered player CSV');
   }
+
+  void _showPlayerDownloadNotice(String message) =>
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(message)));
 
   List<_GameSession> _playerDemoSessions(_Player player) => _AdminDashboardState
       ._recentSessions

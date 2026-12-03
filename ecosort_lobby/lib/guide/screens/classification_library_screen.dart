@@ -39,6 +39,7 @@ class ClassificationLibraryScreen extends StatelessWidget {
             for (final category in WasteClassification.values) ...[
               _ClassificationCard(
                 guide: classificationGuides[category]!,
+                published: snapshot.content.classifications[category.name],
                 specimens: snapshot.forCategory(category),
                 onTap: () => onSelectCategory(category),
               ),
@@ -54,11 +55,13 @@ class ClassificationLibraryScreen extends StatelessWidget {
 class _ClassificationCard extends StatelessWidget {
   const _ClassificationCard({
     required this.guide,
+    required this.published,
     required this.specimens,
     required this.onTap,
   });
 
   final ClassificationGuide guide;
+  final Map<String, String>? published;
   final List<ArchiveSpecimen> specimens;
   final VoidCallback onTap;
 
@@ -79,7 +82,7 @@ class _ClassificationCard extends StatelessWidget {
           child: Stack(
             children: [
               Positioned.fill(
-                child: ArchiveArtBackdrop(guide.artAsset, shade: 0.92),
+                child: ArchiveArtBackdrop(guide.artAsset, shade: 0.92, publishedUrl: published?['artwork']),
               ),
               Container(
                 decoration: BoxDecoration(

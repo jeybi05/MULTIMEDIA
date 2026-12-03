@@ -181,6 +181,7 @@ Future<ProcessedCosmeticImage> processCosmeticImage(
   bool trustedPng = false,
   double? cropRatio,
   double zoom = 1,
+  bool educationalScene = false,
   ui.Offset focus = const ui.Offset(.5, .5),
   CatcherBinAdjustment binAdjustment = const CatcherBinAdjustment(),
 }) async {
@@ -265,6 +266,8 @@ Future<ProcessedCosmeticImage> processCosmeticImage(
       final square = thumbnail || mode == CosmeticMode.frame;
       final limit = thumbnail
           ? 384
+          : educationalScene
+          ? 960
           : switch (mode) {
               CosmeticMode.portrait => 512,
               CosmeticMode.frame => 768,
@@ -303,7 +306,7 @@ Future<ProcessedCosmeticImage> processCosmeticImage(
       try {
         final transparent = await _hasTransparency(result);
         final encoded = await _encode(result, transparent || trustedPng);
-        if (!thumbnail) {
+        if (!thumbnail && !educationalScene) {
           final issue = await validateShopArtwork(
             encoded.$1,
             png: encoded.$2 == 'image/png',
@@ -311,6 +314,9 @@ Future<ProcessedCosmeticImage> processCosmeticImage(
             mascotOverlay: overlay,
           );
           if (issue != null) throw FormatException(issue);
+        }
+        if (educationalScene && encoded.$1.length > cosmeticOutputLimit) {
+          throw const FormatException('Prepared artwork exceeds 3 MB.');
         }
         return ProcessedCosmeticImage(
           encoded.$1,

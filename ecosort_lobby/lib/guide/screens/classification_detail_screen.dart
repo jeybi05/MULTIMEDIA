@@ -44,7 +44,7 @@ class ClassificationDetailScreen extends StatelessWidget {
               child: Stack(
                 children: [
                   Positioned.fill(
-                    child: ArchiveArtBackdrop(guide.artAsset, shade: 0.92),
+                    child: ArchiveArtBackdrop(guide.artAsset, shade: 0.92, publishedUrl: published?['artwork']),
                   ),
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 56, 16, 16),
@@ -123,7 +123,7 @@ class ClassificationDetailScreen extends StatelessWidget {
             _InfoCard(
               title: 'PREPARATION & DISPOSAL GUIDANCE',
               body:
-                  '${guide.preparation}\n\n${published?['guidance'] ?? guide.disposalGuidance}',
+                  '${published?['preparation'] ?? guide.preparation}\n\n${published?['guidance'] ?? guide.disposalGuidance}',
             ),
             const SizedBox(height: 10),
             _InfoCard(

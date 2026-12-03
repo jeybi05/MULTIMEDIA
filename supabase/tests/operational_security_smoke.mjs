@@ -60,6 +60,27 @@ assert.equal((await rpc('ecosort_rankings','overall','all_time',1,20,'')).curren
 assert.equal((await rpc('ecosort_campaign_config','quiz-l1')).questions,null);
 await assertCode(rpc('ecosort_player_presence',true),'42501');
 
+const categoryPublish = (id, fields, revision = null) =>
+  rpc('ecosort_archive_publish_content','classification',id,JSON.stringify(fields),revision);
+await role(p);
+await assertCode(categoryPublish('recyclable',{description:'Unauthorized'}),'42501');
+await admin();
+await assertCode(categoryPublish('plastic',{description:'Invalid category'}),'22023');
+const image = 'cccccccc-cccc-cccc-cccc-cccccccccccc/dd111111-dd11-dd11-dd11-dddddddddddd.webp';
+await assertCode(categoryPublish('recyclable',{artwork:image,thumbnail:image}),'22023');
+await db.exec('reset role');
+await run("insert into storage.objects(bucket_id,name,metadata) values ('waste-catalog-images',$1,'{\"mimetype\":\"image/webp\",\"size\":1200}')",[image]);
+await admin();
+assert.equal(await categoryPublish('recyclable',{description:'QA guidance',preparation:'QA preparation',artwork:image,thumbnail:image}),1);
+await assertCode(categoryPublish('recyclable',{description:'Stale edit'}),'40001');
+await anon();
+const publishedCategory = (await rpc('ecosort_archive_content')).classifications.recyclable;
+assert.equal(publishedCategory.preparation,'QA preparation');
+assert.equal(publishedCategory.artwork,image);
+assert.equal(publishedCategory.revision,1);
+await db.exec('reset role');
+assert.equal((await run("select count(*)::int as n from ecosort_private.operations_audit where action='content.archive_published' and entity='recyclable' and actor=$1",[a])).rows[0].n,1);
+
 const playerOnline = async () => (await rpc('ecosort_players_admin_roster'))
   .players.find(player => player.id === p).online;
 const secondPresenceSession = 'dd222222-dd22-dd22-dd22-dddddddddddd';

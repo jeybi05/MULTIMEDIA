@@ -59,25 +59,30 @@ class ArchiveArtBackdrop extends StatelessWidget {
     this.asset, {
     this.shade = 0.85,
     this.alignment = Alignment.center,
+    this.publishedUrl,
     super.key,
   });
 
   final String asset;
   final double shade;
   final Alignment alignment;
+  final String? publishedUrl;
+
+  Widget _fallback() => Image.asset(
+    asset, fit: BoxFit.cover, alignment: alignment, excludeFromSemantics: true,
+    errorBuilder: (_, _, _) => const ColoredBox(color: GameColors.surface),
+  );
 
   @override
   Widget build(BuildContext context) => Stack(
     fit: StackFit.expand,
     children: [
       const ColoredBox(color: GameColors.surface),
-      Image.asset(
-        asset,
-        fit: BoxFit.cover,
-        alignment: alignment,
-        excludeFromSemantics: true,
-        errorBuilder: (_, _, _) => const ColoredBox(color: GameColors.surface),
-      ),
+      if (publishedUrl case final url?)
+        Image.network(url, fit: BoxFit.cover, alignment: alignment,
+          excludeFromSemantics: true, errorBuilder: (_, _, _) => _fallback())
+      else
+        _fallback(),
       DecoratedBox(
         decoration: BoxDecoration(
           gradient: LinearGradient(

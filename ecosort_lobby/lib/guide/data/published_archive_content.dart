@@ -29,9 +29,18 @@ Future<PublishedArchiveContent?> loadPublishedArchiveContent() async {
           .rpc('ecosort_archive_content')
           .timeout(timeout);
       if (response is! Map<String, dynamic>) return null;
+      final classifications = _readEntries(response['classifications']);
+      final bucket = client.storage.from('waste-catalog-images');
+      for (final category in classifications.values) {
+        final path = category.remove('artwork');
+        if (path != null &&
+            RegExp(r'^[0-9a-f-]{36}/[0-9a-f-]{36}\.(png|jpg|webp)$').hasMatch(path)) {
+          category['artwork'] = bucket.getPublicUrl(path);
+        }
+      }
       return PublishedArchiveContent(
         specimens: _readEntries(response['specimens']),
-        classifications: _readEntries(response['classifications']),
+        classifications: classifications,
         articles: _readEntries(response['articles']),
         catalog: [
           if (response['specimenCatalog'] case final Map<String, dynamic> items)

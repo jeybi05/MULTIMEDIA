@@ -1,5 +1,76 @@
 part of '../main.dart';
 
+Future<void> _showAdminExportDialog(
+  BuildContext context, {
+  required String title,
+  required String summary,
+  required String description,
+  required void Function({required bool workbook}) export,
+}) => showDialog<void>(
+  context: context,
+  builder: (dialogContext) {
+    void download({required bool workbook}) {
+      Navigator.of(dialogContext).pop();
+      export(workbook: workbook);
+    }
+
+    return AlertDialog(
+      scrollable: true,
+      title: Row(
+        spacing: 14,
+        children: [
+          const _PlayerEmblem(Icons.download_rounded, _playerTeal, size: 42),
+          Expanded(child: Text(title)),
+        ],
+      ),
+      content: SizedBox(
+        width: 360,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 12,
+          children: [
+            _PlayerPanelSurface(
+              tint: _playerTeal,
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Row(
+                  spacing: 10,
+                  children: [
+                    const Icon(Icons.table_rows_outlined, color: _playerTeal),
+                    Expanded(
+                      child: Text(
+                        summary,
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            Text(description, style: const TextStyle(color: _muted)),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(dialogContext).pop(),
+          child: const Text('Cancel'),
+        ),
+        OutlinedButton(
+          onPressed: () => download(workbook: false),
+          child: const Text('CSV (.csv)'),
+        ),
+        FilledButton.icon(
+          onPressed: () => download(workbook: true),
+          icon: const Icon(Icons.download_rounded, size: 18),
+          label: const Text('Excel (.xlsx)'),
+        ),
+      ],
+    );
+  },
+);
+
 class _AdminExpeditionHero extends StatelessWidget {
   const _AdminExpeditionHero({
     required this.title,

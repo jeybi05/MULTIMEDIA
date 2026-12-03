@@ -83,12 +83,15 @@ enum _LiveReport {
     'EcoCoins',
   ]),
   cosmetics('Popular Cosmetics', ['Cosmetic', 'Purchases', 'EcoCoins spent']),
-  ownership('Cosmetic Ownership', ['Cosmetic', 'Owners acquired']),
+  ownership('Cosmetic Ownership', [
+    'Cosmetic',
+    'Owners acquired (all sources)',
+  ]),
   economyTrend('Economy Trends', [
     'Day (UTC)',
-    'Issued',
-    'Spent',
-    'Purchases',
+    'EcoCoins issued',
+    'EcoCoins spent',
+    'Confirmed purchases',
     'Daily and bonus rewards',
     'Achievement rewards',
   ]);
@@ -119,8 +122,10 @@ enum _LiveReport {
   bool get dated => !lifetime && this != coverage;
   bool get categories =>
       this == items || this == selections || this == coverage;
-  bool get ledger =>
-      this == transactions || this == cosmetics || this == economyTrend;
+  bool get ledger => this == transactions || this == economyTrend;
+  bool get daily =>
+      this == registrations || this == participation || this == economyTrend;
+  String get filename => title.toLowerCase().replaceAll(' ', '-');
 
   List<int> get visibleColumns {
     final order = List<int>.generate(columns.length, (index) => index);
@@ -307,7 +312,7 @@ class _LiveReportsState extends State<_LiveReports> {
   String get _dateLabel => _applied['from'] == null
       ? switch (_view) {
           _LiveReport.coverage => 'Current published catalog',
-          _ when _view.lifetime => 'Lifetime',
+          _ when _view.lifetime => 'Lifetime (UTC)',
           _ => 'All time (UTC)',
         }
       : '${_applied['from']} to ${_applied['to']} (UTC)';
@@ -330,57 +335,69 @@ class _LiveReportsState extends State<_LiveReports> {
       },
   ];
 
-  Future<void> _export() async {
+  Future<void> _export() => _showAdminExportDialog(
+    context,
+    title: 'Export ${_view.title}',
+    summary: _dateLabel,
+    description: 'Exports every matching row for the applied filters. Choose Excel for a formatted report or CSV for raw data.',
+    export: ({required workbook}) => unawaited(_runReport(workbook: workbook)),
+  );
+
+  List<Object?> _exportCells(_LiveReport report, List<Object?> row) => [
+    for (final index in report.visibleColumns)
+      switch (row[index]) {
+        final num value when report.columns[index].endsWith('%') =>
+          ReportPercentage(value),
+        final String value when index == 0 && report.daily =>
+          DateTime.tryParse('${value}T00:00:00Z') ?? value,
+        final String value
+            when index == 0 && report == _LiveReport.transactions =>
+          DateTime.tryParse('${value.replaceFirst(' ', 'T')}Z') ?? value,
+        final value => value,
+      },
+  ];
+
+  Future<void> _runReport({bool? workbook}) async {
+    if (_exporting) return;
     final report = _view;
     final filters = _applied;
     final range = _dateLabel;
     setState(() => _exporting = true);
     try {
-      final rows = <List<Object?>>[
-        ['EcoSort · ${report.title}'],
-        ['Date range', range],
-        ['Generated (UTC)', DateTime.now().toUtc().toIso8601String()],
-        ['Filters', _filterLabel(filters)],
-        [],
-        _columns(report),
-      ];
+      final rows = <List<Object?>>[];
       var offset = 0;
       var more = true;
       while (more) {
         final page = await _fetch(report, filters, offset);
         if (!mounted) return;
-        rows.addAll(page.rows.map((row) => _cells(report, row)));
+        rows.addAll(page.rows.map((row) => _exportCells(report, row)));
+        if (page.hasMore && page.rows.isEmpty) {
+          throw const FormatException('Missing report page');
+        }
         more = page.hasMore;
         offset += 50;
       }
-      final csv = _analyticsCsv(rows);
-      if (!downloadAnalyticsCsv('ecosort-${report.name}.csv', csv)) {
-        await Clipboard.setData(ClipboardData(text: csv));
-        if (mounted) _notice('Report CSV copied to clipboard.');
+      final output = _AdminReportExport(
+        name: report.filename,
+        title: report.title,
+        worksheet: report.title,
+        period: range,
+        filters: _filterLabel(filters),
+        headers: _columns(report),
+        rows: rows,
+        dateOnlyColumns: report.daily ? const {0} : const {},
+      );
+      if (workbook == null) {
+        output.print(context);
+      } else {
+        await output.download(context, workbook: workbook);
       }
     } on Exception {
       if (mounted) {
-        _notice('The report could not be exported. Please try again.');
+        _notice('The report could not be prepared. Please try again.');
       }
     } finally {
       if (mounted) setState(() => _exporting = false);
-    }
-  }
-
-  void _print(_LiveReportPage page) {
-    final metadata = [
-      _dateLabel,
-      _filterLabel(_applied),
-      'Generated ${DateTime.now().toUtc().toIso8601String()}',
-      if (_offset > 0 || page.hasMore) 'Page ${_offset ~/ 50 + 1}',
-    ].where((line) => line.isNotEmpty).join(' · ');
-    if (!printAnalyticsTable(
-      'EcoSort · ${_view.title}',
-      metadata,
-      _columns(_view),
-      page.rows.map((row) => _cells(_view, row)).toList(),
-    )) {
-      _notice('Use your browser’s Print command to print this report.');
     }
   }
 
@@ -556,12 +573,12 @@ class _LiveReportsState extends State<_LiveReports> {
             OutlinedButton.icon(
               onPressed: page == null || _exporting ? null : _export,
               icon: const Icon(Icons.file_download_outlined, size: 17),
-              label: Text(_exporting ? 'Exporting…' : 'Export'),
+              label: Text(_exporting ? 'Preparing report…' : 'Export'),
             ),
             OutlinedButton.icon(
-              onPressed: page == null ? null : () => _print(page),
+              onPressed: page == null || _exporting ? null : () => _runReport(),
               icon: const Icon(Icons.print_outlined, size: 17),
-              label: const Text('Print'),
+              label: const Text('Print Report'),
             ),
           ],
         ),
@@ -735,7 +752,8 @@ class _LiveReportsState extends State<_LiveReports> {
               economy: _view.economy,
               mascotAsset: switch (widget.section) {
                 'Player Reports' => 'assets/expedition/players/directory.webp',
-                'Learning Reports' => 'assets/expedition/games/mascot-scientist.png',
+                'Learning Reports' =>
+                  'assets/expedition/games/mascot-scientist.png',
                 _ => null,
               },
             ),
@@ -808,6 +826,9 @@ class _LiveReportsState extends State<_LiveReports> {
                       },
                       _view.icon,
                       color: _view.economy ? _playerGold : _playerJade,
+                      subtitle: _view == _LiveReport.ownership
+                          ? 'Unique owner acquisitions across all recorded sources'
+                          : null,
                     ),
                     if (const [
                           _LiveReport.registrations,
@@ -816,30 +837,27 @@ class _LiveReportsState extends State<_LiveReports> {
                           _LiveReport.coverage,
                         ].contains(_view) &&
                         page.rows.isNotEmpty)
-                      SizedBox(
-                        height: 240,
-                        child: _DashboardPlot(
-                          key: ValueKey(page),
-                          chart: switch (_view) {
-                            _LiveReport.registrations =>
-                              _DashboardChart.registrations,
-                            _LiveReport.participation =>
-                              _DashboardChart.dailyActivePlayers,
-                            _LiveReport.coverage =>
-                              _DashboardChart.gameModePopularity,
-                            _ => _DashboardChart.ecoCoins,
-                          },
-                          points: [
-                            for (final row in page.rows)
-                              (
-                                label: row[0] as String,
-                                value: row[1] as num,
-                                comparison: _view == _LiveReport.economyTrend
-                                    ? row[2] as num
-                                    : null,
-                              ),
-                          ],
-                        ),
+                      _DashboardPlot(
+                        key: ValueKey(page),
+                        chart: switch (_view) {
+                          _LiveReport.registrations =>
+                            _DashboardChart.registrations,
+                          _LiveReport.participation =>
+                            _DashboardChart.dailyActivePlayers,
+                          _LiveReport.coverage =>
+                            _DashboardChart.gameModePopularity,
+                          _ => _DashboardChart.ecoCoins,
+                        },
+                        points: [
+                          for (final row in page.rows)
+                            (
+                              label: row[0] as String,
+                              value: row[1] as num,
+                              comparison: _view == _LiveReport.economyTrend
+                                  ? row[2] as num
+                                  : null,
+                            ),
+                        ],
                       ),
                     _ReportTable(
                       labels: _columns(_view),

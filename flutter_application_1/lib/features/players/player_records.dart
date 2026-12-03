@@ -694,7 +694,7 @@ class _PlayerRecordListState extends State<_PlayerRecordList> {
     );
   }
 
-  void _exportRecords(List<_PlayerRecord> records) {
+  Future<void> _exportRecords(List<_PlayerRecord> records) {
     const fields = [
       'Mode',
       'Question ID',
@@ -703,18 +703,51 @@ class _PlayerRecordListState extends State<_PlayerRecordList> {
       'Accuracy',
       'Duration',
     ];
-    final rows = [
-      ['Player ID', 'Source', 'Record', 'Submitted UTC', ...fields],
-      for (final record in records)
-        [
-          widget.player.id,
-          widget.source,
-          record.title,
-          _playerRecordDate(record)?.toIso8601String() ?? '',
-          for (final field in fields) record.fields[field]?.toString() ?? '',
-        ],
-    ];
-    _copyPlayerText(context, _playerCsv(rows), 'Filtered record CSV');
+    final period = _period;
+    final output = _AdminReportExport(
+      name: 'player-records',
+      title: 'Player Records',
+      worksheet: 'Player Records',
+      period: period == null
+          ? 'All time (UTC)'
+          : '${_dashboardDate(period.start)} to ${_dashboardDate(period.end)} (UTC)',
+      filters: [
+        'Source: ${widget.source}',
+        if (_result case final result?) 'Result: $result',
+        if (_mode case final mode?) 'Mode: $mode',
+      ].join(' · '),
+      headers: ['Player ID', 'Source', 'Record', 'Submitted (UTC)', ...fields],
+      rows: [
+        for (final record in records)
+          [
+            widget.player.id,
+            widget.source,
+            record.title,
+            _playerRecordDate(record),
+            for (final field in fields) _recordExportField(record, field),
+          ],
+      ],
+    );
+    return _showAdminExportDialog(
+      context,
+      title: 'Export Player Records',
+      summary: '${records.length} matching records',
+      description: 'Exports the matching records across pages.',
+      export: ({required workbook}) =>
+          unawaited(output.download(context, workbook: workbook)),
+    );
+  }
+
+  Object? _recordExportField(_PlayerRecord record, String field) {
+    final value = record.fields[field];
+    if (field == 'Accuracy') {
+      final points = num.tryParse(value.toString().replaceFirst('%', '').trim());
+      if (points != null && points.isFinite) return ReportPercentage(points);
+    }
+    if (field == 'Score' && value is String) {
+      return num.tryParse(value.replaceAll(',', '')) ?? value;
+    }
+    return value;
   }
 
   Widget _recordDirectory(List<_PlayerRecord> records) => LayoutBuilder(

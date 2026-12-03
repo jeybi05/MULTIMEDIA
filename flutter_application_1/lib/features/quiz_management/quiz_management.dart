@@ -475,9 +475,10 @@ extension _QuizManagementPage on _AdminDashboardState {
         existing: original != null,
         campaign: campaign,
         waste: waste,
+        database: widget.supabase,
         initialTab: action == 'assign' ? 2 : 0,
-        onSave: (candidate) =>
-            _saveQuizRecord(bank!, campaign, waste, candidate, original),
+        onSave: (candidate, artwork) =>
+            _saveQuizRecord(bank!, campaign, waste, candidate, original, artwork: artwork),
       ),
     );
   }

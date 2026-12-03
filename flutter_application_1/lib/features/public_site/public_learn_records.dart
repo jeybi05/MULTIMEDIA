@@ -174,6 +174,7 @@ class _PublicLearningGuideState extends State<_PublicLearningGuide> {
     final description =
         published['description'] as String? ?? category.description;
     final guidance = published['guidance'] as String? ?? category.preparation;
+    final categoryArt = _categoryArtworkUrl(widget.client, published['artwork']);
     final illustration = Image.asset(
       'assets/expedition/games/bins/$bin',
       width: 158,
@@ -206,6 +207,11 @@ class _PublicLearningGuideState extends State<_PublicLearningGuide> {
             child: Stack(
               alignment: Alignment.center,
               children: [
+                if (categoryArt != null)
+                  Positioned.fill(child: Image.network(
+                    categoryArt, fit: BoxFit.cover, excludeFromSemantics: true,
+                    errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                  )),
                 Positioned(
                   right: 6,
                   top: 7,
@@ -355,6 +361,16 @@ class _PublicLearningGuideState extends State<_PublicLearningGuide> {
             spacing: 12,
             children: [
               Text(description),
+              if (_categoryArtworkUrl(widget.client, published['artwork']) case final image?)
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(12),
+                  child: AspectRatio(aspectRatio: 2, child: Image.network(
+                    image, fit: BoxFit.cover,
+                    errorBuilder: (_, _, _) => Image.asset(
+                      _categoryBundledArt(category.id), fit: BoxFit.cover,
+                    ),
+                  )),
+                ),
               Text(
                 'Accepted examples',
                 style: _publicType(17, weight: FontWeight.w800),
@@ -364,8 +380,12 @@ class _PublicLearningGuideState extends State<_PublicLearningGuide> {
                 'Disposal and handling',
                 style: _publicType(17, weight: FontWeight.w800),
               ),
-              Text(guidance),
+              Text(published['preparation'] as String? ?? category.preparation),
+              if (published['guidance'] is String) Text(guidance),
               if (published['safety'] case final String safety) Text(safety),
+              if (published['nonexamples'] case final String nonexamples)
+                Text('Does not belong: $nonexamples'),
+              if (published['sources'] case final String sources) Text(sources),
               for (final example in examples)
                 ListTile(
                   contentPadding: EdgeInsets.zero,

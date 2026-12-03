@@ -93,6 +93,7 @@ class _DashboardPlotState extends State<_DashboardPlot> {
   @override
   Widget build(BuildContext context) {
     final points = widget.points;
+    if (points.isEmpty) return const SizedBox.shrink();
     final active = _hovered ?? _selected;
     final point = points[active];
     final distribution = _kind == _DashboardPlotKind.distribution;
@@ -136,17 +137,17 @@ class _DashboardPlotState extends State<_DashboardPlot> {
               Text('● Spent', style: TextStyle(color: _comparison)),
             ],
           ),
-        if (distribution && total > 0)
-          _distribution(points, total, active)
-        else if (count == 1)
+        if (count == 1 && !distribution)
           _AdminNotice(
             'One observation in this period',
             icon: Icons.data_usage_rounded,
             inline: true,
-          )
+          ),
+        if (distribution && total > 0)
+          _distribution(points, total, active)
         else if (distribution)
           const _AdminNotice('No sessions in this distribution.', inline: true)
-        else
+        else if (count > 1 || comparative)
           _axes(points, active),
       ],
     );
@@ -227,36 +228,60 @@ class _DashboardPlotState extends State<_DashboardPlot> {
     final scale = chart.percentage
         ? math.max(100.0, step * intervals)
         : step.ceilToDouble() * intervals;
-    const plotHeight = 144.0;
+    const axisStyle = TextStyle(color: _muted, fontSize: 11);
+    Size measure(String text) {
+      final painter = TextPainter(
+        text: TextSpan(text: text, style: axisStyle),
+        textDirection: Directionality.of(context),
+        textScaler: MediaQuery.textScalerOf(context),
+      )..layout();
+      final size = painter.size;
+      painter.dispose();
+      return size;
+    }
+
+    final ticks = [
+      for (var tick = intervals; tick >= 0; tick--)
+        chart.display(scale * tick / intervals),
+    ];
+    final tickSizes = ticks.map(measure).toList();
+    final axisWidth = tickSizes.fold(
+      52.0,
+      (width, size) => math.max(width, size.width.ceilToDouble() + 3),
+    );
+    final plotHeight = math.max(
+      144.0,
+      tickSizes.fold(0.0, (height, size) => height + size.height + 2),
+    );
+    final labels = [
+      for (final point in points)
+        _axisLabel(context, point.label),
+    ];
+    final minCell = labels.fold(
+      54.0,
+      (width, label) =>
+          math.max(width, measure(label).width.ceilToDouble() + 8),
+    );
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         SizedBox(
-          width: 52,
+          width: axisWidth,
           height: plotHeight,
           child: Column(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              for (var tick = intervals; tick >= 0; tick--)
-                Text(
-                  chart.display(scale * tick / intervals),
-                  style: const TextStyle(color: _muted, fontSize: 11),
-                ),
-            ],
+            children: [for (final tick in ticks) Text(tick, style: axisStyle)],
           ),
         ),
         const SizedBox(width: 8),
         Expanded(
           child: LayoutBuilder(
             builder: (context, constraints) {
-              final minCell = points.length <= 10 ? 34.0 : 25.0;
               final width = math.max(
                 constraints.maxWidth,
                 points.length * minCell,
               );
-              final cell = width / points.length;
-              final labelEvery = math.max(1, (53 / cell).ceil());
               return SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
                 child: SizedBox(
@@ -312,25 +337,14 @@ class _DashboardPlotState extends State<_DashboardPlot> {
                       const SizedBox(height: 5),
                       Row(
                         children: [
-                          for (final (index, point) in points.indexed)
+                          for (var index = 0; index < labels.length; index++)
                             Expanded(
                               child: GestureDetector(
                                 onTap: () => setState(() => _selected = index),
                                 child: Text(
-                                  index % labelEvery == 0
-                                      ? _axisLabel(
-                                          context,
-                                          point.label,
-                                          compact: cell < 54,
-                                        )
-                                      : '',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
+                                  labels[index],
                                   textAlign: TextAlign.center,
-                                  style: const TextStyle(
-                                    color: _muted,
-                                    fontSize: 11,
-                                  ),
+                                  style: axisStyle,
                                 ),
                               ),
                             ),
@@ -347,14 +361,9 @@ class _DashboardPlotState extends State<_DashboardPlot> {
     );
   }
 
-  String _axisLabel(
-    BuildContext context,
-    String label, {
-    required bool compact,
-  }) {
+  String _axisLabel(BuildContext context, String label) {
     final date = DateTime.tryParse(label);
     if (date != null && label.length == 10) {
-      if (compact) return '${date.month}/${date.day}';
       final locale = MaterialLocalizations.of(context);
       return locale.formatShortMonthDay(date);
     }

@@ -158,8 +158,10 @@ class _ArchiveContentPanelState extends State<_ArchiveContentPanel> {
                             trailing: IconButton(
                               tooltip:
                                   'Edit educational content for ${item.name}',
-                              onPressed: () =>
-                                  _edit(item.id, item.name, values),
+                              onPressed: () => _edit(item.id, item.name, {
+                                '_bundledImage': item.text('image'),
+                                ...values,
+                              }),
                               icon: const Icon(Icons.edit_outlined),
                             ),
                           );
@@ -250,6 +252,7 @@ class _ArchiveContentEditorState extends State<_ArchiveContentEditor> {
       'description': 'Classification description',
       'examples': 'Examples that belong (one per line)',
       'nonexamples': 'Examples that belong elsewhere (one per line)',
+      'preparation': 'Handling and preparation',
       'guidance': 'Disposal instructions',
       'safety': 'Safety reminders',
       'sources': 'Educational sources',
@@ -269,6 +272,120 @@ class _ArchiveContentEditorState extends State<_ArchiveContentEditor> {
       widget.id ?? 'article-${DateTime.now().microsecondsSinceEpoch}';
   bool _saving = false;
   String? _error;
+  bool _preparing = false;
+  _EducationArtwork? _specimenArtwork;
+  Uint8List? _original;
+  ProcessedCosmeticImage? _art;
+  ProcessedCosmeticImage? _thumb;
+  String? _artPath;
+  String? _thumbPath;
+  double _zoom = 1, _focusX = .5, _focusY = .5;
+  bool get _category => widget.kind == _ArchiveKind.classification;
+  bool get _dirty =>
+      _specimenArtwork != null ||
+      (_category &&
+          (_original != null ||
+              _controllers.entries.any(
+                (entry) => entry.value.text != (widget.values[entry.key] ?? ''),
+              )));
+
+  Future<void> _pickCategoryImage() async {
+    try {
+      final image = await pickWasteImage(maxBytes: cosmeticSourceLimit);
+      if (mounted && image != null) {
+        await _prepareCategoryImage(base64Decode(image.split(',').last));
+      }
+    } on Exception {
+      if (mounted) {
+        setState(
+          () => _error = 'Choose a still PNG, JPEG, or WebP up to 8 MB.',
+        );
+      }
+    }
+  }
+
+  Future<void> _prepareCategoryImage(
+    Uint8List bytes, {
+    bool isolate = false,
+  }) async {
+    if (_preparing || _saving) return;
+    setState(() {
+      _preparing = true;
+      _error = null;
+    });
+    try {
+      inspectCosmeticSource(bytes);
+      Uint8List? cutout;
+      if (isolate) {
+        cutout = await showDialog<Uint8List>(
+          context: context,
+          builder: (_) => WasteSpriteWorkbench(
+            photo: bytes,
+            info: inspectCosmeticSource(bytes),
+            database: widget.client,
+          ),
+        );
+        if (!mounted || cutout == null) return;
+      }
+      final source = cutout ?? bytes;
+      final focus = Offset(_focusX, _focusY);
+      final artwork = await processCosmeticImage(
+        source,
+        CosmeticMode.banner,
+        educationalScene: true,
+        cropRatio: cutout == null ? 2 : null,
+        focus: focus,
+        zoom: _zoom,
+      );
+      final thumb = await processCosmeticImage(
+        source,
+        CosmeticMode.banner,
+        educationalScene: true,
+        thumbnail: true,
+        cropRatio: cutout == null ? 1 : null,
+        focus: focus,
+        zoom: _zoom,
+      );
+      if (!mounted) return;
+      setState(() {
+        _original = bytes;
+        _art = artwork;
+        _thumb = thumb;
+        _artPath = _thumbPath = null;
+      });
+    } on FormatException catch (error) {
+      if (mounted) setState(() => _error = error.message);
+    } on Exception {
+      if (mounted) {
+        setState(() => _error = 'Artwork could not be prepared. Try again.');
+      }
+    } finally {
+      if (mounted) setState(() => _preparing = false);
+    }
+  }
+
+  Future<void> _cancel() async {
+    if (_dirty) {
+      final discard = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Discard unsaved changes?'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Keep editing'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Discard'),
+            ),
+          ],
+        ),
+      );
+      if (discard != true || !mounted) return;
+    }
+    Navigator.of(context).pop();
+  }
 
   @override
   void dispose() {
@@ -285,6 +402,12 @@ class _ArchiveContentEditorState extends State<_ArchiveContentEditor> {
       _error = null;
     });
     try {
+      if (_art case final artwork?) {
+        _artPath ??= await _uploadEducationArtwork(widget.client, artwork);
+        _thumbPath ??= await _uploadEducationArtwork(widget.client, _thumb!);
+      }
+      final specimenUrl = await _specimenArtwork?.upload(widget.client);
+      if (!mounted) return;
       await widget.client
           .rpc(
             'ecosort_archive_publish_content',
@@ -292,24 +415,165 @@ class _ArchiveContentEditorState extends State<_ArchiveContentEditor> {
               'entry_kind': widget.kind.name,
               'entry_id': _id,
               'entry_content': {
+                if (_category)
+                  for (final key in ['artwork', 'thumbnail'])
+                    if (widget.values[key] case final String path) key: path,
+                if (_artPath != null && _thumbPath != null) ...{
+                  'artwork': _artPath,
+                  'thumbnail': _thumbPath,
+                },
                 for (final entry in _controllers.entries)
                   if (entry.value.text.trim().isNotEmpty)
-                    entry.key: entry.value.text.trim(),
+                    if (entry.key != 'preparation' ||
+                        entry.value.text.trim() !=
+                            widget.values['_bundledPreparation'])
+                      entry.key: entry.value.text.trim(),
+                'image': ?specimenUrl,
               },
               'expected_revision': widget.values['revision'],
             },
           )
           .timeout(const Duration(seconds: 10));
       if (mounted) Navigator.of(context).pop(true);
-    } on Exception catch (error) {
+    } on Object catch (error) {
       if (!mounted) return;
       setState(() {
         _saving = false;
         _error = error is PostgrestException && error.code == '40001'
             ? 'This entry changed. Close, refresh, and reopen it.'
-            : 'Publication could not be confirmed. Refresh before retrying.';
+            : error is PostgrestException && error.code == '22023' && _category
+            ? 'The server rejected a category field or artwork reference. The category artwork migration must be applied before publishing new artwork.'
+            : 'Publication could not be confirmed. Check your connection and retry.';
       });
     }
+  }
+
+  Widget _artworkEditor() {
+    final current = _categoryArtworkUrl(
+      widget.client,
+      widget.values['artwork'],
+    );
+    final fallback = _categoryBundledArt(_id);
+    Widget preview(String label, Widget image, double ratio) => Column(
+      spacing: 6,
+      children: [
+        Text(label),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(10),
+          child: AspectRatio(aspectRatio: ratio, child: image),
+        ),
+      ],
+    );
+    Widget published() => current == null
+        ? Image.asset(fallback, fit: BoxFit.cover)
+        : Image.network(
+            current,
+            fit: BoxFit.cover,
+            errorBuilder: (_, _, _) => Image.asset(fallback, fit: BoxFit.cover),
+          );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 12,
+      children: [
+        const Text('Educational artwork'),
+        const Text(
+          'Category illustrations appear in learning screens. Gameplay bins keep their own artwork.',
+        ),
+        preview('Published artwork', published(), 2),
+        if (_original case final original?) ...[
+          preview(
+            'Original image',
+            Image.memory(original, fit: BoxFit.contain),
+            2,
+          ),
+          preview(
+            'Eco Archive and Learning Guide',
+            Image.memory(_art!.bytes, fit: BoxFit.cover),
+            2,
+          ),
+          Center(
+            child: SizedBox(
+              width: 110,
+              child: preview(
+                'Admin thumbnail',
+                Image.memory(_thumb!.bytes, fit: BoxFit.contain),
+                1,
+              ),
+            ),
+          ),
+          if (!_saving && !_preparing) ...[
+            Text('Zoom ${_zoom.toStringAsFixed(1)}×'),
+            Slider(
+              value: _zoom,
+              min: 1,
+              max: 3,
+              onChanged: (value) => setState(() => _zoom = value),
+              onChangeEnd: (_) => _prepareCategoryImage(original),
+            ),
+            const Text('Horizontal focus'),
+            Slider(
+              value: _focusX,
+              onChanged: (value) => setState(() => _focusX = value),
+              onChangeEnd: (_) => _prepareCategoryImage(original),
+            ),
+            const Text('Vertical focus'),
+            Slider(
+              value: _focusY,
+              onChanged: (value) => setState(() => _focusY = value),
+              onChangeEnd: (_) => _prepareCategoryImage(original),
+            ),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                TextButton(
+                  onPressed: () =>
+                      _prepareCategoryImage(original, isolate: true),
+                  child: const Text('Isolate object'),
+                ),
+                TextButton(
+                  onPressed: () {
+                    setState(() {
+                      _zoom = 1;
+                      _focusX = _focusY = .5;
+                    });
+                    _prepareCategoryImage(original);
+                  },
+                  child: const Text('Reset adjustments'),
+                ),
+                TextButton(
+                  onPressed: () => setState(() {
+                    _original = null;
+                    _art = _thumb = null;
+                    _artPath = _thumbPath = null;
+                    _zoom = 1;
+                    _focusX = _focusY = .5;
+                  }),
+                  child: const Text('Keep published artwork'),
+                ),
+              ],
+            ),
+          ],
+        ],
+        if (_preparing || _saving)
+          LinearProgressIndicator(
+            semanticsLabel: _preparing
+                ? 'Preparing artwork'
+                : 'Publishing guidance',
+          ),
+        OutlinedButton.icon(
+          onPressed: _preparing || _saving ? null : _pickCategoryImage,
+          icon: const Icon(Icons.upload_outlined),
+          label: Text(_original == null ? 'Upload artwork' : 'Replace image'),
+        ),
+        if (!_preparing && !_saving)
+          cosmeticDropTarget(
+            maxBytes: cosmeticSourceLimit,
+            onDrop: (bytes) => unawaited(_prepareCategoryImage(bytes)),
+            onError: (message) => setState(() => _error = message),
+          ),
+      ],
+    );
   }
 
   Widget _field(String key, String label) {
@@ -325,6 +589,9 @@ class _ArchiveContentEditorState extends State<_ArchiveContentEditor> {
         (key == 'guidance' && widget.kind == _ArchiveKind.specimen);
     return TextFormField(
       controller: _controllers[key],
+      onChanged: (_) {
+        if (_category) setState(() {});
+      },
       enabled: !_saving,
       decoration: InputDecoration(
         labelText: label,
@@ -349,7 +616,10 @@ class _ArchiveContentEditorState extends State<_ArchiveContentEditor> {
 
   @override
   Widget build(BuildContext context) => PopScope(
-    canPop: !_saving,
+    canPop: !_saving && !_preparing && !_dirty,
+    onPopInvokedWithResult: (didPop, _) {
+      if (!didPop && !_saving && !_preparing) unawaited(_cancel());
+    },
     child: AlertDialog(
       scrollable: true,
       title: Text(widget.title),
@@ -366,7 +636,22 @@ class _ArchiveContentEditorState extends State<_ArchiveContentEditor> {
                   'Blank optional fields use the content bundled with the app.',
                 ),
               for (final field in _fields.entries)
-                _field(field.key, field.value),
+                if (field.key == 'image') ...[
+                  _EducationArtworkField(
+                    client: widget.client,
+                    role: _EducationArtworkRole.specimen,
+                    current: _controllers['image']!.text.trim().isNotEmpty
+                        ? _controllers['image']!.text.trim()
+                        : widget.values['_bundledImage'] as String? ?? '',
+                    staged: _specimenArtwork,
+                    enabled: !_saving,
+                    onChange: (image) =>
+                        setState(() => _specimenArtwork = image),
+                  ),
+                  if (_specimenArtwork == null) _field(field.key, field.value),
+                ] else
+                  _field(field.key, field.value),
+              if (_category) _artworkEditor(),
               if (_error case final message?)
                 Text(
                   message,
@@ -378,11 +663,11 @@ class _ArchiveContentEditorState extends State<_ArchiveContentEditor> {
       ),
       actions: [
         TextButton(
-          onPressed: _saving ? null : () => Navigator.of(context).pop(),
+          onPressed: _saving || _preparing ? null : _cancel,
           child: const Text('Cancel'),
         ),
         FilledButton(
-          onPressed: _saving ? null : _publish,
+          onPressed: _saving || _preparing ? null : _publish,
           child: Text(_saving ? 'Publishing…' : 'Publish to Eco Archive'),
         ),
       ],

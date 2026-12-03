@@ -457,14 +457,14 @@ extension _DashboardUi on _AdminDashboardState {
               const gap = 9.0;
               final width =
                   (constraints.maxWidth - (columns - 1) * gap) / columns;
-              final canOpenAnnouncements = widget.supabase != null;
+              final connected = widget.supabase != null;
               final details = [
                 'Specimen library',
                 'Question bank',
                 'Campaign rules',
-                'Planned',
-                'Planned',
-                canOpenAnnouncements ? 'Content management' : 'Planned',
+                connected ? 'Cosmetic catalog' : 'Requires Supabase',
+                connected ? 'Challenge templates' : 'Requires Supabase',
+                connected ? 'Content management' : 'Requires Supabase',
               ];
               const accents = [
                 Color(0xFF287956),
@@ -484,11 +484,10 @@ extension _DashboardUi on _AdminDashboardState {
                         icon: icon,
                         color: index < 3
                             ? accents[index]
-                            : index == 5 && canOpenAnnouncements
+                            : connected
                             ? _accent
                             : _muted,
-                        planned:
-                            index >= 3 && !(index == 5 && canOpenAnnouncements),
+                        planned: index >= 3 && !connected,
                         onPressed: open,
                       ),
                     ),
@@ -510,7 +509,7 @@ extension _DashboardUi on _AdminDashboardState {
             label: const Row(
               children: [
                 Expanded(child: Text('Generate Report')),
-                Text('CSV'),
+                Text('Excel / CSV'),
               ],
             ),
           ),
@@ -519,34 +518,62 @@ extension _DashboardUi on _AdminDashboardState {
     );
   }
 
-  Future<void> _generateDashboardReport(_DashboardSnapshot snapshot) async {
+  Future<void> _generateDashboardReport(_DashboardSnapshot snapshot) {
     final range = _dashboardDateRange;
-    final csv = _analyticsCsv([
-      ['EcoSort Dashboard Summary'],
-      ['From', _dashboardDate(range.start)],
-      ['To', _dashboardDate(range.end)],
-      ['Reporting time zone', _usesSupabaseDashboard ? 'UTC' : 'Local time'],
-      ['Generated (UTC)', DateTime.now().toUtc().toIso8601String()],
-      [],
-      ['Metric', 'Value'],
-      for (final metric in _DashboardSummary.values)
-        [metric.label, snapshot.summary[metric] ?? 'Unavailable'],
-    ]);
-    if (downloadAnalyticsCsv('ecosort-dashboard.csv', csv)) return;
-    await Clipboard.setData(ClipboardData(text: csv));
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Dashboard summary CSV copied to clipboard.'),
+    final zone = _usesSupabaseDashboard ? 'UTC' : 'Local time';
+    final start = _dashboardDate(range.start);
+    final end = _dashboardDate(range.end);
+    final period = '$start to $end ($zone)';
+    return _showAdminExportDialog(
+      context,
+      title: 'Export Dashboard Report',
+      summary: period,
+      description:
+          'Exports the dashboard summary. Live and lifetime metrics are labeled separately. Choose Excel for a formatted report or CSV for raw data.',
+      export: ({required workbook}) => unawaited(
+        _downloadDashboardReport(
+          snapshot,
+          start: start,
+          end: end,
+          zone: zone,
+          workbook: workbook,
+        ),
       ),
     );
   }
 
-  Widget _dashboardMetrics(
-    _DashboardSnapshot? snapshot, {
-    required bool primary,
-    required _DashboardMetricState state,
-  }) {
+  Future<void> _downloadDashboardReport(
+    _DashboardSnapshot snapshot, {
+    required String start,
+    required String end,
+    required String zone,
+    required bool workbook,
+  }) async {
+    return _AdminReportExport(
+      name: 'dashboard-$start-to-$end',
+      title: 'Dashboard Summary',
+      worksheet: 'Dashboard Summary',
+      period: '$start to $end ($zone)',
+      filters: '',
+      headers: const ['Metric', 'Value', 'Scope'],
+      rows: [
+        for (final metric in _dashboardVisibleMetrics(snapshot))
+          [
+            metric.label,
+            metric.reportValue(
+              metric == _DashboardSummary.onlineNow
+                  ? _dashboardOnlineCard.currentState?._count
+                  : snapshot.summary[metric],
+            ),
+            metric.reportScope,
+          ],
+      ],
+    ).download(context, workbook: workbook);
+  }
+
+  Iterable<_DashboardSummary> _dashboardVisibleMetrics(
+    _DashboardSnapshot? snapshot,
+  ) {
     const liveMetrics = {
       _DashboardSummary.onlineQuizAttempts,
       _DashboardSummary.onlineQuizAccuracy,
@@ -556,13 +583,22 @@ extension _DashboardUi on _AdminDashboardState {
       _DashboardSummary.masteredSpecimens,
       _DashboardSummary.confirmedRewards,
     };
-    final visible = _DashboardSummary.values.where(
-      (metric) =>
-          _usesSupabaseDashboard ||
-          !liveMetrics.contains(metric) ||
-          snapshot?.summary.containsKey(metric) == true,
+    return _DashboardSummary.values.where(
+      (metric) => metric == _DashboardSummary.onlineNow
+          ? _usesSupabaseDashboard
+          : _usesSupabaseDashboard ||
+                !liveMetrics.contains(metric) ||
+                snapshot?.summary.containsKey(metric) == true,
     );
-    final primaryCount = _usesSupabaseDashboard ? 5 : 4;
+  }
+
+  Widget _dashboardMetrics(
+    _DashboardSnapshot? snapshot, {
+    required bool primary,
+    required _DashboardMetricState state,
+  }) {
+    final visible = _dashboardVisibleMetrics(snapshot);
+    final primaryCount = _usesSupabaseDashboard ? 6 : 4;
     final metrics = primary
         ? visible.take(primaryCount)
         : visible.skip(primaryCount);
@@ -570,7 +606,8 @@ extension _DashboardUi on _AdminDashboardState {
     final grid = LayoutBuilder(
       builder: (context, constraints) {
         final columns = switch (constraints.maxWidth) {
-          >= 1260 when primary && _usesSupabaseDashboard => 5,
+          >= 1460 when primary && _usesSupabaseDashboard => 6,
+          >= 880 when primary && _usesSupabaseDashboard => 3,
           >= 880 => 4,
           >= 380 => 2,
           _ => 1,
@@ -579,13 +616,20 @@ extension _DashboardUi on _AdminDashboardState {
           columns: columns,
           cards: [
             for (final metric in metrics)
-              _DashboardSummaryCard(
-                key: ValueKey('dashboard-summary-${metric.name}'),
-                metric: metric,
-                value: snapshot?.summary[metric],
-                state: state,
-                formatNumber: _formatReportNumber,
-              ),
+              if (metric == _DashboardSummary.onlineNow)
+                _DashboardOnlineNow(
+                  key: _dashboardOnlineCard,
+                  database: widget.supabase!,
+                  formatNumber: _formatReportNumber,
+                )
+              else
+                _DashboardSummaryCard(
+                  key: ValueKey('dashboard-summary-${metric.name}'),
+                  metric: metric,
+                  value: snapshot?.summary[metric],
+                  state: state,
+                  formatNumber: _formatReportNumber,
+                ),
           ],
         );
       },
@@ -876,7 +920,7 @@ class _DashboardActionCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Tooltip(
-      message: planned ? 'Open planned workspace' : detail,
+      message: detail,
       child: TextButton(
         style:
             TextButton.styleFrom(
@@ -1106,6 +1150,95 @@ class _DashboardStationCard extends StatelessWidget {
   }
 }
 
+class _DashboardOnlineNow extends StatefulWidget {
+  const _DashboardOnlineNow({
+    super.key,
+    required this.database,
+    required this.formatNumber,
+  });
+
+  final SupabaseClient database;
+  final String Function(int) formatNumber;
+
+  @override
+  State<_DashboardOnlineNow> createState() => _DashboardOnlineNowState();
+}
+
+class _DashboardOnlineNowState extends State<_DashboardOnlineNow> {
+  late final Timer _poll;
+  late final AppLifecycleListener _lifecycle;
+  bool _loading = false;
+  int? _count;
+  _DashboardMetricState _status = _DashboardMetricState.loading;
+
+  @override
+  void initState() {
+    super.initState();
+    _lifecycle = AppLifecycleListener(onResume: _refresh);
+    unawaited(_refresh());
+    _poll = Timer.periodic(
+      const Duration(seconds: 20),
+      (_) => unawaited(_refresh()),
+    );
+  }
+
+  @override
+  void didUpdateWidget(covariant _DashboardOnlineNow oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (identical(oldWidget.database, widget.database)) return;
+    _count = null;
+    _status = _DashboardMetricState.loading;
+    unawaited(_refresh());
+  }
+
+  Future<void> _refresh() async {
+    final lifecycle = WidgetsBinding.instance.lifecycleState;
+    if (_loading ||
+        lifecycle == AppLifecycleState.hidden ||
+        lifecycle == AppLifecycleState.paused ||
+        lifecycle == AppLifecycleState.detached) {
+      return;
+    }
+    _loading = true;
+    final database = widget.database;
+    final roster = await _PlayerService.supabase(database).roster();
+    _loading = false;
+    if (!mounted) return;
+    if (!identical(database, widget.database)) {
+      unawaited(_refresh());
+      return;
+    }
+    final players = roster?.players;
+    setState(() {
+      _count = players == null || players.any((player) => player.online == null)
+          ? null
+          : {
+              for (final player in players)
+                if (player.online == true) player.id,
+            }.length;
+      _status = players == null
+          ? _DashboardMetricState.error
+          : _DashboardMetricState.unavailable;
+    });
+  }
+
+  @override
+  void dispose() {
+    _poll.cancel();
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => _DashboardSummaryCard(
+    key: const ValueKey('dashboard-summary-onlineNow'),
+    metric: _DashboardSummary.onlineNow,
+    value: _count,
+    state: _status,
+    formatNumber: widget.formatNumber,
+  );
+}
+
 class _DashboardSummaryCard extends StatelessWidget {
   const _DashboardSummaryCard({
     super.key,
@@ -1142,6 +1275,8 @@ class _DashboardSummaryCard extends StatelessWidget {
         : switch (metric) {
             _DashboardSummary.totalRegisteredPlayers =>
               'All registered accounts',
+            _DashboardSummary.activePlayers => 'Recorded activity in period',
+            _DashboardSummary.onlineNow => 'Refreshes every 20 seconds',
             _DashboardSummary.campaignFinishers ||
             _DashboardSummary.archiveDiscoveries ||
             _DashboardSummary.masteredSpecimens => 'Lifetime records',
@@ -1149,6 +1284,10 @@ class _DashboardSummaryCard extends StatelessWidget {
             _DashboardSummary.publishedLevels ||
             _DashboardSummary.activeDailyChallenges => 'Current configuration',
             _DashboardSummary.onlineQuizAccuracy => 'Correct submitted answers',
+            _DashboardSummary.onlineQuizAttempts => 'Graded pilot answers in period',
+            _DashboardSummary.averageAccuracy => 'Average of eligible session accuracies',
+            _DashboardSummary.confirmedRewards => 'Positive rewards excluding adjustments',
+            _DashboardSummary.totalEcoCoinsIssued => 'All positive ledger entries in period',
             _ => 'Selected reporting period',
           };
     return _AdminMetricCard(

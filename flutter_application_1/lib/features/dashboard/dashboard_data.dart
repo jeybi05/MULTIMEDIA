@@ -34,9 +34,10 @@ enum _DashboardPeriod {
 enum _DashboardSummary {
   totalRegisteredPlayers('Total Registered Players', Icons.groups_outlined),
   activePlayers('Active Players', Icons.person_outline_rounded),
+  onlineNow('Online Now', Icons.sensors_rounded),
   newPlayers('New Players', Icons.person_add_outlined),
-  onlineQuizAttempts('Online Quiz Attempts', Icons.quiz_outlined),
-  onlineQuizAccuracy('Online Quiz Accuracy', Icons.track_changes_outlined),
+  onlineQuizAttempts('Pilot Quiz Answers', Icons.quiz_outlined),
+  onlineQuizAccuracy('Pilot Quiz Accuracy', Icons.track_changes_outlined),
   totalGameSessions('Total Game Sessions', Icons.sports_esports_outlined),
   completedGames('Completed Games', Icons.task_alt_outlined),
   completedLevels('Distinct Player-Level Clears', Icons.flag_outlined),
@@ -72,6 +73,23 @@ enum _DashboardSummary {
   final IconData icon;
   final bool reward;
 
+  String get reportScope => switch (this) {
+    totalRegisteredPlayers => 'All registered accounts',
+    onlineNow => 'Live snapshot',
+    campaignFinishers || archiveDiscoveries || masteredSpecimens =>
+      'Lifetime records',
+    activeGameModes || publishedLevels || activeDailyChallenges =>
+      'Current configuration',
+    _ => 'Selected reporting period',
+  };
+
+  Object? reportValue(num? value) => switch (this) {
+    averageAccuracy || onlineQuizAccuracy when value != null =>
+      ReportPercentage(value),
+    activeGameModes when value != null => display(value, (number) => number.toString()),
+    _ => value,
+  };
+
   String display(num value, String Function(int) number) => switch (this) {
     averageAccuracy || onlineQuizAccuracy => '${_dashboardNumber(value)}%',
     activeGameModes => '${number(value.toInt())} / 3',
@@ -81,7 +99,7 @@ enum _DashboardSummary {
 
 enum _DashboardChart {
   registrations('Player Registration Trends'),
-  onlineQuizAttempts('Online Quiz Attempts Over Time'),
+  onlineQuizAttempts('Pilot Quiz Answers Over Time'),
   dailyActivePlayers('Daily Active Players'),
   monthlyActivePlayers('Monthly Active Players'),
   gamesPlayed('Games Played Over Time'),

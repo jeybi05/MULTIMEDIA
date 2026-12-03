@@ -299,6 +299,7 @@ extension _WasteLibraryData on _AdminDashboardState {
   }
 
   void _reloadWaste() {
+    _categoryGuidance = null;
     _wasteRequest = null;
     _libraryGameRequest = null;
     _campaignRequest = null;

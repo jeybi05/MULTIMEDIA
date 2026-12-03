@@ -308,17 +308,38 @@ extension _LeaderboardPage on _AdminDashboardState {
     );
   }
 
-  Future<void> _exportLeaderboard() async {
+  Future<void> _exportLeaderboard() {
     final entries = _rankedLeaderboardEntries();
-    final csv = [
-      'Rank,Player,Username,Games,Score,Accuracy,Streak,Latest Session',
-      for (var index = 0; index < entries.length; index++)
-        '${index + 1},"${entries[index].player}",${entries[index].username},${entries[index].games},${entries[index].score},${entries[index].accuracy}%,${entries[index].streakDays} days,${entries[index].latestSession}',
-    ].join('\r\n');
-    await Clipboard.setData(ClipboardData(text: csv));
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Leaderboard CSV copied to clipboard.')),
+    final data = _leaderboardData;
+    final section = _location.section;
+    final mode = section == null || section == 'Rankings' ? data.appliedMode : section;
+    final output = _AdminReportExport(
+      name: 'leaderboard-preview',
+      title: 'Leaderboard Preview',
+      worksheet: 'Leaderboard Preview',
+      period: '${data.appliedPeriod} (Local time)',
+      filters: 'Preview records · Mode: $mode · Ranking: ${data.appliedCriteria}',
+      headers: const [
+        'Rank', 'Player', 'Username', 'Games', 'Score', 'Accuracy',
+        'Streak (days)', 'Latest Session',
+      ],
+      rows: [
+        for (final (index, entry) in entries.indexed)
+          [
+            index + 1, entry.player, entry.username, entry.games, entry.score,
+            ReportPercentage(entry.accuracy), entry.streakDays,
+            _parseReportDate(entry.latestSession),
+          ],
+      ],
+      dateOnlyColumns: const {7},
+    );
+    return _showAdminExportDialog(
+      context,
+      title: 'Export Leaderboard Preview',
+      summary: '${entries.length} matching rankings',
+      description: 'Exports the current preview rankings.',
+      export: ({required workbook}) =>
+          unawaited(output.download(context, workbook: workbook)),
     );
   }
 

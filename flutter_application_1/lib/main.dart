@@ -16,6 +16,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'features/economy/shop_artwork_rules.dart';
+import 'shared/admin_export_workbook.dart';
 import 'features/auth/admin_session_storage_stub.dart'
     if (dart.library.js_interop) 'features/auth/admin_session_storage_web.dart';
 import 'features/public_site/hero_video_stub.dart'
@@ -37,6 +38,7 @@ import 'features/reports_analytics/report_print_stub.dart'
 
 part 'shared/admin_navigation.dart';
 part 'shared/admin_design.dart';
+part 'shared/admin_report_export.dart';
 part 'shared/admin_router.dart';
 part 'shared/admin_workspaces.dart';
 part 'features/auth/login_page.dart';
@@ -68,6 +70,7 @@ part 'features/waste_items/waste_library_data.dart';
 part 'features/waste_items/waste_item_editor.dart';
 part 'features/waste_items/waste_sprite_workbench.dart';
 part 'features/waste_categories/waste_categories.dart';
+part 'features/waste_items/education_artwork.dart';
 part 'features/quiz_management/quiz_management.dart';
 part 'features/quiz_management/quiz_bank_data.dart';
 part 'features/quiz_management/bundled_quiz_bank.dart';
@@ -270,6 +273,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
   DateTimeRange? _customDashboardRange;
   late DateTimeRange _dashboardDateRange;
   Future<_DashboardSnapshot?>? _dashboardRequest;
+  final _dashboardOnlineCard = GlobalKey<_DashboardOnlineNowState>();
   _DashboardChart _selectedDashboardChart = _DashboardChart.registrations;
   _DashboardActivity _selectedDashboardActivity =
       _DashboardActivity.registrations;
@@ -362,6 +366,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
   Future<_GameCatalog?>? _libraryGameRequest;
   bool _savingWaste = false;
   final _WasteCategoryCatalog _wasteCategoryCatalog = _WasteCategoryCatalog();
+  Future<_GameJson?>? _categoryGuidance;
   Future<_QuizBank?>? _quizRequest;
   final _quizSearch = TextEditingController();
   String? _quizTopic;

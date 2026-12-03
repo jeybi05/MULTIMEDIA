@@ -170,17 +170,17 @@ extension _ReportsAnalyticsPage on _AdminDashboardState {
             Tooltip(
               message: economy
                   ? 'Export requires synchronized Economy records'
-                  : 'Copy the current report as CSV',
+                  : 'Download the current report as Excel or CSV',
               child: OutlinedButton.icon(
-                onPressed: economy ? null : _exportReportCsv,
+                onPressed: economy ? null : () => _exportPreviewReport(learning: learning),
                 icon: const Icon(Icons.file_download_outlined, size: 17),
                 label: const Text('Export'),
               ),
             ),
             OutlinedButton.icon(
-              onPressed: _printReport,
+              onPressed: () => _exportPreviewReport(learning: learning, economy: economy, print: true),
               icon: const Icon(Icons.print_outlined, size: 17),
-              label: const Text('Print'),
+              label: const Text('Print Report'),
             ),
             Text(
               economy
@@ -661,64 +661,63 @@ extension _ReportsAnalyticsPage on _AdminDashboardState {
     ),
   ];
 
-  Future<void> _exportReportCsv() async {
+  Future<void> _exportPreviewReport({
+    required bool learning,
+    bool economy = false,
+    bool print = false,
+  }) async {
     final sessions = _reportSessions;
     final period = _reportPeriodLabel();
-    final library = await _wasteLibrary;
+    final library = learning ? await _wasteLibrary : null;
     if (!mounted) return;
-    final csv = _playerCsv([
-      [
-        'Source',
-        _reportPreview ? 'Labeled preview sessions' : 'Campaign unavailable',
+    final title = economy
+        ? 'Economy Analytics'
+        : learning
+        ? 'Category Coverage'
+        : 'Game Performance';
+    final output = _AdminReportExport(
+      name: title.toLowerCase().replaceAll(' ', '-'),
+      title: title,
+      worksheet: title,
+      period: '$period (Local time)',
+      filters: economy
+          ? 'Live economy data is unavailable'
+          : learning
+          ? library == null ? 'Catalog unavailable' : _reportCatalogSource(library)
+          : _reportPreview ? 'Labeled preview sessions' : 'Campaign data unavailable',
+      headers: economy
+          ? const ['Metric', 'Value']
+          : learning
+          ? const ['Category', 'Published Items']
+          : const ['Game Mode', 'Sessions', 'Average Score', 'Average Accuracy'],
+      rows: [
+        if (learning && library != null)
+          for (final (name, count, _) in _reportCategories(library)) [name, count],
+        if (!economy && !learning && _reportPreview)
+          for (final mode in sessions.map((session) => session.mode).toSet())
+            [
+              mode,
+              for (final totals in [
+                _reportTotals(sessions.where((session) => session.mode == mode).toList()),
+              ]) ...[
+                totals.sessions,
+                totals.score,
+                if (totals.accuracy case final accuracy?) ReportPercentage(accuracy) else null,
+              ],
+            ],
       ],
-      [
-        'Catalog source',
-        library == null ? 'Unavailable' : _reportCatalogSource(library),
-      ],
-      ['Reporting period', period],
-      ['Game Mode', 'Sessions', 'Average Score', 'Average Accuracy'],
-      for (final mode in {
-        ..._ManagedGame.values.map((game) => game.nameOnMenu),
-        ...sessions.map((row) => row.mode),
-      })
-        [
-          _ManagedGame.values.any((game) => game.nameOnMenu == mode)
-              ? mode
-              : '$mode (historical demo)',
-          if (_reportPreview) ...[
-            for (final value in [
-              _reportTotals(sessions.where((row) => row.mode == mode).toList()),
-            ].expand((value) => [value.sessions, value.score, value.accuracy]))
-              value?.toString() ?? '',
-          ] else ...[
-            '',
-            '',
-            '',
-          ],
-        ],
-      ['Category', 'Published Items'],
-      if (library != null)
-        for (final (name, count, _) in _reportCategories(library))
-          [name, '$count'],
-    ]);
-    var message = 'Analytics CSV copied to clipboard.';
-    try {
-      await Clipboard.setData(ClipboardData(text: csv));
-    } on Exception {
-      message = 'Analytics CSV could not be copied.';
+    );
+    if (print) {
+      output.print(context);
+      return;
     }
-    if (mounted) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(message)));
-    }
-  }
-
-  void _printReport() {
-    if (printReportPage()) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Use your browser’s Print command to print this report.'),
-      ),
+    await _showAdminExportDialog(
+      context,
+      title: 'Export $title',
+      summary: period,
+      description: 'Exports the records available in this view.',
+      export: ({required workbook}) =>
+          unawaited(output.download(context, workbook: workbook)),
     );
   }
 
