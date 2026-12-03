@@ -246,7 +246,12 @@ class _PublicHeroState extends State<_PublicHero>
   late final _rejoin = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 520),
-  );
+  )..addStatusListener((status) {
+    if (status != AnimationStatus.completed || _video == null) return;
+    final video = _video;
+    setState(() => _video = null);
+    video?.dispose();
+  });
   late final _videoOpacity = _move.drive(
     Tween(begin: .45, end: 1.0).chain(
       CurveTween(curve: const Interval(_handoff, .82, curve: Curves.easeOut)),
@@ -255,7 +260,7 @@ class _PublicHeroState extends State<_PublicHero>
   HeroVideo? _video;
   Timer? _hold;
   bool _opening = false;
-  bool _videoVisible = false;
+  bool _handedOff = false;
 
   @override
   void initState() {
@@ -276,8 +281,8 @@ class _PublicHeroState extends State<_PublicHero>
     late final HeroVideo video;
     video = HeroVideo(
       onFailure: () => _videoFailed(video),
-      onThumbsUp: () {
-        if (mounted && _video == video && _videoVisible) _rejoin.forward();
+      onEnded: () {
+        if (mounted && _video == video && _handedOff) _rejoin.forward();
       },
     );
     _video = video;
@@ -300,8 +305,8 @@ class _PublicHeroState extends State<_PublicHero>
 
   void _switchToVideo() {
     final video = _video;
-    if (video == null || _videoVisible || _move.value < _handoff) return;
-    setState(() => _videoVisible = true);
+    if (video == null || _handedOff || _move.value < _handoff) return;
+    setState(() => _handedOff = true);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && _video == video) {
         video.reveal();
@@ -316,17 +321,15 @@ class _PublicHeroState extends State<_PublicHero>
 
   void _videoFailed(HeroVideo video) {
     if (!mounted || _video != video) return;
-    final centered = _videoVisible;
     setState(() {
       _hold?.cancel();
       _video = null;
-      _videoVisible = false;
-      if (!centered) {
+      if (!_handedOff) {
         _opening = false;
         _move.reset();
       }
     });
-    if (centered) _rejoin.forward();
+    if (_handedOff) _rejoin.forward();
     video.dispose();
   }
 
@@ -335,7 +338,7 @@ class _PublicHeroState extends State<_PublicHero>
     final video = _video;
     _video = null;
     _opening = false;
-    _videoVisible = false;
+    _handedOff = false;
     _move.reset();
     _rejoin.reset();
     video?.dispose();
@@ -379,7 +382,26 @@ class _PublicHeroState extends State<_PublicHero>
 
   Widget _desktop(double width, double stage) {
     final mascotWidth = math.min(width * .49, stage * .82);
+    final finaleWidthForHeight = stage * .70;
+    final finaleMascotWidth = math.min(width * .30, finaleWidthForHeight);
+    // Taller layouts bring Shelly's backpack up alongside the O.
+    final ecoClearance = math.min(
+      finaleMascotWidth * .50,
+      finaleMascotWidth * .38 + (finaleWidthForHeight - finaleMascotWidth) * .17,
+    );
+    final sortClearance = finaleMascotWidth * .52;
     final contentInset = math.max(40.0, width * .090);
+    final referenceLayout = ((width - 1080) / 420).clamp(0.0, 1.0);
+    final ecoEnd = lerpDouble(
+      width / 2 - ecoClearance,
+      width * .366,
+      referenceLayout,
+    )!;
+    final sortStart = lerpDouble(
+      width / 2 + sortClearance,
+      width * .606,
+      referenceLayout,
+    )!;
     return SizedBox(
       key: const ValueKey('public-hero-stage'),
       height: stage,
@@ -418,15 +440,23 @@ class _PublicHeroState extends State<_PublicHero>
             child: _wordmark(
               leftTravel: width * .045 - contentInset,
               rightEdge: width * .96 - contentInset,
-              finaleCenter: width / 2 - contentInset,
+              finaleCenter: (ecoEnd + sortStart) / 2 - contentInset,
               finaleWidth: width * .80,
               finaleHeightFactor: 1.75,
+              finaleGap: sortStart - ecoEnd,
             ),
           ),
           ..._mascotLayers(
             width: width,
             stage: stage,
             mascotWidth: mascotWidth,
+            finaleMascotWidth: finaleMascotWidth,
+            finaleMascotCenter: lerpDouble(
+              width / 2,
+              width * .487,
+              referenceLayout,
+            ),
+            finaleTop: stage * .065 * (1 - referenceLayout),
             startCenter: width * .73,
             startBottom: -stage * .058,
             compact: false,
@@ -485,6 +515,7 @@ class _PublicHeroState extends State<_PublicHero>
                   width: width - gutter * 2,
                   stage: stage,
                   mascotWidth: figure,
+                  finaleMascotWidth: figure,
                   startCenter: (width - gutter * 2) / 2,
                   startBottom: 0,
                   compact: true,
@@ -503,6 +534,7 @@ class _PublicHeroState extends State<_PublicHero>
     required double finaleCenter,
     required double finaleWidth,
     double finaleHeightFactor = 1,
+    double? finaleGap,
   }) => ExcludeSemantics(
     child: _HeroWordmark(
       separation: _opening ? _move : null,
@@ -512,6 +544,7 @@ class _PublicHeroState extends State<_PublicHero>
       finaleCenter: finaleCenter,
       finaleWidth: finaleWidth,
       finaleHeightFactor: finaleHeightFactor,
+      finaleGap: finaleGap,
     ),
   );
 
@@ -519,6 +552,9 @@ class _PublicHeroState extends State<_PublicHero>
     required double width,
     required double stage,
     required double mascotWidth,
+    required double finaleMascotWidth,
+    double? finaleMascotCenter,
+    double? finaleTop,
     required double startCenter,
     required double startBottom,
     required bool compact,
@@ -529,46 +565,46 @@ class _PublicHeroState extends State<_PublicHero>
     final center = width * (compact ? .5 : .505);
     final ground = stage * (compact ? .89 : .90);
     final video = _video;
-    const videoCenter = .15;
-    const videoGround = .825;
-    final raisedPoseHeight = videoHeight * .72;
-    final finaleScale = compact
-        ? 1.0
-        : math.min(1.0, stage * .49 / raisedPoseHeight);
-    double settledScale() =>
-        1 + (finaleScale - 1) * Curves.easeInOutCubic.transform(_rejoin.value);
 
     return [
       if (video != null)
         Positioned(
           key: const ValueKey('hero-video-position'),
-          left: center - videoWidth * videoCenter,
-          top: ground - videoHeight * videoGround,
+          left: center - videoWidth * .15,
+          top: ground - videoHeight * .825,
           width: videoWidth,
           height: videoHeight,
           child: IgnorePointer(
-            child: AnimatedBuilder(
-              animation: _rejoin,
+            child: FadeTransition(
+              opacity: ReverseAnimation(_rejoin),
               child: FadeTransition(opacity: _videoOpacity, child: video.view),
-              builder: (context, child) => Transform.scale(
-                alignment: const Alignment(
-                  2 * videoCenter - 1,
-                  2 * videoGround - 1,
-                ),
-                scale: settledScale(),
-                child: child,
-              ),
             ),
           ),
         ),
-      if (!_videoVisible)
+      if (_handedOff)
+        Positioned(
+          top: finaleTop,
+          bottom: finaleTop == null ? 0 : null,
+          left: (finaleMascotCenter ?? width / 2) - finaleMascotWidth / 2,
+          width: finaleMascotWidth,
+          height: finaleMascotWidth * 1220 / 980,
+          child: FadeTransition(
+            opacity: _rejoin,
+            child: TurtleExplorerMascot(
+              key: const ValueKey('public-hero-final-mascot'),
+              size: finaleMascotWidth,
+              reducedMotion: true,
+            ),
+          ),
+        )
+      else
         Positioned(
           bottom: startBottom,
           left: startCenter - mascotWidth / 2,
           width: mascotWidth,
           height: mascotHeight,
           child: AnimatedBuilder(
-            animation: Listenable.merge([_move, _rejoin]),
+            animation: _move,
             child: TurtleExplorerMascot(
               key: const ValueKey('public-hero-mascot'),
               size: mascotWidth,
@@ -593,7 +629,7 @@ class _PublicHeroState extends State<_PublicHero>
                 ),
                 child: Transform.scale(
                   alignment: Alignment.bottomCenter,
-                  scale: (1 + (targetScale - 1) * entry) * settledScale(),
+                  scale: 1 + (targetScale - 1) * entry,
                   child: Opacity(
                     opacity: video == null
                         ? 1
@@ -708,6 +744,7 @@ class _HeroWordmark extends StatelessWidget {
     required this.finaleCenter,
     required this.finaleWidth,
     required this.finaleHeightFactor,
+    required this.finaleGap,
   });
 
   static const _key = ValueKey('public-hero-wordmark');
@@ -727,6 +764,7 @@ class _HeroWordmark extends StatelessWidget {
   final double leftTravel;
   final double rightEdge;
   final double finaleCenter, finaleWidth, finaleHeightFactor;
+  final double? finaleGap;
 
   static TextStyle get _style => _publicType(
     250,
@@ -752,6 +790,7 @@ class _HeroWordmark extends StatelessWidget {
           finaleCenter: finaleCenter,
           finaleWidth: finaleWidth,
           finaleHeightFactor: finaleHeightFactor,
+          finaleGap: finaleGap,
         ),
       );
     }
@@ -780,6 +819,7 @@ class _SeparatingWordmark extends CustomPainter {
     required this.finaleCenter,
     required this.finaleWidth,
     required this.finaleHeightFactor,
+    required this.finaleGap,
   }) : super(repaint: Listenable.merge([motion, reunion]));
 
   final Animation<double> motion;
@@ -789,6 +829,7 @@ class _SeparatingWordmark extends CustomPainter {
   final TextDirection direction;
   final double leftTravel, rightEdge;
   final double finaleCenter, finaleWidth, finaleHeightFactor;
+  final double? finaleGap;
   Size? _wordSize;
   double _sortStart = 0;
 
@@ -830,16 +871,30 @@ class _SeparatingWordmark extends CustomPainter {
     final openingScale =
         applyBoxFit(BoxFit.contain, wordSize, size).destination.width /
         wordSize.width;
-    final finaleScale = math.min(
+    var finaleScale = math.min(
       finaleWidth / wordSize.width,
       size.height * finaleHeightFactor / wordSize.height,
     );
+    final gap = finaleGap;
+    if (gap != null) {
+      final leftRoom = finaleCenter - gap / 2 - leftTravel;
+      final rightRoom = rightEdge - finaleCenter - gap / 2;
+      finaleScale = math.min(
+        finaleScale,
+        math.min(
+          leftRoom / _sortStart,
+          rightRoom / (wordSize.width - _sortStart),
+        ),
+      );
+    }
     final opening = Curves.easeInOutCubic.transform(motion.value);
     final closing = Curves.easeInOutCubic.transform(reunion.value);
     final scale = openingScale + (finaleScale - openingScale) * closing;
-    final finaleLeft = finaleCenter - wordSize.width * finaleScale / 2;
-    final y = size.height / 2;
-    if (closing == 1) {
+    final finaleLeft = gap == null
+        ? finaleCenter - wordSize.width * finaleScale / 2
+        : finaleCenter - gap / 2 - _sortStart * finaleScale;
+    final y = size.height * (.5 + (gap == null ? 0 : .09 * closing));
+    if (closing == 1 && gap == null) {
       _draw(
         canvas,
         TextSpan(style: style, children: [_HeroWordmark._text]),
@@ -855,7 +910,9 @@ class _SeparatingWordmark extends CustomPainter {
     );
     final ecoLeft = leftTravel * opening;
     final sortLeft = _sortStart * openingScale + rightTravel * opening;
-    final finaleSortLeft = finaleLeft + _sortStart * finaleScale;
+    final finaleSortLeft = gap == null
+        ? finaleLeft + _sortStart * finaleScale
+        : finaleCenter + gap / 2;
     _draw(
       canvas,
       TextSpan(text: 'ECO', style: style),
@@ -886,7 +943,8 @@ class _SeparatingWordmark extends CustomPainter {
       rightEdge != oldDelegate.rightEdge ||
       finaleCenter != oldDelegate.finaleCenter ||
       finaleWidth != oldDelegate.finaleWidth ||
-      finaleHeightFactor != oldDelegate.finaleHeightFactor;
+      finaleHeightFactor != oldDelegate.finaleHeightFactor ||
+      finaleGap != oldDelegate.finaleGap;
 }
 
 class _PublicShoreClipper extends CustomClipper<Path> {

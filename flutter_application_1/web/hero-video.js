@@ -150,7 +150,7 @@
     };
   }
 
-  window.createEcoSortHeroVideo = (host, onFailure, onThumbsUp) => {
+  window.createEcoSortHeroVideo = (host, onFailure, onEnded) => {
     const lifecycle = new AbortController();
     const { signal } = lifecycle;
     const video = document.createElement('video');
@@ -168,7 +168,6 @@
     let surface;
     let matte;
     let frame;
-    let thumbsUp = false;
     const nativeFrames = typeof video.requestVideoFrameCallback === 'function';
     const fail = () => {
       if (signal.aborted) return;
@@ -179,11 +178,6 @@
     const render = time => {
       matte?.draw();
       surface.style.transform = `translate3d(${cameraOffset(time)}%, 0, 0)`;
-      // Keep the wordmark synced to the raised thumb in the revised cut.
-      if (!thumbsUp && (time >= thumbsUpTime || video.ended)) {
-        thumbsUp = true;
-        onThumbsUp();
-      }
     };
     const tick = (_, info) => {
       if (signal.aborted || video.paused || video.ended) return;
@@ -219,7 +213,7 @@
       });
       render(0);
       video.addEventListener('error', fail, { signal });
-      video.addEventListener('ended', () => render(video.duration), { signal });
+      video.addEventListener('ended', () => onEnded(), { signal });
       return true;
     };
 

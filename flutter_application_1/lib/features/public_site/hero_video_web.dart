@@ -5,10 +5,10 @@ import 'package:flutter/widgets.dart';
 import 'package:web/web.dart' as web;
 
 @JS('createEcoSortHeroVideo')
-external _Media createHeroVideo(
+external _Media _createHeroVideo(
   web.HTMLElement element,
   JSFunction onFailure,
-  JSFunction onThumbsUp,
+  JSFunction onEnded,
 );
 
 extension type _Media(JSObject _) implements JSObject {
@@ -19,13 +19,11 @@ extension type _Media(JSObject _) implements JSObject {
 }
 
 class HeroVideo {
-  HeroVideo({required VoidCallback onFailure, required VoidCallback onThumbsUp})
-    : _onFailure = onFailure,
-      _onThumbsUp = onThumbsUp;
+  HeroVideo({required this.onFailure, required this.onEnded});
 
   static const supported = true;
-  final VoidCallback _onFailure;
-  final VoidCallback _onThumbsUp;
+  final VoidCallback onFailure;
+  final VoidCallback onEnded;
   final _ready = Completer<bool>();
   _Media? _media;
   bool _disposed = false;
@@ -42,7 +40,7 @@ class HeroVideo {
     if (_disposed) return;
     var available = false;
     try {
-      final media = createHeroVideo(element, _onFailure.toJS, _onThumbsUp.toJS);
+      final media = _createHeroVideo(element, onFailure.toJS, onEnded.toJS);
       _media = media;
       available = (await media.ready.toDart).toDart;
     } catch (_) {

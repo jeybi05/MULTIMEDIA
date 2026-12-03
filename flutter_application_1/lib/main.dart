@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:typed_data' show BytesBuilder;
-import 'dart:ui' show FontFeature, ImageFilter, instantiateImageCodec;
+import 'dart:ui' show FontFeature, ImageFilter, instantiateImageCodec, lerpDouble;
 
 import 'package:flutter/foundation.dart'
     show SynchronousFuture, kDebugMode, kIsWeb;

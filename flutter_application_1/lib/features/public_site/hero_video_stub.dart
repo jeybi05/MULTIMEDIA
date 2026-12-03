@@ -3,7 +3,7 @@ import 'package:flutter/widgets.dart';
 class HeroVideo {
   HeroVideo({
     required VoidCallback onFailure,
-    required VoidCallback onThumbsUp,
+    required VoidCallback onEnded,
   });
 
   static const supported = false;
