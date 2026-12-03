@@ -18,6 +18,8 @@ import 'package:url_launcher/url_launcher.dart';
 import 'features/economy/shop_artwork_rules.dart';
 import 'features/auth/admin_session_storage_stub.dart'
     if (dart.library.js_interop) 'features/auth/admin_session_storage_web.dart';
+import 'features/public_site/hero_video_stub.dart'
+    if (dart.library.js_interop) 'features/public_site/hero_video_web.dart';
 import 'features/economy/cosmetic_draft_saver.dart';
 import 'features/economy/cosmetic_image_engine.dart';
 import 'features/waste_items/waste_sprite.dart';

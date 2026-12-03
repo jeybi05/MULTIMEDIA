@@ -215,7 +215,7 @@ class _PublicHeading extends StatelessWidget {
   }
 }
 
-class _PublicHero extends StatelessWidget {
+class _PublicHero extends StatefulWidget {
   const _PublicHero({
     super.key,
     required this.height,
@@ -231,6 +231,123 @@ class _PublicHero extends StatelessWidget {
   final bool reducedMotion;
   final VoidCallback download, explore, preview;
   final String? introduction;
+
+  @override
+  State<_PublicHero> createState() => _PublicHeroState();
+}
+
+class _PublicHeroState extends State<_PublicHero>
+    with TickerProviderStateMixin {
+  static const _handoff = .64;
+  late final _move = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1500),
+  )..addListener(_switchToVideo);
+  late final _rejoin = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 520),
+  );
+  late final _videoOpacity = _move.drive(
+    Tween(begin: .45, end: 1.0).chain(
+      CurveTween(curve: const Interval(_handoff, .82, curve: Curves.easeOut)),
+    ),
+  );
+  HeroVideo? _video;
+  Timer? _hold;
+  bool _opening = false;
+  bool _videoVisible = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _prepareVideo();
+  }
+
+  @override
+  void didUpdateWidget(covariant _PublicHero oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.reducedMotion == oldWidget.reducedMotion) return;
+    _resetComposition();
+    _prepareVideo();
+  }
+
+  void _prepareVideo() {
+    if (widget.reducedMotion || !HeroVideo.supported) return;
+    late final HeroVideo video;
+    video = HeroVideo(
+      onFailure: () => _videoFailed(video),
+      onThumbsUp: () {
+        if (mounted && _video == video && _videoVisible) _rejoin.forward();
+      },
+    );
+    _video = video;
+    unawaited(_waitToOpen(video));
+  }
+
+  Future<void> _waitToOpen(HeroVideo video) async {
+    final ready = await video.ready;
+    if (!mounted || _video != video) return;
+    if (!ready) {
+      _videoFailed(video);
+      return;
+    }
+    _hold = Timer(const Duration(milliseconds: 1500), () {
+      if (!mounted || _video != video) return;
+      setState(() => _opening = true);
+      _move.forward();
+    });
+  }
+
+  void _switchToVideo() {
+    final video = _video;
+    if (video == null || _videoVisible || _move.value < _handoff) return;
+    setState(() => _videoVisible = true);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _video == video) {
+        video.reveal();
+        unawaited(_play(video));
+      }
+    });
+  }
+
+  Future<void> _play(HeroVideo video) async {
+    if (!await video.play()) _videoFailed(video);
+  }
+
+  void _videoFailed(HeroVideo video) {
+    if (!mounted || _video != video) return;
+    final centered = _videoVisible;
+    setState(() {
+      _hold?.cancel();
+      _video = null;
+      _videoVisible = false;
+      if (!centered) {
+        _opening = false;
+        _move.reset();
+      }
+    });
+    video.dispose();
+  }
+
+  void _resetComposition() {
+    _hold?.cancel();
+    final video = _video;
+    _video = null;
+    _opening = false;
+    _videoVisible = false;
+    _move.reset();
+    _rejoin.reset();
+    video?.dispose();
+  }
+
+  @override
+  void dispose() {
+    _hold?.cancel();
+    _video?.dispose();
+    _move.dispose();
+    _rejoin.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
@@ -253,16 +370,15 @@ class _PublicHero extends StatelessWidget {
           ),
         ),
         child: desktop
-            ? _desktop(width, math.max(height, 580 * scaled))
+            ? _desktop(width, math.max(widget.height, 580 * scaled))
             : _compact(width),
       );
     },
   );
 
   Widget _desktop(double width, double stage) {
-    final mascotWidth = math.min(width * .375, stage * .725);
+    final mascotWidth = math.min(width * .49, stage * .82);
     final contentInset = math.max(40.0, width * .090);
-    final copyWidth = (width - mascotWidth) / 2 - contentInset - 8;
     return SizedBox(
       key: const ValueKey('public-hero-stage'),
       height: stage,
@@ -294,26 +410,29 @@ class _PublicHero extends StatelessWidget {
             child: const _PublicEyebrow('THE ECO ADVENTURE STARTS HERE'),
           ),
           Positioned(
-            left: width * .081,
-            right: width * .072,
-            top: stage * .148,
-            height: stage * .267,
-            child: const ExcludeSemantics(child: _HeroWordmark()),
-          ),
-          Positioned(
-            bottom: -stage * .058,
-            left: (width - mascotWidth) / 2,
-            width: mascotWidth,
-            height: mascotWidth * 1220 / 980,
-            child: TurtleExplorerMascot(
-              key: const ValueKey('public-hero-mascot'),
-              size: mascotWidth,
-              reducedMotion: reducedMotion,
+            left: contentInset,
+            width: width * .475,
+            top: stage * .17,
+            height: stage * .24,
+            child: _wordmark(
+              leftTravel: width * .045 - contentInset,
+              rightEdge: width * .96 - contentInset,
+              finaleCenter: width / 2 - contentInset,
+              finaleWidth: width * .80,
+              finaleHeightFactor: 1.75,
             ),
+          ),
+          ..._mascotLayers(
+            width: width,
+            stage: stage,
+            mascotWidth: mascotWidth,
+            startCenter: width * .73,
+            startBottom: -stage * .058,
+            compact: false,
           ),
           Positioned(
             left: contentInset,
-            width: math.max(copyWidth, width * .247),
+            width: width * .31,
             bottom: stage * .105,
             child: _copy(
               (width * .034).clamp(34, 67).toDouble(),
@@ -327,8 +446,8 @@ class _PublicHero extends StatelessWidget {
 
   Widget _compact(double width) {
     final gutter = width >= 580 ? 28.0 : 17.0;
-    final stage = (width * .72).clamp(265.0, 480.0);
-    final figure = math.min(width * .61, stage * .76);
+    final stage = (width * .86).clamp(265.0, 560.0);
+    final figure = math.min(width * .74, stage * .80);
     return Padding(
       padding: EdgeInsets.fromLTRB(gutter, 25, gutter, 20),
       child: Column(
@@ -336,6 +455,15 @@ class _PublicHero extends StatelessWidget {
         spacing: 18,
         children: [
           const _PublicEyebrow('THE ECO ADVENTURE STARTS HERE'),
+          SizedBox(
+            height: (width * .16).clamp(46.0, 95.0),
+            child: _wordmark(
+              leftTravel: 4 - gutter,
+              rightEdge: width - gutter - 4,
+              finaleCenter: width / 2 - gutter,
+              finaleWidth: width - 2 * gutter,
+            ),
+          ),
           _copy(
             ((width - 2 * gutter) * .129).clamp(41, 74).toDouble(),
             compact: true,
@@ -352,20 +480,13 @@ class _PublicHero extends StatelessWidget {
                     child: _lagoon(alignment: const Alignment(.5, -.28)),
                   ),
                 ),
-                const Positioned(
-                  left: 0,
-                  right: 0,
-                  top: 0,
-                  height: 75,
-                  child: ExcludeSemantics(child: _HeroWordmark()),
-                ),
-                Align(
-                  alignment: Alignment.bottomCenter,
-                  child: TurtleExplorerMascot(
-                    key: const ValueKey('public-hero-mascot'),
-                    size: figure,
-                    reducedMotion: reducedMotion,
-                  ),
+                ..._mascotLayers(
+                  width: width - gutter * 2,
+                  stage: stage,
+                  mascotWidth: figure,
+                  startCenter: (width - gutter * 2) / 2,
+                  startBottom: 0,
+                  compact: true,
                 ),
               ],
             ),
@@ -375,10 +496,104 @@ class _PublicHero extends StatelessWidget {
     );
   }
 
+  Widget _wordmark({
+    required double leftTravel,
+    required double rightEdge,
+    required double finaleCenter,
+    required double finaleWidth,
+    double finaleHeightFactor = 1,
+  }) => ExcludeSemantics(
+    child: _HeroWordmark(
+      separation: _opening ? _move : null,
+      reunion: _rejoin,
+      leftTravel: leftTravel,
+      rightEdge: rightEdge,
+      finaleCenter: finaleCenter,
+      finaleWidth: finaleWidth,
+      finaleHeightFactor: finaleHeightFactor,
+    ),
+  );
+
+  List<Widget> _mascotLayers({
+    required double width,
+    required double stage,
+    required double mascotWidth,
+    required double startCenter,
+    required double startBottom,
+    required bool compact,
+  }) {
+    final mascotHeight = mascotWidth * 1220 / 980;
+    final videoWidth = math.min(stage * 2.02, width * (compact ? 2.1 : 1.08));
+    final videoHeight = videoWidth * 9 / 16;
+    final center = width * (compact ? .5 : .505);
+    final ground = stage * (compact ? .89 : .90);
+    final video = _video;
+
+    return [
+      if (video != null)
+        Positioned(
+          key: const ValueKey('hero-video-position'),
+          left: center - videoWidth * .15,
+          top: ground - videoHeight * .825,
+          width: videoWidth,
+          height: videoHeight,
+          child: IgnorePointer(
+            child: FadeTransition(opacity: _videoOpacity, child: video.view),
+          ),
+        ),
+      if (!_videoVisible)
+        Positioned(
+          bottom: startBottom,
+          left: startCenter - mascotWidth / 2,
+          width: mascotWidth,
+          height: mascotHeight,
+          child: AnimatedBuilder(
+            animation: _move,
+            child: TurtleExplorerMascot(
+              key: const ValueKey('public-hero-mascot'),
+              size: mascotWidth,
+              reducedMotion: true,
+            ),
+            builder: (context, child) {
+              final time = _move.value;
+              if (time == 0) return child!;
+              final entry = const Interval(
+                0,
+                _handoff,
+                curve: Curves.easeInOutCubic,
+              ).transform(time);
+              final targetScale = (.61 * videoHeight / mascotHeight).clamp(
+                .47,
+                1.0,
+              );
+              return Transform.translate(
+                offset: Offset(
+                  (center - startCenter) * entry,
+                  (ground - stage + startBottom) * entry,
+                ),
+                child: Transform.scale(
+                  alignment: Alignment.bottomCenter,
+                  scale: 1 + (targetScale - 1) * entry,
+                  child: Opacity(
+                    opacity: video == null
+                        ? 1
+                        : 1 -
+                              .55 *
+                                  const Interval(.52, _handoff).transform(time),
+                    child: child,
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+    ];
+  }
+
   Widget _lagoon({required Alignment alignment}) => RepaintBoundary(
     child: ScaleTransition(
       key: const ValueKey('lagoon-background-motion'),
-      scale: lagoonScale,
+      scale: widget.lagoonScale,
       child: Image.asset(
         'assets/expedition/lagoon.jpg',
         fit: BoxFit.cover,
@@ -417,7 +632,7 @@ class _PublicHero extends StatelessWidget {
       ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 380),
         child: Text(
-          introduction ?? 'Master waste segregation through an exciting educational gaming adventure.',
+          widget.introduction ?? 'Master waste segregation through an exciting educational gaming adventure.',
           style: _publicType(
             compact ? 17 : 19,
             color: _publicMuted,
@@ -435,7 +650,7 @@ class _PublicHero extends StatelessWidget {
             label: 'Download EcoSort',
             icon: Icons.download_rounded,
             primary: true,
-            onPressed: download,
+            onPressed: widget.download,
             compact: !compact,
           ),
           _PublicAction(
@@ -443,7 +658,7 @@ class _PublicHero extends StatelessWidget {
             id: 'public-explore-games',
             label: 'Explore Games',
             icon: Icons.sports_esports_outlined,
-            onPressed: explore,
+            onPressed: widget.explore,
             compact: !compact,
           ),
         ],
@@ -451,7 +666,7 @@ class _PublicHero extends StatelessWidget {
       Semantics(
         identifier: 'public-hero-preview',
         child: TextButton.icon(
-          onPressed: preview,
+          onPressed: widget.preview,
           style: TextButton.styleFrom(
             foregroundColor: _publicInk,
             padding: const EdgeInsets.only(right: 10),
@@ -465,46 +680,193 @@ class _PublicHero extends StatelessWidget {
 }
 
 class _HeroWordmark extends StatelessWidget {
-  const _HeroWordmark();
+  const _HeroWordmark({
+    required this.separation,
+    required this.reunion,
+    required this.leftTravel,
+    required this.rightEdge,
+    required this.finaleCenter,
+    required this.finaleWidth,
+    required this.finaleHeightFactor,
+  });
 
-  @override
-  Widget build(BuildContext context) => Row(
-    key: const ValueKey('public-hero-wordmark'),
+  static const _key = ValueKey('public-hero-wordmark');
+  static const _eco = Color(0xFF103D2E);
+  static const _sort = Color(0xFF8EC81B);
+  static const _text = TextSpan(
+    text: 'ECO',
     children: [
-      Expanded(
-        flex: 45,
-        child: _word('ECO', const Color(0xFF103D2E), Alignment.centerLeft),
-      ),
-      const Spacer(flex: 22),
-      Expanded(
-        flex: 50,
-        child: _word('SORT', const Color(0xFF8EC81B), Alignment.centerRight),
+      TextSpan(
+        text: 'SORT',
+        style: TextStyle(color: _sort),
       ),
     ],
   );
+  final Animation<double>? separation;
+  final Animation<double> reunion;
+  final double leftTravel;
+  final double rightEdge;
+  final double finaleCenter, finaleWidth, finaleHeightFactor;
 
-  Widget _word(String text, Color color, Alignment alignment) => Padding(
-    padding: const EdgeInsets.symmetric(horizontal: 13),
-    child: FittedBox(
+  static TextStyle get _style => _publicType(
+    250,
+    color: _eco,
+    weight: FontWeight.w900,
+    spacing: -12,
+    height: .91,
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    if (separation case final motion?) {
+      return CustomPaint(
+        key: _key,
+        painter: _SeparatingWordmark(
+          motion: motion,
+          reunion: reunion,
+          style: DefaultTextStyle.of(context).style.merge(_style),
+          scaler: MediaQuery.textScalerOf(context),
+          direction: Directionality.of(context),
+          leftTravel: leftTravel,
+          rightEdge: rightEdge,
+          finaleCenter: finaleCenter,
+          finaleWidth: finaleWidth,
+          finaleHeightFactor: finaleHeightFactor,
+        ),
+      );
+    }
+    return FittedBox(
+      key: _key,
       fit: BoxFit.contain,
-      alignment: alignment,
+      alignment: Alignment.centerLeft,
       child: Transform(
         alignment: Alignment.center,
         transform: Matrix4.skewX(-.17),
-        child: Text(
-          text,
-          maxLines: 1,
-          style: _publicType(
-            250,
-            color: color,
-            weight: FontWeight.w900,
-            spacing: -12,
-            height: .91,
-          ),
-        ),
+        child: Text.rich(_text, maxLines: 1, style: _style),
       ),
-    ),
-  );
+    );
+  }
+}
+
+class _SeparatingWordmark extends CustomPainter {
+  _SeparatingWordmark({
+    required this.motion,
+    required this.reunion,
+    required this.style,
+    required this.scaler,
+    required this.direction,
+    required this.leftTravel,
+    required this.rightEdge,
+    required this.finaleCenter,
+    required this.finaleWidth,
+    required this.finaleHeightFactor,
+  }) : super(repaint: Listenable.merge([motion, reunion]));
+
+  final Animation<double> motion;
+  final Animation<double> reunion;
+  final TextStyle style;
+  final TextScaler scaler;
+  final TextDirection direction;
+  final double leftTravel, rightEdge;
+  final double finaleCenter, finaleWidth, finaleHeightFactor;
+  Size? _wordSize;
+  double _sortStart = 0;
+
+  TextPainter _layout(TextSpan span) => TextPainter(
+    text: span,
+    textDirection: direction,
+    textScaler: scaler,
+    maxLines: 1,
+  )..layout();
+
+  void _draw(Canvas canvas, TextSpan text, double x, double y, double scale) {
+    final painter = _layout(text);
+    canvas.save();
+    canvas.translate(x, y);
+    canvas.scale(scale);
+    canvas.skew(-.17, 0);
+    painter.paint(canvas, Offset(0, -painter.height / 2));
+    canvas.restore();
+    painter.dispose();
+  }
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (size.isEmpty) return;
+    if (_wordSize == null) {
+      final full = _layout(
+        TextSpan(style: style, children: [_HeroWordmark._text]),
+      );
+      _wordSize = full.size;
+      _sortStart = full
+          .getBoxesForSelection(
+            const TextSelection(baseOffset: 3, extentOffset: 7),
+          )
+          .first
+          .left;
+      full.dispose();
+    }
+    final wordSize = _wordSize!;
+    final openingScale =
+        applyBoxFit(BoxFit.contain, wordSize, size).destination.width /
+        wordSize.width;
+    final finaleScale = math.min(
+      finaleWidth / wordSize.width,
+      size.height * finaleHeightFactor / wordSize.height,
+    );
+    final opening = Curves.easeInOutCubic.transform(motion.value);
+    final closing = Curves.easeInOutCubic.transform(reunion.value);
+    final scale = openingScale + (finaleScale - openingScale) * closing;
+    final finaleLeft = finaleCenter - wordSize.width * finaleScale / 2;
+    final y = size.height / 2;
+    if (closing == 1) {
+      _draw(
+        canvas,
+        TextSpan(style: style, children: [_HeroWordmark._text]),
+        finaleLeft,
+        y,
+        scale,
+      );
+      return;
+    }
+    final rightTravel = math.max(
+      0.0,
+      rightEdge - wordSize.width * openingScale,
+    );
+    final ecoLeft = leftTravel * opening;
+    final sortLeft = _sortStart * openingScale + rightTravel * opening;
+    final finaleSortLeft = finaleLeft + _sortStart * finaleScale;
+    _draw(
+      canvas,
+      TextSpan(text: 'ECO', style: style),
+      ecoLeft + (finaleLeft - ecoLeft) * closing,
+      y,
+      scale,
+    );
+    _draw(
+      canvas,
+      TextSpan(
+        text: 'SORT',
+        style: style.copyWith(color: _HeroWordmark._sort),
+      ),
+      sortLeft + (finaleSortLeft - sortLeft) * closing,
+      y,
+      scale,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _SeparatingWordmark oldDelegate) =>
+      motion != oldDelegate.motion ||
+      reunion != oldDelegate.reunion ||
+      style != oldDelegate.style ||
+      scaler != oldDelegate.scaler ||
+      direction != oldDelegate.direction ||
+      leftTravel != oldDelegate.leftTravel ||
+      rightEdge != oldDelegate.rightEdge ||
+      finaleCenter != oldDelegate.finaleCenter ||
+      finaleWidth != oldDelegate.finaleWidth ||
+      finaleHeightFactor != oldDelegate.finaleHeightFactor;
 }
 
 class _PublicShoreClipper extends CustomClipper<Path> {

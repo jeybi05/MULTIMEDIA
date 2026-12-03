@@ -2635,11 +2635,15 @@ void main() {
 
       final mascot = find.byKey(const ValueKey('public-hero-mascot'));
       expect(mascot, findsOneWidget);
-      expect(tester.getSize(mascot).height, greaterThan(440));
-      expect(tester.getCenter(mascot).dx, closeTo(640, .5));
+      expect(tester.getSize(mascot).width, greaterThan(550));
+      final wordmark = find.byKey(const ValueKey('public-hero-wordmark'));
       expect(
-        find.byKey(const ValueKey('public-hero-wordmark')),
+        find.descendant(of: wordmark, matching: find.text('ECOSORT')),
         findsOneWidget,
+      );
+      expect(
+        tester.getCenter(mascot).dx,
+        greaterThan(tester.getCenter(wordmark).dx),
       );
       expect(
         tester.getSize(find.byKey(const ValueKey('public-hero-stage'))).height,
@@ -2900,7 +2904,7 @@ void main() {
     );
   });
 
-  testWidgets('lagoon background honors the site and system motion settings', (
+  testWidgets('hero fallback honors the site and system motion settings', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(1280, 900);
@@ -2911,6 +2915,9 @@ void main() {
     await tester.pumpWidget(const MyApp());
     await tester.pump(const Duration(seconds: 6));
 
+    final mascot = find.byKey(const ValueKey('public-hero-mascot'));
+    final originalPosition = tester.getCenter(mascot);
+    expect(tester.widget<TurtleExplorerMascot>(mascot).reducedMotion, isTrue);
     final lagoon = find.byKey(const ValueKey('lagoon-background-motion'));
     expect(tester.widget<ScaleTransition>(lagoon).scale.value, greaterThan(1));
 
@@ -2919,11 +2926,14 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Motion: Off'), findsOneWidget);
     expect(tester.widget<ScaleTransition>(lagoon).scale.value, 1);
+    expect(tester.getCenter(mascot), originalPosition);
+    expect(find.text('ECOSORT'), findsOneWidget);
 
     // Tap again to restore
     await tester.tap(find.byKey(const ValueKey('motion-toggle-btn')));
     await tester.pump(const Duration(milliseconds: 100));
     expect(find.text('Motion: On'), findsOneWidget);
+    expect(tester.getCenter(mascot), originalPosition);
 
     addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
     tester.platformDispatcher.accessibilityFeaturesTestValue =
@@ -2931,6 +2941,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Motion: Off'), findsOneWidget);
     expect(tester.widget<ScaleTransition>(lagoon).scale.value, 1);
+    expect(tester.getCenter(mascot), originalPosition);
   });
 
   testWidgets(
